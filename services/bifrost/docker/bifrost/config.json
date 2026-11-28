@@ -1,0 +1,155 @@
+{
+  "$schema": "https://www.getbifrost.ai/schema",
+  "client": {
+    "enforce_auth_on_inference": false
+  },
+  "framework": {
+    "pricing": {
+      "pricing_url": "file:///opt/bifrost/datasheets/pricing.json",
+      "model_parameters_url": "file:///opt/bifrost/datasheets/model-parameters.json",
+      "pricing_sync_interval": 86400,
+      "mcp_library_sync_interval": 0
+    }
+  },
+  "governance": {
+    "auth_config": {
+      "is_enabled": true,
+      "admin_username": "admin",
+      "admin_password": "env.BIFROST_ADMIN_PASSWORD"
+    }
+  },
+  "providers": {
+    "azure": {
+      "proxy_config": {
+        "type": "environment"
+      },
+      "keys": [
+        {
+          "name": "azure-default-credential",
+          "value": "",
+          "models": [
+            "gpt-6-astra",
+            "gpt-6-luna",
+            "gpt-6-sol",
+            "gpt-6.1-sol",
+            "gpt-6.1-terra",
+            "Microsoft-Decision-1",
+            "text-embedding-3-large"
+          ],
+          "weight": 1.0,
+          "aliases": {
+            "gpt-6-astra": {
+              "model_id": "gpt-6-astra",
+              "model_name": "eu/gpt-6-astra"
+            },
+            "gpt-6-luna": {
+              "model_id": "gpt-6-luna",
+              "model_name": "eu/gpt-6-luna"
+            },
+            "gpt-6-sol": {
+              "model_id": "gpt-6-sol",
+              "model_name": "eu/gpt-6-sol"
+            },
+            "gpt-6.1-sol": {
+              "model_id": "gpt-6.1-sol",
+              "model_name": "eu/gpt-6.1-sol"
+            },
+            "gpt-6.1-terra": {
+              "model_id": "gpt-6.1-terra",
+              "model_name": "eu/gpt-6.1-terra"
+            },
+            "Microsoft-Decision-1": "msft-decision-1",
+            "text-embedding-3-large": {
+              "model_id": "text-embedding-3-large",
+              "model_name": "eu/text-embedding-3-large"
+            }
+          },
+          "azure_key_config": {
+            "endpoint": "https://apim.datalab-01.azure.grid.rws.nl/"
+          }
+        }
+      ]
+    }
+  },
+  "mcp": {
+    "tool_manager_config": {
+      "disable_auto_tool_inject": true
+    },
+    "client_configs": [
+      {
+        "name": "context7",
+        "connection_type": "http",
+        "connection_string": "https://mcp.context7.com/mcp",
+        "tools_to_execute": ["*"]
+      },
+      {
+        "name": "gh_grep",
+        "connection_type": "http",
+        "connection_string": "https://mcp.grep.app",
+        "tools_to_execute": ["*"]
+      },
+      {
+        "name": "sigrid",
+        "connection_type": "http",
+        "connection_string": "https://sigrid-says.com/mcp",
+        "auth_type": "headers",
+        "headers": {
+          "Authorization": "env.SIGRID_MCP_AUTHORIZATION"
+        },
+        "tools_to_execute": [
+          "architecture_get_external_deps",
+          "architecture_get_internal",
+          "architecture_get_worst_dirs",
+          "get_finding",
+          "guardrails_quality_check",
+          "maintainability_get_findings",
+          "maintainability_get_ratings",
+          "opensource_get_risks",
+          "opensource_get_vulnerabilities",
+          "reliability_get_findings",
+          "security_get_findings"
+        ]
+      },
+      {
+        "name": "gitlab",
+        "connection_type": "http",
+        "connection_string": "http://gitlab-mcp:8000/mcp",
+        "needs_session_stickiness": true,
+        "tools_to_execute": [
+          "get_artifact_file",
+          "get_commit",
+          "get_job",
+          "get_mcp_server_version",
+          "get_merge_request",
+          "get_pipeline",
+          "get_project",
+          "get_repository_file",
+          "get_saved_view_work_items",
+          "get_user",
+          "get_work_item",
+          "get_work_item_types",
+          "link_work_items",
+          "list_branches",
+          "list_commits",
+          "list_groups",
+          "list_merge_requests",
+          "list_pipelines",
+          "list_project_members",
+          "list_projects",
+          "list_releases",
+          "list_repository_tree",
+          "list_tags",
+          "list_work_items",
+          "save_merge_request",
+          "save_merge_request_review",
+          "save_note",
+          "save_pipeline",
+          "save_work_item",
+          "search",
+          "search_labels",
+          "semantic_search"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,6 @@
+**
+!docker/
+!docker/gitlab-mcp/
+!docker/gitlab-mcp/entrypoint.sh
+!docker/gitlab-mcp/requirements.txt
+!docker/gitlab-mcp/bridge.py

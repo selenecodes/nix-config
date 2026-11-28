@@ -1,0 +1,161 @@
+name: nix-bifrost
+
+x-proxy-environment: &proxy-environment
+  HTTP_PROXY: http://egress-proxy:3128
+  HTTPS_PROXY: http://egress-proxy:3128
+  http_proxy: http://egress-proxy:3128
+  https_proxy: http://egress-proxy:3128
+  NO_PROXY: localhost,127.0.0.1,::1,gitlab-mcp
+  no_proxy: localhost,127.0.0.1,::1,gitlab-mcp
+
+x-runtime-security: &runtime-security
+  user: "${BIFROST_UID:-0}:${BIFROST_GID:-0}"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs:
+    - /tmp:mode=1777
+
+services:
+  bifrost:
+    <<: *runtime-security
+    container_name: nix-bifrost
+    build:
+      context: .
+      dockerfile: docker/bifrost/Dockerfile
+    image: local/nix-bifrost-azure-cli:2.5.0
+    entrypoint: ["/app/main"]
+    command:
+      - -app-dir
+      - /app/data
+      - -host
+      - 0.0.0.0
+      - -port
+      - "8080"
+      - -log-level
+      - info
+      - -log-style
+      - json
+    restart: unless-stopped
+    init: true
+    networks:
+      - bifrost
+    # Docker resolves local service names; external DNS forwarding is disabled.
+    dns: [127.0.0.1]
+    dns_opt: [timeout:1, attempts:1]
+    environment:
+      <<: *proxy-environment
+      BIFROST_ADMIN_PASSWORD: ${BIFROST_ADMIN_PASSWORD:?Set BIFROST_ADMIN_PASSWORD}
+      SIGRID_MCP_AUTHORIZATION: "Bearer ${SIGRID_MCP_TOKEN:?Set SIGRID_MCP_TOKEN}"
+      AZURE_TOKEN_CREDENTIALS: AzureCLICredential
+      AZURE_CONFIG_DIR: /root/.azure
+      AZURE_CORE_COLLECT_TELEMETRY: "false"
+      AZURE_CORE_NO_COLOR: "true"
+      AZURE_CORE_ONLY_SHOW_ERRORS: "true"
+    volumes:
+      - bifrost-data:/app/data
+      # Azure CLI host directory, defaults to $HOME/.azure
+      - type: bind
+        source: ${AZURE_CONFIG_HOST_DIR:-${HOME}/.azure}
+        target: /root/.azure
+        bind:
+          create_host_path: false
+      # Path to your bifrost config
+      - type: bind
+        source: ${BIFROST_CONFIG_HOST:-./docker/bifrost/config.json}
+        target: /app/data/config.json
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  gitlab-mcp:
+    <<: *runtime-security
+    container_name: nix-bifrost-gitlab-mcp
+    build:
+      context: .
+      dockerfile: docker/gitlab-mcp/Dockerfile
+    image: local/nix-gitlab-mcp-sidecar:4.2.2
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 20s
+    networks:
+      - bifrost
+    dns: [127.0.0.1]
+    dns_opt: [timeout:1, attempts:1]
+    environment:
+      <<: *proxy-environment
+      GITLAB_PAT: ${GITLAB_PAT:?Set GITLAB_PAT}
+      GITLAB_CLIENT_CERT: /run/certs/gitlab-client.pem
+    volumes:
+      - type: bind
+        source: ${GITLAB_CLIENT_CERT_HOST:?Set GITLAB_CLIENT_CERT_HOST}
+        target: /run/certs/gitlab-client.pem
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      egress-proxy:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+  egress-proxy:
+    <<: *runtime-security
+    container_name: nix-bifrost-squid-proxy
+    user: "${BIFROST_UID:-13}:${BIFROST_GID:-13}"
+    build:
+      context: .
+      dockerfile: docker/egress/Dockerfile
+    image: local/nix-bifrost-egress:1
+    command: [--serve-bifrost]
+    # Squid resolves cache_peer at startup; Bifrost must already be registered.
+    depends_on:
+      bifrost:
+        condition: service_healthy
+    restart: unless-stopped
+    init: true
+    networks:
+      - bifrost
+      - egress
+    ports:
+      - "127.0.0.1:${BIFROST_PORT:-4000}:8080"
+    tmpfs:
+      - /tmp:mode=1777
+      - /run/egress:uid=${BIFROST_UID:-13},gid=${BIFROST_GID:-13},mode=0700
+    volumes:
+      - type: bind
+        source: ${BIFROST_CONFIG_HOST:-./docker/bifrost/config.json}
+        target: /etc/bifrost/config.json
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: [CMD, python, -c, "import socket; socket.create_connection(('127.0.0.1', 3128), 2).close()"]
+      interval: 10s
+      timeout: 3s
+      start_period: 5s
+      retries: 3
+
+networks:
+  bifrost:
+    driver: bridge
+    internal: true
+    # Requires Docker Engine 28+: do not expose the host's bridge gateway.
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+    enable_ipv6: false
+  egress:
+    driver: bridge
+
+volumes:
+  bifrost-data:

@@ -1,0 +1,4 @@
+**
+!docker/
+!docker/egress/
+!docker/egress/policy.py
