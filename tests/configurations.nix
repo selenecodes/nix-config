@@ -85,6 +85,18 @@ in {
         expr = host.config.virtualisation.docker.enable;
         expected = true;
       };
+      testStagedBifrostService = {
+        expr = {
+          user = host.config.systemd.services.bifrost-compose.serviceConfig.User;
+          docker = host.config.systemd.services.bifrost-compose.requires;
+          secrets = builtins.attrNames host.config.sops.secrets;
+        };
+        expected = {
+          user = "selene";
+          docker = ["docker.service"];
+          secrets = ["BIFROST_ADMIN_PASSWORD" "GITLAB_PAT" "SIGRID_MCP_TOKEN"];
+        };
+      };
       testZedUsesNixPackage = {
         expr = host.config.home-manager.users.selene.programs.zed-editor.package != null;
         expected = true;
@@ -117,6 +129,16 @@ in {
       testZshEnabled = {
         expr = host.config.programs.zsh.enable;
         expected = true;
+      };
+      testStagedBifrostAgent = {
+        expr = {
+          runAtLoad = host.config.launchd.user.agents.bifrost-compose.serviceConfig.RunAtLoad;
+          secrets = builtins.attrNames host.config.sops.secrets;
+        };
+        expected = {
+          runAtLoad = true;
+          secrets = ["BIFROST_ADMIN_PASSWORD" "GITLAB_PAT" "SIGRID_MCP_TOKEN"];
+        };
       };
       testStudioInstallsZedCask = {
         expr = {
