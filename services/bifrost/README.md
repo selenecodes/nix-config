@@ -28,11 +28,18 @@ The GitLab client PEM is independently managed at
 Azure CLI cache at `~/.azure` must be initialized with `az login` on each host.
 Neither is copied to the repository.
 
-The system launcher starts a separate `nix-bifrost` Compose project on
-`127.0.0.1:5001` for initial testing. NixOS starts it at boot after Docker;
+The system launcher starts the `nix-bifrost` Compose project on
+`127.0.0.1:4000`. NixOS starts it at boot after Docker;
 studio uses a launchd agent after login and starts Docker Desktop if needed.
 The containers are configured to restart when the Docker daemon restarts.
 The launcher retries startup if Docker or secrets are not yet ready. The
 generated *non-secret* config is materialized at
 `~/.local/share/bifrost-compose/config.json` because Docker Desktop cannot
 bind-mount `/nix/store` paths. The launcher never creates `.env`.
+
+The previous native Bifrost state at `~/.local/share/bifrost` is left intact.
+When switching an existing machine, stop the old native service before
+starting this stack if it still occupies port 4000. The werkwijze Compose
+project on 5000 and the staging project on 5001 can be stopped independently;
+do not use `docker compose down --volumes` unless you intentionally want to
+delete their state.

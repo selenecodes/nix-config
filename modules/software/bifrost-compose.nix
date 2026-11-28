@@ -22,7 +22,7 @@
       exec ${pkgs.python3}/bin/python3 ${../../services/bifrost/start.py} \
         ${lib.escapeShellArg "${stack}/compose.yml"} \
         ${lib.escapeShellArg "${bifrostConfig}"} \
-        5001 ${lib.escapeShellArgs secrets}
+        4000 ${lib.escapeShellArgs secrets}
     '';
   in
     if platform == "darwin"

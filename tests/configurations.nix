@@ -85,7 +85,7 @@ in {
         expr = host.config.virtualisation.docker.enable;
         expected = true;
       };
-      testStagedBifrostService = {
+      testBifrostService = {
         expr = {
           user = host.config.systemd.services.bifrost-compose.serviceConfig.User;
           docker = host.config.systemd.services.bifrost-compose.requires;
@@ -130,7 +130,7 @@ in {
         expr = host.config.programs.zsh.enable;
         expected = true;
       };
-      testStagedBifrostAgent = {
+      testBifrostAgent = {
         expr = {
           runAtLoad = host.config.launchd.user.agents.bifrost-compose.serviceConfig.RunAtLoad;
           secrets = builtins.attrNames host.config.sops.secrets;
