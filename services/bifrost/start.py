@@ -48,7 +48,10 @@ def main() -> None:
     config_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     mounted_config = config_dir / "config.json"
     contents = Path(config).read_bytes()
-    if not mounted_config.exists() or mounted_config.read_bytes() != contents:
+    config_changed = (
+        not mounted_config.exists() or mounted_config.read_bytes() != contents
+    )
+    if config_changed:
         with tempfile.NamedTemporaryFile(dir=config_dir, delete=False) as temporary:
             temporary.write(contents)
             temporary_name = temporary.name
@@ -80,19 +83,22 @@ def main() -> None:
         raise RuntimeError("Docker daemon did not become ready")
 
     # Do not pass secrets as arguments or run `docker compose config` into logs.
+    command = [
+        docker,
+        "compose",
+        "--project-directory",
+        str(Path(compose).parent),
+        "-f",
+        compose,
+        "up",
+        "-d",
+        "--build",
+        "--remove-orphans",
+    ]
+    if config_changed:
+        command.append("--force-recreate")
     subprocess.run(
-        [
-            docker,
-            "compose",
-            "--project-directory",
-            str(Path(compose).parent),
-            "-f",
-            compose,
-            "up",
-            "-d",
-            "--build",
-            "--remove-orphans",
-        ],
+        command,
         env=environment,
         check=True,
     )
@@ -101,7 +107,7 @@ def main() -> None:
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as error:
+    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError):
         # Never print subprocess output/environment: Compose may echo credentials.
         print(f"Bifrost startup failed: {type(error).__name__}", file=sys.stderr)
         sys.exit(1)

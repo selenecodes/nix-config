@@ -18,9 +18,9 @@ file mode `0600`, *before* running `nixos-rebuild switch` there. Never add
 private identities to Git or the Nix store. Back up the recovery identity
 from `~/.config/sops/age/recovery.txt` to a safe place independent of studio.
 
-Recipients are listed in `.sops.yaml`. To change credentials, use
-`nix shell nixpkgs#sops -c sops secrets/bifrost.json` with an authorized age
-identity and rebuild affected machines. The current encrypted values were
+Recipients are listed in `.sops.yaml`. To change credentials on studio, use
+`SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt nix shell nixpkgs#sops -c sops secrets/bifrost.json`
+and rebuild affected machines. The current encrypted values were
 imported from werkwijze's local `.env` without writing a plaintext copy here.
 
 The GitLab client PEM is independently managed at
@@ -36,6 +36,10 @@ The launcher retries startup if Docker or secrets are not yet ready. The
 generated *non-secret* config is materialized at
 `~/.local/share/bifrost-compose/config.json` because Docker Desktop cannot
 bind-mount `/nix/store` paths. The launcher never creates `.env`.
+
+The launcher reconciles Compose changes on startup. A changed generated JSON
+triggers container recreation; NixOS restarts the service when sops-nix rotates
+a credential. On macOS the launchd agent rechecks hourly.
 
 The previous native Bifrost state at `~/.local/share/bifrost` is left intact.
 When switching an existing machine, stop the old native service before

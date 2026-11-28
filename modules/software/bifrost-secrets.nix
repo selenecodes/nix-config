@@ -22,7 +22,14 @@ in {
     {
       nixos = {
         targets = ["*"];
-        module.imports = [inputs.sops-nix.nixosModules.sops common];
+        module = {
+          imports = [inputs.sops-nix.nixosModules.sops common];
+          sops.secrets = builtins.listToAttrs (map (name: {
+              inherit name;
+              value.restartUnits = ["bifrost-compose.service"];
+            })
+            names);
+        };
       };
       darwin = {
         targets = ["*"];
