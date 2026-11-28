@@ -1,0 +1,29 @@
+# Bifrost Compose deployment
+
+The three runtime credentials are encrypted in `secrets/bifrost.json` using
+[sops-nix](https://github.com/Mic92/sops-nix). No plaintext `.env` is committed
+or needed: the service passes decrypted values directly to Docker Compose at
+runtime. Treat Docker daemon access as privileged: container environment values
+are accessible to Docker administrators.
+
+## Provision keys before rebuilding
+
+Age identities were generated for `studio`, `rwslaptop`, `gayming`, and offline
+recovery. On studio the private key lives at
+`~/.config/sops/age/keys.txt`; the other two keys are currently staged locally
+at `~/.config/sops/age/provision/{rwslaptop,gayming}.txt`. Transfer each of
+those **privately** to the matching host as
+`/home/selene/.config/sops/age/keys.txt`, with directory mode `0700` and
+file mode `0600`, *before* running `nixos-rebuild switch` there. Never add
+private identities to Git or the Nix store. Back up the recovery identity
+from `~/.config/sops/age/recovery.txt` to a safe place independent of studio.
+
+Recipients are listed in `.sops.yaml`. To change credentials, use
+`nix shell nixpkgs#sops -c sops secrets/bifrost.json` with an authorized age
+identity and rebuild affected machines. The current encrypted values were
+imported from werkwijze's local `.env` without writing a plaintext copy here.
+
+The GitLab client PEM is independently managed at
+`~/certs/gitlab-at-rws-nl-cert/git-rws-nl-mtls.pem` on **each** host, and the
+Azure CLI cache at `~/.azure` must be initialized with `az login` on each host.
+Neither is copied to the repository.

@@ -1,0 +1,8 @@
+keys:
+  - &studio age1zyvd0t6ys5aaemz0sgulyhjpda0s207xs8l2lv3j6crnap8mng5qj3yhm4
+  - &rwslaptop age1d73gzhdx0e9t632m3t8ykf8zh5jdt6k2u5udjykl6g9szcajeqaqhddkxu
+  - &gayming age1eun9077mpek6e7pz6s4xr3rx2jahf7e9xypjfmdzg4hzl8xhgpnq5u0jtv
+  - &recovery age1myrdm3v6p0d840mc65ers0vpcvywj0fxcspwsdc83kzsy9tyngfq3j3l7r
+creation_rules:
+  - path_regex: secrets/bifrost\.json$
+    age: [*studio, *rwslaptop, *gayming, *recovery]
