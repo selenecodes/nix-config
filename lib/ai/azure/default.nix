@@ -7,6 +7,7 @@
     (import ./gpt-6.1-sol.nix {inherit (ai) mkAiModel;})
     (import ./gpt-6.1-terra.nix {inherit (ai) mkAiModel;})
     (import ./text-embedding-3-large.nix {inherit (ai) mkAiModel;})
+    (import ./microsoft-decision-1.nix {inherit (ai) mkAiModel;})
   ];
 in
   ai.mkAiProvider {
@@ -14,6 +15,7 @@ in
     inherit models;
     local = false;
     bifrost = {
+      proxy_config.type = "environment";
       keys = [
         {
           name = "azure-default-credential";
