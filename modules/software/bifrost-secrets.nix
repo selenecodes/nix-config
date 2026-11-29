@@ -1,20 +1,25 @@
 {inputs, ...}: let
   names = ["BIFROST_ADMIN_PASSWORD" "SIGRID_MCP_TOKEN" "GITLAB_PAT"];
-  secrets = builtins.listToAttrs (map (name: {
-      inherit name;
-      value = {
-        owner = "selene";
-        mode = "0400";
-      };
-    })
-    names);
-  common = {config, ...}: {
+  commonFor = platform: {config, ...}: let
+    username =
+      if platform == "darwin"
+      then config.system.primaryUser
+      else config.myConfig.user.name;
+    user = config.users.users.${username};
+  in {
     sops = {
       defaultSopsFile = ../../secrets/bifrost.json;
       defaultSopsFormat = "json";
-      age.keyFile = "${config.users.users.selene.home}/.config/sops/age/keys.txt";
+      age.keyFile = "${user.home}/.config/sops/age/keys.txt";
       age.sshKeyPaths = [];
-      inherit secrets;
+      secrets = builtins.listToAttrs (map (name: {
+          inherit name;
+          value = {
+            owner = user.name;
+            mode = "0400";
+          };
+        })
+        names);
     };
   };
 in {
@@ -23,7 +28,7 @@ in {
       nixos = {
         targets = ["*"];
         module = {
-          imports = [inputs.sops-nix.nixosModules.sops common];
+          imports = [inputs.sops-nix.nixosModules.sops (commonFor "linux")];
           sops.secrets = builtins.listToAttrs (map (name: {
               inherit name;
               value.restartUnits = ["bifrost-compose.service"];
@@ -33,7 +38,7 @@ in {
       };
       darwin = {
         targets = ["*"];
-        module.imports = [inputs.sops-nix.darwinModules.sops common];
+        module.imports = [inputs.sops-nix.darwinModules.sops (commonFor "darwin")];
       };
     }
   ];

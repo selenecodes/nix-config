@@ -21,6 +21,49 @@
       expected = true;
     };
   };
+  bifrostUserTestsForHost = platform: host: let
+    username = "bifrost-test";
+    home =
+      if platform == "darwin"
+      then "/Users/${username}"
+      else "/srv/${username}";
+    renamedHost = host.extendModules {
+      modules = [
+        ({lib, ...}:
+          {
+            users.users.${username} =
+              {inherit home;}
+              // lib.optionalAttrs (platform == "linux") {isNormalUser = true;};
+          }
+          // (
+            if platform == "darwin"
+            then {system.primaryUser = lib.mkForce username;}
+            else {myConfig.user.name = lib.mkForce username;}
+          ))
+      ];
+    };
+  in {
+    testBifrostUsesConfiguredUser = {
+      expr = let
+        inherit (renamedHost) config;
+      in {
+        keyFile = config.sops.age.keyFile;
+        owners = lib.unique (map (secret: secret.owner) (builtins.attrValues config.sops.secrets));
+        runtime =
+          if platform == "darwin"
+          then config.launchd.user.agents.bifrost-compose.serviceConfig.StandardOutPath
+          else config.systemd.services.bifrost-compose.serviceConfig.User;
+      };
+      expected = {
+        keyFile = "${home}/.config/sops/age/keys.txt";
+        owners = [username];
+        runtime =
+          if platform == "darwin"
+          then "${home}/Library/Logs/bifrost-compose.out.log"
+          else username;
+      };
+    };
+  };
 in {
   sharedNixSettings = let
     expectedSubstituters = [
@@ -116,6 +159,7 @@ in {
         };
       };
     }
+    // bifrostUserTestsForHost "linux" host
     // editorTestsForHost host
     // lib.optionalAttrs includeSystemEvaluation {
       testSystemEvaluates = {
@@ -151,6 +195,7 @@ in {
         };
       };
     }
+    // bifrostUserTestsForHost "darwin" host
     // editorTestsForHost host
     // lib.optionalAttrs includeSystemEvaluation {
       testSystemEvaluates = {

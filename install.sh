@@ -32,7 +32,8 @@ confirm() {
 # Host selection
 # -----------------------------------------------------------------------------
 
-[[ $# -eq 1 ]] || die "usage: $0 <gayming|rwslaptop>"
+[[ $# -ge 1 && $# -le 2 ]] || die "usage: $0 <gayming|rwslaptop> [age-key-file]"
+[[ $EUID -eq 0 ]] || die "run this installer as root"
 
 case "$1" in
   gayming)
@@ -46,6 +47,29 @@ case "$1" in
     ;;
   *) die "unsupported host: $1 (expected gayming or rwslaptop)" ;;
 esac
+
+# -----------------------------------------------------------------------------
+# Age identity - validate before any disk operations
+# -----------------------------------------------------------------------------
+
+AGE_KEY_SOURCE="${2:-}"
+if [[ -z "$AGE_KEY_SOURCE" ]]; then
+  read -rp "Path to the ${HOST} age private-key file (e.g. /mnt/my-usb/${HOST}.txt): " AGE_KEY_SOURCE
+fi
+[[ -f "$AGE_KEY_SOURCE" && -r "$AGE_KEY_SOURCE" && -s "$AGE_KEY_SOURCE" ]] ||
+  die "age key must be a readable, non-empty regular file"
+grep -q '^AGE-SECRET-KEY-1[0-9A-Z]\{58\}$' "$AGE_KEY_SOURCE" ||
+  die "file does not contain an age private identity"
+
+AGE_KEY_STAGED=""
+cleanup_age_key() {
+  if [[ -n "$AGE_KEY_STAGED" ]]; then
+    rm -f -- "$AGE_KEY_STAGED"
+  fi
+}
+trap cleanup_age_key EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # -----------------------------------------------------------------------------
 # Disk selection
@@ -83,10 +107,16 @@ fi
 echo "  4. NixOS hardware config generated"
 echo "  5. Repo cloned and hardware-configuration.nix replaced"
 echo "  6. nixos-install --flake ${FLAKE_URL}#${HOST}"
+echo "  7. Age identity copied to the configured host user's sops key path"
 echo
 
 confirm "Are you absolutely sure you want to wipe ${DISK}?" || { echo "Aborted."; exit 0; }
 confirm "Last chance - wipe ${DISK} and install NixOS?" || { echo "Aborted."; exit 0; }
+
+# Keep a private copy in the live system's /run tmpfs before mounting over /mnt
+# (which may hide a USB source). The original file is never moved or deleted.
+AGE_KEY_STAGED=$(mktemp /run/nixos-installer-age.XXXXXX)
+install -m 0600 -- "$AGE_KEY_SOURCE" "$AGE_KEY_STAGED"
 
 # =============================================================================
 # From here on: destructive actions
@@ -170,6 +200,24 @@ info "Copying generated hardware-configuration.nix into repo..."
 } > "$HARDWARE_CONFIG_DEST"
 
 # -----------------------------------------------------------------------------
+# Resolve the primary user and key destination from the selected host
+# -----------------------------------------------------------------------------
+
+HOST_CONFIG="/mnt/etc/nixos/nix-config#nixosConfigurations.${HOST}.config"
+info "Reading the configured host user and age key path..."
+# Interpolation here belongs to Nix, not Bash.
+# shellcheck disable=SC2016
+USER_NAME=$(nix eval --raw "$HOST_CONFIG" --apply 'config: config.users.users.${config.myConfig.user.name}.name')
+# shellcheck disable=SC2016
+USER_HOME=$(nix eval --raw "$HOST_CONFIG" --apply 'config: config.users.users.${config.myConfig.user.name}.home')
+AGE_KEY_DEST=$(nix eval --raw "${HOST_CONFIG}.sops.age.keyFile")
+[[ "$USER_NAME" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]] || die "unsupported configured username"
+[[ "$USER_HOME" == /* && "$USER_HOME" != / && "$USER_HOME" != *'/../'* && "$USER_HOME" != */.. ]] ||
+  die "configured user home must be an absolute, non-root path without parent traversal"
+[[ "$AGE_KEY_DEST" == "$USER_HOME/.config/sops/age/keys.txt" ]] ||
+  die "configured age key path must be inside the primary user's .config/sops/age directory"
+
+# -----------------------------------------------------------------------------
 # Install
 # -----------------------------------------------------------------------------
 
@@ -177,11 +225,26 @@ info "Running nixos-install without setting a root password..."
 nixos-install --flake /mnt/etc/nixos/nix-config#${HOST} --no-root-passwd
 
 # -----------------------------------------------------------------------------
+# Provision the age identity before first boot or nixos-rebuild switch
+# -----------------------------------------------------------------------------
+
+info "Provisioning the ${HOST} age identity..."
+# Resolve numeric ownership inside the installed system, not the live ISO.
+USER_UID=$(nixos-enter --root /mnt -c "id -u -- '$USER_NAME'")
+USER_GID=$(nixos-enter --root /mnt -c "id -g -- '$USER_NAME'")
+[[ "$USER_UID" =~ ^[0-9]+$ && "$USER_GID" =~ ^[0-9]+$ ]] || die "could not resolve installed user ownership"
+install -d -m 0755 -o "$USER_UID" -g "$USER_GID" -- "/mnt${USER_HOME}/.config"
+install -d -m 0700 -o "$USER_UID" -g "$USER_GID" -- "/mnt${USER_HOME}/.config/sops" "/mnt${USER_HOME}/.config/sops/age"
+install -m 0600 -o "$USER_UID" -g "$USER_GID" -- "$AGE_KEY_STAGED" "/mnt${AGE_KEY_DEST}"
+cleanup_age_key
+AGE_KEY_STAGED=""
+
+# -----------------------------------------------------------------------------
 # User password - must be set before SDDM boots, otherwise you can't log in
 # -----------------------------------------------------------------------------
 
-info "Setting password for selene (you will be prompted)..."
-nixos-enter --root /mnt -c "passwd selene"
+info "Setting password for ${USER_NAME} (you will be prompted)..."
+nixos-enter --root /mnt -c "passwd -- '$USER_NAME'"
 
 # -----------------------------------------------------------------------------
 # Done
@@ -191,7 +254,10 @@ echo
 echo -e "${GREEN}${BOLD}Installation complete.${RESET}"
 echo
 echo "Next steps after reboot:"
+echo "  Age identity is already provisioned at ${AGE_KEY_DEST}."
 echo "  sudo mv /etc/nixos/nix-config ~/nix-config"
+# Show a literal command for the user to run after reboot.
+# shellcheck disable=SC2016
 echo '  sudo chown -R "$USER:$(id -gn)" ~/nix-config'
 echo "  sudo nixos-rebuild switch --flake ~/nix-config#${HOST}"
 echo

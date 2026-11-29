@@ -6,7 +6,12 @@
     pkgs,
     ...
   }: let
-    home = config.users.users.selene.home;
+    username =
+      if platform == "darwin"
+      then config.system.primaryUser
+      else config.myConfig.user.name;
+    user = config.users.users.${username};
+    inherit (user) home;
     stack = ../../services/bifrost;
     bifrostConfig = pkgs.writeText "bifrost-compose-config.json" (builtins.toJSON composeSettings);
     # The system's sops module writes secrets under /run/secrets, never the store.
@@ -56,7 +61,7 @@
         wants = ["network-online.target"];
         serviceConfig = {
           Type = "oneshot";
-          User = "selene";
+          User = user.name;
           RemainAfterExit = true;
           ExecStart = "${start}";
           TimeoutStartSec = "10min";
