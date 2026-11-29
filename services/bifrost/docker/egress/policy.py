@@ -1,4 +1,4 @@
-"""Generate a default-deny Squid policy from operator-owned configuration."""
+"""Generate a default-deny Squid egress policy from operator-owned configuration."""
 
 import argparse
 import ipaddress
@@ -13,6 +13,17 @@ from urllib.parse import urlsplit
 
 HOST = re.compile(r"[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\Z")
 INTERNAL_GITLAB = "http://gitlab-mcp:8000/mcp"
+INTERNAL_HOSTS = frozenset(
+    {
+        "localhost",
+        "host.docker.internal",
+        "gateway.docker.internal",
+        "egress-proxy",
+        "gitlab-mcp",
+        "bifrost",
+        "ingress",
+    }
+)
 
 
 def endpoint(value: object, environment: Mapping[str, str]) -> tuple[str, int]:
@@ -62,13 +73,7 @@ def endpoint(value: object, environment: Mapping[str, str]) -> tuple[str, int]:
         pass
     else:
         raise ValueError("IP-literal endpoints are not allowed")
-    if host in {
-        "localhost",
-        "host.docker.internal",
-        "gateway.docker.internal",
-        "egress-proxy",
-        "gitlab-mcp",
-    }:
+    if host in INTERNAL_HOSTS:
         raise ValueError("Internal hosts cannot be egress destinations")
     port = (
         parsed.port
@@ -156,17 +161,13 @@ def allowed_destinations(
     return destinations
 
 
-def render_squid_config(
-    destinations: Iterable[tuple[str, int]], serve_bifrost: bool = False
-) -> str:
-    """Render a default-deny Squid configuration for approved destinations.
+def render_squid_config(destinations: Iterable[tuple[str, int]]) -> str:
+    """Render a default-deny Squid forward-proxy configuration.
 
     Parameters
     ----------
     destinations
         Canonical hostname-port pairs to allow through the forward proxy.
-    serve_bifrost
-        Whether to also configure the incoming Bifrost gateway on port 8080.
 
     Returns
     -------
@@ -198,23 +199,6 @@ def render_squid_config(
         "http_access deny !allowed_methods",
         "acl forbidden_addresses dst 0.0.0.0/8 127.0.0.0/8 169.254.0.0/16 ::1/128 fe80::/10",
     ]
-    if serve_bifrost:
-        lines.extend(
-            [
-                "http_port 8080 accel vhost defaultsite=bifrost name=bifrost_ingress",
-                "acl bifrost_ingress localport 8080",
-                "acl CONNECT method CONNECT",
-                "http_access deny bifrost_ingress CONNECT",
-                "cache_peer bifrost parent 8080 0 no-query originserver name=bifrost_peer",
-                "cache_peer_access bifrost_peer allow bifrost_ingress",
-                "cache_peer_access bifrost_peer deny all",
-                "never_direct allow bifrost_ingress",
-                "always_direct allow !bifrost_ingress",
-                "http_upgrade_request_protocols websocket allow bifrost_ingress",
-                "http_upgrade_request_protocols WebSocket allow bifrost_ingress",
-                "http_access allow bifrost_ingress",
-            ]
-        )
     pairs = []
     for index, (host, port) in enumerate(sorted(destinations)):
         if endpoint(f"https://{host}:{port}", {}) != (host, port):
@@ -246,9 +230,8 @@ def main() -> None:
 
     Notes
     -----
-    Command-line arguments select the input configuration, output path, and
-    optional Bifrost gateway. With ``--check``, write the policy without
-    launching Squid.
+    Command-line arguments select the input configuration and output path.
+    With ``--check``, write the policy without launching Squid.
 
     Raises
     ------
@@ -267,11 +250,10 @@ def main() -> None:
     parser.add_argument("--config", type=Path, default=Path("/etc/bifrost/config.json"))
     parser.add_argument("--output", type=Path, default=Path("/run/egress/squid.conf"))
     parser.add_argument("--check", action="store_true")
-    parser.add_argument("--serve-bifrost", action="store_true")
     args = parser.parse_args()
     destinations = allowed_destinations(json.loads(args.config.read_text()), os.environ)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(render_squid_config(destinations, args.serve_bifrost))
+    args.output.write_text(render_squid_config(destinations))
     if not args.check:
         os.execvp("squid", ["squid", "-N", "-f", str(args.output)])
 

@@ -8,29 +8,65 @@ are accessible to Docker administrators.
 
 ## Provision keys before rebuilding
 
-Age identities were generated for `studio`, `rwslaptop`, `gayming`, and offline
-recovery. On studio the private key lives at
-`~/.config/sops/age/keys.txt`; the other two keys are currently staged locally
-at `~/.config/sops/age/provision/{rwslaptop,gayming}.txt`. Transfer each of
-those **privately** to the matching host as
-`/home/selene/.config/sops/age/keys.txt`, with directory mode `0700` and
-file mode `0600`, *before* running `nixos-rebuild switch` there. Never add
-private identities to Git or the Nix store. Back up the recovery identity
-from `~/.config/sops/age/recovery.txt` to a safe place independent of studio.
+Age identities were generated for `studio`, `rwslaptop`, `gayming`, and recovery.
+The configuration expects each host's private identity at
+`${selene.home}/.config/sops/age/keys.txt`:
 
-Recipients are listed in `.sops.yaml`. To change credentials on studio, use
+- Studio: `/Users/selene/.config/sops/age/keys.txt`.
+- rwslaptop and gayming: `/home/selene/.config/sops/age/keys.txt`.
+
+The Linux identities were initially staged on Studio at
+`~/.config/sops/age/provision/{rwslaptop,gayming}.txt`. Transfer each identity
+**privately** to the matching host, with directory mode `0700` and file mode
+`0600`, *before* running `nixos-rebuild switch` there. These staging locations
+describe the initial setup, not a guarantee that the files are still present.
+Never add private identities to Git or the Nix store.
+
+Recipients are listed in `.sops.yaml`. This file contains public keys and
+encryption rules and should remain committed alongside the encrypted secrets.
+To change credentials on Studio, use
 `SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt nix shell nixpkgs#sops -c sops secrets/bifrost.json`
-and rebuild affected machines. The current encrypted values were
-imported from werkwijze's local `.env` without writing a plaintext copy here.
+and rebuild affected machines. After changing recipients, run
+`SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt nix shell nixpkgs#sops -c sops updatekeys secrets/bifrost.json`
+and commit both `.sops.yaml` and the updated encrypted file.
+
+## Back up identities
+
+Save Studio's complete `keys.txt` and the recovery identity (initially generated
+at `~/.config/sops/age/recovery.txt`) as separate, clearly labelled Document
+items in 1Password. Back up other host identities there as needed. Save the
+complete private-key files, not just their public `age1…` recipients.
+The recovery recipient is already included in `.sops.yaml` for the Bifrost
+secrets, so it can recover them independently of a particular host identity.
+
+Keep the 1Password Emergency Kit and account password accessible independently
+of Studio. Download each backup and verify it can decrypt the encrypted file
+before relying on it. To verify a downloaded recovery identity without
+displaying or saving plaintext, replace the example path below:
+
+```sh
+SOPS_AGE_KEY_FILE=/path/to/downloaded/recovery.txt nix shell nixpkgs#sops -c sops decrypt secrets/bifrost.json > /dev/null
+```
+
+A successful exit confirms decryption. The local `keys.txt` is still required
+on each host for sops-nix; 1Password is the backup, not the runtime key source.
+Losing every authorized private identity makes the encrypted secrets
+unrecoverable.
+
+## Other host credentials
 
 The GitLab client PEM is independently managed at
 `~/certs/gitlab-at-rws-nl-cert/git-rws-nl-mtls.pem` on **each** host, and the
 Azure CLI cache at `~/.azure` must be initialized with `az login` on each host.
 Neither is copied to the repository.
 
+## Runtime
+
 The system launcher starts the `nix-bifrost` Compose project on
-`127.0.0.1:4000`. NixOS starts it at boot after Docker;
-studio uses a launchd agent after login and starts Docker Desktop if needed.
+`127.0.0.1:4000` through a dedicated nginx ingress proxy. Outbound traffic uses
+a separate default-deny Squid egress proxy with no published ports.
+NixOS starts the project at boot after Docker; Studio uses a launchd agent
+after login and starts Docker Desktop if needed.
 The containers are configured to restart when the Docker daemon restarts.
 The launcher retries startup if Docker or secrets are not yet ready. The
 generated *non-secret* config is materialized at

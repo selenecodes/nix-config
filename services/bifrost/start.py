@@ -107,7 +107,7 @@ def main() -> None:
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError):
+    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as error:
         # Never print subprocess output/environment: Compose may echo credentials.
         print(f"Bifrost startup failed: {type(error).__name__}", file=sys.stderr)
         sys.exit(1)

@@ -32,6 +32,16 @@
           ProgramArguments = ["${start}"];
           RunAtLoad = true;
           StartInterval = 3600;
+          EnvironmentVariables = {
+            PATH = lib.concatStringsSep ":" [
+              "/usr/local/bin"
+              "/Applications/Docker.app/Contents/Resources/bin"
+              "/usr/bin"
+              "/bin"
+              "/usr/sbin"
+              "/sbin"
+            ];
+          };
           StandardOutPath = "${home}/Library/Logs/bifrost-compose.out.log";
           StandardErrorPath = "${home}/Library/Logs/bifrost-compose.err.log";
         };
