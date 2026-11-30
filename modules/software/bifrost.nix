@@ -31,12 +31,16 @@
           requires = ["docker.service"];
           after = ["docker.service" "network-online.target" "sops-install-secrets.service"];
           wants = ["network-online.target"];
+          # Keep retrying transient daemon, credential and deployment failures.
+          startLimitIntervalSec = 0;
           serviceConfig = {
             Type = "oneshot";
             User = user.name;
             RemainAfterExit = true;
             ExecStart = "${start}";
             TimeoutStartSec = "10min";
+            Restart = "on-failure";
+            RestartSec = "30s";
           };
         };
       };

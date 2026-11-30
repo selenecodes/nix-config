@@ -140,6 +140,22 @@ in {
           secrets = ["BIFROST_ADMIN_PASSWORD" "GITLAB_PAT" "SIGRID_MCP_TOKEN"];
         };
       };
+      testBifrostRetriesOnFailure = {
+        expr = let
+          service = host.config.systemd.services.bifrost-compose;
+        in {
+          restart = service.serviceConfig.Restart;
+          delay = service.serviceConfig.RestartSec;
+          limit = service.startLimitIntervalSec;
+          remainActive = service.serviceConfig.RemainAfterExit;
+        };
+        expected = {
+          restart = "on-failure";
+          delay = "30s";
+          limit = 0;
+          remainActive = true;
+        };
+      };
       testZedUsesNixPackage = {
         expr = host.config.home-manager.users.selene.programs.zed-editor.package != null;
         expected = true;

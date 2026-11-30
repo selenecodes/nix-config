@@ -106,8 +106,10 @@ inside Docker Desktop. Run it as the primary user, not with `sudo`.
 A network-disabled initialization container adjusts the Bifrost data volume's
 ownership before startup; it never mounts host credentials. Squid and nginx
 retain their fixed identities (`13:13` and `101:101`).
-The launcher retries startup if Docker or secrets are not yet ready. The
-generated *non-secret* config is materialized at
+The launcher retries startup if Docker or secrets are not yet ready.
+NixOS service retries failed launches every 30 seconds without a start-limit
+cutoff. A successful launch remains active; it does not redeploy every 30 seconds.
+The generated *non-secret* config is materialized at
 `~/.local/share/bifrost-compose/config.json` because Docker Desktop cannot
 bind-mount `/nix/store` paths. The launcher never creates `.env`.
 
