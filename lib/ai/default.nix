@@ -1,6 +1,5 @@
 {lib}: let
   providers = [
-    (import ./azure {inherit lib;})
     (import ./vllm {inherit lib;})
   ];
   allModels = lib.concatMap (provider: provider.models) providers;

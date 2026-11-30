@@ -10,6 +10,11 @@ module and `start.py`; it contains no secret values. Keep it beside `start.py`.
 The startup arguments remain Compose file, generated config, port, and one
 secret-file path per credential in that order.
 
+`docker/bifrost/config.json` is the single source for Azure deployments and
+pricing aliases. The Nix launcher uses it without a model-catalog projection;
+OpenCode discovers costs and token limits from Bifrost's `/v1/models`.
+`lib/ai` owns only the local vLLM model configuration.
+
 The three runtime credentials are encrypted in `secrets/bifrost.json` using
 [sops-nix](https://github.com/Mic92/sops-nix). No plaintext `.env` is committed
 or needed: the service passes decrypted values directly to Docker Compose at
