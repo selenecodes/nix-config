@@ -1,4 +1,4 @@
-# Nix tests
+# Repository tests
 
 The suite uses [nix-unit](https://nix-community.github.io/nix-unit/). Tests are
 Nix attribute sets with `expr` and `expected`, or `expectedError` for validation
@@ -6,6 +6,7 @@ failures. Each test runs independently and reports its own result.
 
 ```sh
 just test                  # Run evaluation tests for the current OS/architecture
+just test-python           # Run gateway runtime tests with uv.lock
 just verify                # Flake evaluation, formatting, linting, and tests
 nix flake check            # Run the sandboxed test derivation for this platform
 ```
@@ -27,7 +28,7 @@ nix-unit --flake ".#tests.$(nix eval --impure --raw --expr builtins.currentSyste
 
 - `ai-model.nix`: model validation, optional fields, and defaults.
 - `ai-provider.nix`: provider validation and local/active-model rules.
-- `ai-catalog.nix`: provider aliases and client projections.
+- `ai-catalog.nix`: local models and the authoritative Azure JSON configuration.
 - `feature-targeting.nix`: target selection and invalid target declarations.
 - `configurations.nix`: output-name uniqueness, host evaluation, Docker, and Zsh.
 - `displaylink.nix`: the laptop's DisplayLink service and kernel-package pairing.
@@ -64,8 +65,22 @@ host evaluation checks also run with `nix flake check --no-build`.
 
 `just check` uses `nix flake check --no-build`, so it evaluates configuration
 and check derivations but does not run the tests. The pre-commit hook calls
-`just verify`, which also runs `just test` explicitly.
+`just verify`, which runs both `just test` and `just test-python` explicitly.
 
-These are evaluation tests. They do not build the host systems, boot VMs, or
+## Gateway runtime tests
+
+`tests/python/` tests the launcher, default-deny egress policy, and GitLab MCP
+bridge. All credentials are synthetic. Docker process calls and HTTP/stdio
+transport boundaries are replaced; bridge tests use real MCP messages and
+AnyIO memory streams. Tests never start containers or contact external services.
+
+`uv run --locked pytest` uses `uv.lock` and reports branch-aware coverage for
+all Python scripts under `docker/stacks/bifrost`, with a 95% minimum. It writes
+`coverage.xml` and `htmlcov/` locally; these outputs are ignored by Git.
+`checks.<system>.python-runtime` runs the same suite offline using the pinned
+Nixpkgs Python packages and stores its XML report. The Docker sidecar's runtime
+versions remain pinned separately in its `requirements.txt`.
+
+The Nix tests are evaluation tests. They do not build the host systems, boot VMs, or
 validate physical DisplayLink hardware. Runtime integration tests can later
 use `pkgs.testers.runNixOSTest` on a Linux builder.

@@ -1,0 +1,181 @@
+"""Exercise GitLab forwarding with real MCP frames and in-memory transports."""
+
+import logging
+import os
+import runpy
+from contextlib import asynccontextmanager
+from types import ModuleType
+from unittest.mock import AsyncMock, Mock
+
+import anyio
+import pytest
+from conftest import STACK
+from mcp.shared.message import SessionMessage
+from mcp_types import JSONRPCNotification, JSONRPCRequest, JSONRPCResponse
+
+
+@pytest.mark.anyio
+async def test_protocol_handshake(
+    gitlab: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Forward initialize transparently and stamp only subsequent client frames."""
+    local_send, local_read = anyio.create_memory_object_stream(0)
+    local_write, local_receive = anyio.create_memory_object_stream(0)
+    remote_send, remote_read = anyio.create_memory_object_stream(0)
+    remote_write, remote_receive = anyio.create_memory_object_stream(0)
+    received = []
+
+    @asynccontextmanager
+    async def remote_transport(url, http_client):
+        assert url == "https://gitlab.example/mcp" and http_client is client
+        yield remote_read, remote_write
+
+    @asynccontextmanager
+    async def local_transport():
+        yield local_read, local_write
+
+    async def server():
+        received.append(await remote_receive.receive())
+        await remote_send.send(
+            SessionMessage(JSONRPCResponse(jsonrpc="2.0", id=99, result={}))
+        )
+        received.append(await remote_receive.receive())
+        await remote_send.send(
+            SessionMessage(
+                JSONRPCResponse(
+                    jsonrpc="2.0", id=1, result={"protocolVersion": "2025-11-25"}
+                )
+            )
+        )
+        received.append(await remote_receive.receive())
+        await remote_send.send(
+            SessionMessage(
+                JSONRPCNotification(jsonrpc="2.0", method="notifications/message")
+            )
+        )
+        await anyio.sleep_forever()
+
+    async def caller():
+        await local_send.send(
+            SessionMessage(
+                JSONRPCNotification(jsonrpc="2.0", method="notifications/early")
+            )
+        )
+        assert (await local_receive.receive()).message.id == 99
+        await local_send.send(
+            SessionMessage(JSONRPCRequest(jsonrpc="2.0", id=1, method="initialize"))
+        )
+        assert (await local_receive.receive()).message.result[
+            "protocolVersion"
+        ] == "2025-11-25"
+        await local_send.send(
+            SessionMessage(
+                JSONRPCNotification(jsonrpc="2.0", method="notifications/initialized")
+            )
+        )
+        assert (await local_receive.receive()).message.method == "notifications/message"
+        await local_send.aclose()
+
+    monkeypatch.setattr(gitlab, "streamable_http_client", remote_transport)
+    monkeypatch.setattr(gitlab, "stdio_server", local_transport)
+    client = object()
+    with anyio.fail_after(5):
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(server)
+            tasks.start_soon(caller)
+            await gitlab.bridge(client, "https://gitlab.example/mcp")
+            tasks.cancel_scope.cancel()
+    assert received[0].metadata is None and received[1].metadata is None
+    assert received[2].metadata.headers == {"mcp-protocol-version": "2025-11-25"}
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("direction", ["upstream", "downstream", "remote-close"])
+async def test_transport_failure_or_close(
+    gitlab: ModuleType, monkeypatch: pytest.MonkeyPatch, direction: str
+) -> None:
+    """Cancel both tasks when a transport ends or reports an error frame."""
+    local_send, local_read = anyio.create_memory_object_stream(1)
+    remote_send, remote_read = anyio.create_memory_object_stream(1)
+    write = AsyncMock()
+
+    @asynccontextmanager
+    async def remote_transport(*args, **kwargs):
+        yield remote_read, write
+
+    @asynccontextmanager
+    async def local_transport():
+        yield local_read, write
+
+    monkeypatch.setattr(gitlab, "streamable_http_client", remote_transport)
+    monkeypatch.setattr(gitlab, "stdio_server", local_transport)
+    if direction == "remote-close":
+        await remote_send.aclose()
+        with anyio.fail_after(5):
+            await gitlab.bridge(object(), "https://gitlab.example/mcp")
+    else:
+        sender = local_send if direction == "upstream" else remote_send
+        await sender.send(ValueError("synthetic transport error"))
+        with anyio.fail_after(5), pytest.raises(ExceptionGroup) as error:
+            await gitlab.bridge(object(), "https://gitlab.example/mcp")
+        assert isinstance(error.value.exceptions[0], ValueError)
+
+
+def test_tls_context(gitlab: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Load the client PEM into a truststore-backed TLS client context."""
+    context = Mock()
+    constructor = Mock(return_value=context)
+    monkeypatch.setattr(gitlab.truststore, "SSLContext", constructor)
+    assert gitlab.tls_context("synthetic.pem") is context
+    constructor.assert_called_once_with(gitlab.ssl.PROTOCOL_TLS_CLIENT)
+    context.load_cert_chain.assert_called_once_with("synthetic.pem")
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("missing", ["token", "cert"])
+async def test_required_credentials(
+    gitlab: ModuleType, monkeypatch: pytest.MonkeyPatch, missing: str
+) -> None:
+    """Reject missing credentials and remove the PAT from the process environment."""
+    monkeypatch.setenv("GITLAB_PAT", "" if missing == "token" else "synthetic-token")
+    monkeypatch.setenv("GITLAB_CLIENT_CERT", "")
+    with pytest.raises(ValueError):
+        await gitlab.main()
+    assert "GITLAB_PAT" not in os.environ
+
+
+@pytest.mark.anyio
+async def test_authenticated_client(
+    gitlab: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Pass mTLS and the bearer token only to the HTTP client."""
+    monkeypatch.setenv("GITLAB_PAT", "synthetic-token")
+    monkeypatch.setenv("GITLAB_CLIENT_CERT", "synthetic.pem")
+    tls = Mock(return_value=object())
+    client = AsyncMock()
+    client.__aenter__.return_value = client
+    constructor = Mock(return_value=client)
+    forward = AsyncMock()
+    monkeypatch.setattr(gitlab, "tls_context", tls)
+    monkeypatch.setattr(gitlab.httpx2, "AsyncClient", constructor)
+    monkeypatch.setattr(gitlab, "bridge", forward)
+    await gitlab.main()
+    tls.assert_called_once_with("synthetic.pem")
+    assert constructor.call_args.kwargs["verify"] is tls.return_value
+    assert constructor.call_args.kwargs["headers"] == {
+        "Authorization": "Bearer synthetic-token"
+    }
+    forward.assert_awaited_once_with(client, "https://gitlab.at.rws.nl/api/v4/mcp")
+    assert "GITLAB_PAT" not in os.environ
+
+
+def test_bridge_cli_redacts_errors(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Suppress tokens and remote bodies from process-boundary error messages."""
+    run = Mock(side_effect=RuntimeError("synthetic-secret"))
+    monkeypatch.setattr(anyio, "run", run)
+    monkeypatch.setattr(logging, "basicConfig", Mock())
+    with pytest.raises(SystemExit, match="1"):
+        runpy.run_path(str(STACK / "docker/gitlab-mcp/bridge.py"), run_name="__main__")
+    assert "synthetic-secret" not in capsys.readouterr().err

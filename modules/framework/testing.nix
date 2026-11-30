@@ -43,6 +43,7 @@ in {
     ...
   }: let
     inherit (inputs) self;
+    testPython = pkgs.python3.withPackages (python: with python; [pytest pytest-cov anyio mcp httpx2 truststore]);
     nativeHosts = lib.filterAttrs (_: host: host.pkgs.stdenv.hostPlatform.system == system);
     evaluationCheck = name: drvPath:
       assert builtins.isString drvPath;
@@ -71,10 +72,24 @@ in {
         lib.nameValuePair "eval-darwin-${name}" (
           evaluationCheck "eval-darwin-${name}" host.system.drvPath
         ))
-      (nativeHosts self.darwinConfigurations);
+      (nativeHosts self.darwinConfigurations)
+      // {
+        python-runtime =
+          pkgs.runCommand "python-runtime-check" {
+            nativeBuildInputs = [testPython];
+          } ''
+            cp -R ${../..} source
+            chmod -R u+w source
+            cd source
+            export HOME=$TMPDIR
+            pytest
+            mkdir -p $out
+            cp coverage.xml $out/
+          '';
+      };
     packages.nix-unit = pkgs.nix-unit;
     devShells.default = pkgs.mkShell {
-      packages = [pkgs.nix-unit];
+      packages = [pkgs.nix-unit testPython pkgs.uv];
     };
   };
 }

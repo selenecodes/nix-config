@@ -1,0 +1,45 @@
+[project]
+name = "nix-config-checks"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = [
+  "pytest>=8,<10",
+  "pytest-cov>=6,<8",
+  "anyio>=4,<5",
+  "mcp==2.3.0",
+  "httpx2==2.16.0",
+  "truststore==0.10.5",
+  "ruff>=0.15,<1",
+  "mypy>=1,<2",
+  "pylint>=3,<5",
+  "bandit>=1,<2",
+  "pip-audit>=2,<3",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/python"]
+addopts = "--cov --cov-report xml --cov-report term-missing --cov-report html"
+
+[tool.coverage.run]
+branch = true
+source = ["docker/stacks/bifrost"]
+
+[tool.coverage.report]
+fail_under = 95
+show_missing = true
+
+[tool.mypy]
+files = ["docker/stacks/bifrost", "tests/python"]
+check_untyped_defs = true
+
+[tool.pylint.main]
+ignore = [".venv"]
+
+[tool.pylint."messages control"]
+disable = ["too-many-locals", "too-many-branches", "too-many-statements", "missing-function-docstring"]

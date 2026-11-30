@@ -49,8 +49,12 @@ lint:
   statix check {{flake_dir}}
   deadnix {{flake_dir}}
 
-# Run linting and formatting
-verify: check format-check lint test
+# Run runtime tests with the locked development dependencies
+test-python:
+  uv run --locked pytest
+
+# Run linting, formatting, and both test suites
+verify: check format-check lint test test-python
 
 # Install the Git hooks
 install-hooks:
