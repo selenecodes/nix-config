@@ -21,6 +21,25 @@
       expected = true;
     };
   };
+  shellTestsForHost = host: {
+    testZshLoadsPackagedCompletionsInOrder = {
+      expr = let
+        inherit (host.config.home-manager.users.selene.programs.zsh) defaultKeymap initContent;
+        parts = lib.splitString "source $ZSH/oh-my-zsh.sh" initContent;
+        beforeCompinit = builtins.head parts;
+        afterCompinit = lib.last parts;
+        beforeFzfTab = builtins.head (lib.splitString "/share/fzf-tab/fzf-tab.plugin.zsh" afterCompinit);
+        completionsPath = builtins.unsafeDiscardStringContext "${host.pkgs.zsh-completions}/share/zsh/site-functions";
+      in
+        defaultKeymap
+        == "emacs"
+        && lib.length parts == 2
+        && lib.hasInfix completionsPath beforeCompinit
+        && lib.hasInfix "/share/fzf/completion.zsh" beforeFzfTab
+        && lib.hasInfix "/share/fzf-tab/fzf-tab.plugin.zsh" afterCompinit;
+      expected = true;
+    };
+  };
   bifrostUserTestsForHost = platform: host: let
     username = "bifrost-test";
     home =
@@ -177,6 +196,7 @@ in {
     }
     // bifrostUserTestsForHost "linux" host
     // editorTestsForHost host
+    // shellTestsForHost host
     // lib.optionalAttrs includeSystemEvaluation {
       testSystemEvaluates = {
         expr = builtins.isString host.config.system.build.toplevel.drvPath;
@@ -213,6 +233,7 @@ in {
     }
     // bifrostUserTestsForHost "darwin" host
     // editorTestsForHost host
+    // shellTestsForHost host
     // lib.optionalAttrs includeSystemEvaluation {
       testSystemEvaluates = {
         expr = builtins.isString host.system.drvPath;
