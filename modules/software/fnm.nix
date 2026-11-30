@@ -12,6 +12,14 @@ in
           targets = ["*"];
           module = packageModule;
         };
+        homeManager = {
+          targets = ["*"];
+          module = {lib, ...}: {
+            programs.zsh.initContent = lib.mkBefore ''
+              eval "$(fnm env)"
+            '';
+          };
+        };
       }
     ];
   }

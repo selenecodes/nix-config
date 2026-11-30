@@ -72,8 +72,6 @@ _: {
                 eval "$(/opt/homebrew/bin/brew shellenv)"
               fi
 
-              eval "$(fnm env)"
-
               ZINIT_HOME="''${XDG_DATA_HOME:-''${HOME}/.local/share}/zinit/zinit.git"
 
               if [[ ! -d "$ZINIT_HOME" ]]; then
@@ -98,9 +96,6 @@ _: {
               zstyle ':completion:*' menu no
               zstyle ':fzf-tab:complete:cd:*' fzf-preview 'ls --color $realpath'
               zstyle ':fzf-tab:complete:__zoxide_z:*' fzf-preview 'ls --color $realpath'
-
-              GPG_TTY=$(tty)
-              export GPG_TTY
 
             '';
           };

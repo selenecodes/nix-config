@@ -12,6 +12,13 @@ in
           targets = ["*"];
           module = packageModule;
         };
+        homeManager = {
+          targets = ["*"];
+          module.programs.zsh.initContent = ''
+            GPG_TTY=$(tty)
+            export GPG_TTY
+          '';
+        };
       }
     ];
   }
