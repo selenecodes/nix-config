@@ -1,5 +1,6 @@
 """Reconcile the Compose stack without writing decrypted credentials to disk."""
 
+import hashlib
 import json
 import os
 import subprocess
@@ -25,6 +26,29 @@ def _runtime_user(info: dict[str, str]) -> str:
     if "Docker Desktop" in info["OperatingSystem"]:
         return "0:0"
     return f"{os.getuid()}:{os.getgid()}"
+
+
+def _atomic_write(path: Path, contents: bytes, mode: int) -> None:
+    """Replace a state file atomically, removing temporary files on failure.
+
+    Parameters
+    ----------
+    path
+        Destination in an existing directory.
+    contents
+        Public configuration or its applied digest.
+    mode
+        POSIX permissions for the replacement file.
+    """
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temporary:
+        temporary_name = Path(temporary.name)
+        try:
+            temporary.write(contents)
+            temporary.flush()
+            os.chmod(temporary_name, mode)
+            os.replace(temporary_name, path)
+        finally:
+            temporary_name.unlink(missing_ok=True)
 
 
 def main() -> None:
@@ -64,16 +88,19 @@ def main() -> None:
     config_dir = home / ".local/share/bifrost-compose"
     config_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     mounted_config = config_dir / "config.json"
+    applied_config = config_dir / "applied-config.sha256"
     contents = Path(config).read_bytes()
-    config_changed = (
+    digest = hashlib.sha256(contents).hexdigest().encode("ascii")
+    mounted_changed = (
         not mounted_config.exists() or mounted_config.read_bytes() != contents
     )
-    if config_changed:
-        with tempfile.NamedTemporaryFile(dir=config_dir, delete=False) as temporary:
-            temporary.write(contents)
-            temporary_name = temporary.name
-        os.chmod(temporary_name, 0o644)
-        os.replace(temporary_name, mounted_config)
+    config_changed = (
+        mounted_changed
+        or not applied_config.exists()
+        or applied_config.read_bytes() != digest
+    )
+    if mounted_changed:
+        _atomic_write(mounted_config, contents, 0o644)
 
     environment.update(
         BIFROST_PORT=port,
@@ -113,6 +140,7 @@ def main() -> None:
         "-d",
         "--build",
         "--remove-orphans",
+        "--wait",
     ]
     if config_changed:
         command.append("--force-recreate")
@@ -121,6 +149,8 @@ def main() -> None:
         env=environment,
         check=True,
     )
+    if config_changed:
+        _atomic_write(applied_config, digest, 0o600)
 
 
 if __name__ == "__main__":

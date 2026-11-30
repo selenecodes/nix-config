@@ -189,3 +189,59 @@ def test_cli_redacts_failures(
     error = capsys.readouterr().err
     assert "OSError" in error
     assert "synthetic-secret" not in error
+
+
+def test_failed_config_update_stays_pending(
+    launcher: ModuleType, host: Path, docker: Mock
+) -> None:
+    """Force recreation on retry even after the host JSON was already replaced."""
+    launcher.main()
+    config_dir = host / ".local/share/bifrost-compose"
+    marker = config_dir / "applied-config.sha256"
+    applied = marker.read_bytes() if marker.exists() else b""
+    (host / "source.json").write_text('{"providers": {"changed": {}}}')
+    docker.side_effect = [
+        docker.return_value,
+        subprocess.CalledProcessError(1, "compose"),
+    ]
+    with pytest.raises(subprocess.CalledProcessError):
+        launcher.main()
+    assert marker.read_bytes() == applied
+    docker.side_effect = None
+    launcher.main()
+    assert "--force-recreate" in docker.call_args.args[0]
+    assert marker.read_bytes() != applied
+
+
+def test_existing_config_without_marker_is_pending(
+    launcher: ModuleType, host: Path, docker: Mock
+) -> None:
+    """Reconcile an old installation rather than assuming it was deployed."""
+    config_dir = host / ".local/share/bifrost-compose"
+    config_dir.mkdir(parents=True)
+    (config_dir / "config.json").write_bytes((host / "source.json").read_bytes())
+    launcher.main()
+    assert "--force-recreate" in docker.call_args.args[0]
+
+
+def test_atomic_write_failure_keeps_existing_state(
+    launcher: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Leave the old marker intact and remove temporary files on write failure."""
+    marker = tmp_path / "applied-config.sha256"
+    marker.write_bytes(b"previous")
+    monkeypatch.setattr(os, "replace", Mock(side_effect=OSError("disk failure")))
+    with pytest.raises(OSError):
+        launcher._atomic_write(marker, b"new", 0o600)
+    assert marker.read_bytes() == b"previous"
+    assert list(tmp_path.iterdir()) == [marker]
+
+
+def test_modified_mount_forces_recreation(
+    launcher: ModuleType, host: Path, docker: Mock
+) -> None:
+    """Repair modified host JSON even when the applied digest matches the source."""
+    launcher.main()
+    (host / ".local/share/bifrost-compose/config.json").write_text("modified")
+    launcher.main()
+    assert "--force-recreate" in docker.call_args.args[0]

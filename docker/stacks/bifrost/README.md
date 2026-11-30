@@ -114,6 +114,9 @@ bind-mount `/nix/store` paths. The launcher never creates `.env`.
 The launcher reconciles Compose changes on startup. A changed generated JSON
 triggers container recreation; NixOS restarts the service when sops-nix rotates
 a credential. On macOS the launchd agent rechecks hourly.
+The launcher records `applied-config.sha256` only after Compose reports that
+the services are running or healthy. A failed deployment stays pending and
+forces recreation on the next attempt, even if the host JSON already changed.
 
 The previous native Bifrost state at `~/.local/share/bifrost` is left intact.
 When switching an existing machine, stop the old native service before
