@@ -10,34 +10,67 @@ ROOT = Path(__file__).resolve().parents[2]
 STACK = ROOT / "docker/stacks/bifrost"
 
 
-def load_script(path: Path) -> ModuleType:
-    """Import one script for tests without executing its CLI."""
+def _load_script(path: Path) -> ModuleType:
+    """
+    Import one script for tests without executing its CLI.
+
+    Returns
+    -------
+    The isolated module loaded from the script.
+    """
     spec = importlib.util.spec_from_file_location(path.stem, path)
-    assert spec is not None and spec.loader is not None
+    assert spec is not None
+    assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
 @pytest.fixture
-def launcher() -> ModuleType:
-    """Return an isolated launcher module."""
-    return load_script(STACK / "start.py")
+def launcher(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
+    """
+    Load the launcher without real retry delays.
+
+    Returns
+    -------
+    An isolated launcher module.
+    """
+    module = _load_script(STACK / "start.py")
+    monkeypatch.setattr(module, "sleep", lambda _: None)
+    return module
 
 
 @pytest.fixture
 def policy() -> ModuleType:
-    """Return an isolated egress-policy module."""
-    return load_script(STACK / "docker/egress/policy.py")
+    """
+    Load the egress policy.
+
+    Returns
+    -------
+    An isolated policy module.
+    """
+    return _load_script(STACK / "docker/egress/policy.py")
 
 
 @pytest.fixture
 def gitlab() -> ModuleType:
-    """Return an isolated GitLab bridge module."""
-    return load_script(STACK / "docker/gitlab-mcp/bridge.py")
+    """
+    Load the GitLab bridge.
+
+    Returns
+    -------
+    An isolated bridge module.
+    """
+    return _load_script(STACK / "docker/gitlab-mcp/bridge.py")
 
 
 @pytest.fixture
 def anyio_backend() -> str:
-    """Use asyncio, matching the sidecar runtime."""
+    """
+    Use asyncio, matching the sidecar runtime.
+
+    Returns
+    -------
+    The AnyIO backend name.
+    """
     return "asyncio"

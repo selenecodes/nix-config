@@ -13,7 +13,7 @@ from conftest import STACK
 
 
 @pytest.mark.parametrize(
-    "url, expected",
+    ("url", "expected"),
     [
         ("https://EXAMPLE.com./path", ("example.com", 443)),
         ("http://example.com", ("example.com", 80)),
@@ -55,7 +55,7 @@ def test_endpoint_rejects_untrusted_destinations(
     policy: ModuleType, url: object
 ) -> None:
     """Reject malformed URLs, injected directives and internal destinations."""
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"[Ee]ndpoint|[Pp]ort|Internal hosts"):
         policy.endpoint(url, {})
 
 
@@ -140,7 +140,8 @@ def test_render_default_deny(policy: ModuleType) -> None:
         < rendered.index("allow configured_destination")
     )
     assert rendered.endswith("http_access deny all\n")
-    assert "%ru" not in rendered and "%{Authorization}" not in rendered
+    assert "%ru" not in rendered
+    assert "%{Authorization}" not in rendered
     assert "cache_log /dev/null" in rendered
     assert "configured_destination" not in policy.render_squid_config(set())
 
@@ -153,7 +154,7 @@ def test_render_rejects_noncanonical_host(policy: ModuleType) -> None:
 
 @pytest.mark.parametrize("check", [True, False])
 def test_policy_cli(
-    policy: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, check: bool
+    policy: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, check: bool
 ) -> None:
     """Write the policy in both modes and launch Squid only outside check mode."""
     config = tmp_path / "config.json"
@@ -182,7 +183,6 @@ def test_policy_cli(
 
 @pytest.mark.parametrize("failure", [PermissionError, ValueError])
 def test_policy_cli_redacts_errors(
-    tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     failure: type[Exception],
@@ -191,7 +191,8 @@ def test_policy_cli_redacts_errors(
     monkeypatch.setattr(sys, "argv", ["policy.py", "--check"])
 
     def fail(_: Path) -> str:
-        raise failure("synthetic-secret")
+        message = "synthetic-secret"
+        raise failure(message)
 
     monkeypatch.setattr(Path, "read_text", fail)
     with pytest.raises(SystemExit, match="1"):

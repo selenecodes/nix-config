@@ -3,7 +3,8 @@
 import json
 import os
 import runpy
-import subprocess
+import stat
+import subprocess  # ruff: ignore[suspicious-subprocess-import] -- Docker calls are mocked.
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -12,6 +13,8 @@ from unittest.mock import Mock
 import pytest
 
 STACK = Path(__file__).resolve().parents[2] / "docker/stacks/bifrost"
+PUBLIC_CONFIG_MODE = 0o644
+DOCKER_READINESS_ATTEMPTS = 60
 
 
 @pytest.mark.parametrize(
@@ -30,7 +33,13 @@ def test_runtime_user(
 
 @pytest.fixture
 def host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Create synthetic credentials and never touch the real home or daemon."""
+    """
+    Create synthetic credentials without touching the real home or daemon.
+
+    Returns
+    -------
+    The temporary home directory.
+    """
     cert = tmp_path / "certs/gitlab-at-rws-nl-cert/git-rws-nl-mtls.pem"
     cert.parent.mkdir(parents=True)
     cert.write_text("synthetic PEM")
@@ -42,19 +51,24 @@ def host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     paths = [tmp_path / name for name in names]
     for path in paths:
         path.write_text(f"synthetic-{path.name}\n")
-    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
+    monkeypatch.setattr(Path, "home", classmethod(lambda _cls: tmp_path))
     monkeypatch.setattr(
         sys,
         "argv",
         ["start.py", str(STACK / "compose.yml"), str(config), "4000", *map(str, paths)],
     )
-    monkeypatch.setattr("time.sleep", lambda _: None)
     return tmp_path
 
 
 @pytest.fixture
 def docker(monkeypatch: pytest.MonkeyPatch) -> Mock:
-    """Replace process launches so tests cannot start real containers."""
+    """
+    Replace process launches so tests cannot start real containers.
+
+    Returns
+    -------
+    The mock replacing Docker process launches.
+    """
     run = Mock(
         return_value=subprocess.CompletedProcess(
             [], 0, json.dumps({"ServerVersion": "28.0.1", "OperatingSystem": "NixOS"})
@@ -71,7 +85,7 @@ def test_materializes_public_config_and_passes_secrets(
     launcher.main()
     mounted = host / ".local/share/bifrost-compose/config.json"
     assert mounted.read_bytes() == (host / "source.json").read_bytes()
-    assert mounted.stat().st_mode & 0o777 == 0o644
+    assert stat.S_IMODE(mounted.stat().st_mode) == PUBLIC_CONFIG_MODE
     command = docker.call_args.args[0]
     environment = docker.call_args.kwargs["env"]
     assert "--force-recreate" in command
@@ -80,9 +94,8 @@ def test_materializes_public_config_and_passes_secrets(
     assert not list(host.rglob(".env"))
 
 
-def test_unchanged_config_does_not_recreate(
-    launcher: ModuleType, host: Path, docker: Mock
-) -> None:
+@pytest.mark.usefixtures("host")
+def test_unchanged_config_does_not_recreate(launcher: ModuleType, docker: Mock) -> None:
     """Keep existing containers when the deployed public JSON is unchanged."""
     launcher.main()
     launcher.main()
@@ -133,8 +146,9 @@ def test_rejects_wrong_secret_count(
 
 
 @pytest.mark.parametrize("version", ["27.5.0", "not-a-version"])
+@pytest.mark.usefixtures("host")
 def test_rejects_unsupported_docker(
-    launcher: ModuleType, host: Path, docker: Mock, version: str
+    launcher: ModuleType, docker: Mock, version: str
 ) -> None:
     """Reject engines that cannot provide the isolated bridge network."""
     docker.return_value.stdout = json.dumps(
@@ -145,27 +159,26 @@ def test_rejects_unsupported_docker(
     assert docker.call_count == 1
 
 
-def test_docker_readiness_timeout(
-    launcher: ModuleType, host: Path, docker: Mock
-) -> None:
+@pytest.mark.usefixtures("host")
+def test_docker_readiness_timeout(launcher: ModuleType, docker: Mock) -> None:
     """Stop after the bounded daemon-readiness wait."""
     docker.return_value.returncode = 1
     with pytest.raises(RuntimeError, match="ready"):
         launcher.main()
-    assert docker.call_count == 60
+    assert docker.call_count == DOCKER_READINESS_ATTEMPTS
 
 
-def test_docker_eventually_ready(
-    launcher: ModuleType, host: Path, docker: Mock
-) -> None:
+@pytest.mark.usefixtures("host")
+def test_docker_eventually_ready(launcher: ModuleType, docker: Mock) -> None:
     """Retry a transient daemon-readiness failure."""
-    docker.side_effect = [
+    responses = [
         subprocess.CompletedProcess([], 1),
         docker.return_value,
         docker.return_value,
     ]
+    docker.side_effect = responses
     launcher.main()
-    assert docker.call_count == 3
+    assert docker.call_count == len(responses)
 
 
 def test_secrets_eventually_ready(
@@ -174,14 +187,15 @@ def test_secrets_eventually_ready(
     """Wait for sops provisioning rather than deploying with missing secrets."""
     secret = host / "GITLAB_PAT"
     secret.unlink()
-    monkeypatch.setattr("time.sleep", lambda _: secret.write_text("synthetic-token"))
+    monkeypatch.setattr(
+        launcher, "sleep", lambda _: secret.write_text("synthetic-token")
+    )
     launcher.main()
     assert docker.call_args.kwargs["env"]["GITLAB_PAT"] == "synthetic-token"
 
 
-def test_cli_redacts_failures(
-    host: Path, docker: Mock, capsys: pytest.CaptureFixture[str]
-) -> None:
+@pytest.mark.usefixtures("host")
+def test_cli_redacts_failures(docker: Mock, capsys: pytest.CaptureFixture[str]) -> None:
     """Never expose credential-bearing subprocess errors to launcher logs."""
     docker.side_effect = OSError("synthetic-secret-must-not-appear")
     with pytest.raises(SystemExit, match="1"):
@@ -231,8 +245,9 @@ def test_atomic_write_failure_keeps_existing_state(
     marker = tmp_path / "applied-config.sha256"
     marker.write_bytes(b"previous")
     monkeypatch.setattr(os, "replace", Mock(side_effect=OSError("disk failure")))
-    with pytest.raises(OSError):
-        launcher._atomic_write(marker, b"new", 0o600)
+    with pytest.raises(OSError, match="disk failure"):
+        # Exercise the failure in the atomic write itself.
+        launcher._atomic_write(marker, b"new", 0o600)  # ruff: ignore[private-member-access]
     assert marker.read_bytes() == b"previous"
     assert list(tmp_path.iterdir()) == [marker]
 

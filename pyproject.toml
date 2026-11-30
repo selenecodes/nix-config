@@ -9,7 +9,7 @@ package = false
 
 [dependency-groups]
 dev = [
-  "pytest>=8,<10",
+  "pytest>=8.4,<10",
   "pytest-cov>=6,<8",
   "anyio>=4,<5",
   "mcp==2.3.0",
@@ -17,8 +17,6 @@ dev = [
   "truststore==0.10.5",
   "ruff>=0.15,<1",
   "mypy>=1,<2",
-  "pylint>=3,<5",
-  "bandit>=1,<2",
   "pip-audit>=2,<3",
 ]
 
@@ -38,8 +36,32 @@ show_missing = true
 files = ["docker/stacks/bifrost", "tests/python"]
 check_untyped_defs = true
 
-[tool.pylint.main]
-ignore = [".venv"]
+[tool.ruff]
+line-length = 88
+target-version = "py312"
 
-[tool.pylint."messages control"]
-disable = ["too-many-locals", "too-many-branches", "too-many-statements", "missing-function-docstring"]
+[tool.ruff.lint]
+select = ["ALL"]
+preview = true
+extend-select = ["D211", "D213"]
+ignore = [
+  "COM812", # The formatter handles trailing commas.
+  "D203", # Conflicts with D211.
+  "D212", # Conflicts with D213.
+  "DOC202", # Permit documenting normal None returns.
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 6
+
+[tool.ruff.lint.pycodestyle]
+max-line-length = 96
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[tool.ruff.lint.per-file-ignores]
+# Standalone Docker entry points and pytest files are not Python packages.
+# This dotfiles repository does not declare per-file copyright notices.
+"docker/stacks/bifrost/**/*.py" = ["CPY001", "INP001"]
+"tests/**/*.py" = ["CPY001", "INP001", "S101"]

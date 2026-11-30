@@ -3,15 +3,18 @@
 import hashlib
 import json
 import os
-import subprocess
+import subprocess  # ruff: ignore[suspicious-subprocess-import] -- Docker is invoked without a shell.
 import sys
 import tempfile
-import time
 from pathlib import Path
+from time import sleep
+
+MINIMUM_DOCKER_MAJOR = 28
 
 
 def _runtime_user(info: dict[str, str]) -> str:
-    """Select the launcher user's identity, or root inside Docker Desktop.
+    """
+    Select the launcher user's identity, or root inside Docker Desktop.
 
     Parameters
     ----------
@@ -29,7 +32,8 @@ def _runtime_user(info: dict[str, str]) -> str:
 
 
 def _atomic_write(path: Path, contents: bytes, mode: int) -> None:
-    """Replace a state file atomically, removing temporary files on failure.
+    """
+    Replace a state file atomically, removing temporary files on failure.
 
     Parameters
     ----------
@@ -45,51 +49,90 @@ def _atomic_write(path: Path, contents: bytes, mode: int) -> None:
         try:
             temporary.write(contents)
             temporary.flush()
-            os.chmod(temporary_name, mode)
-            os.replace(temporary_name, path)
+            temporary_name.chmod(mode)
+            temporary_name.replace(path)
         finally:
             temporary_name.unlink(missing_ok=True)
 
 
-def main() -> None:
-    secret_names = json.loads(Path(__file__).with_name("credentials.json").read_text())
-    compose, config, port, *secret_paths = sys.argv[1:]
-    if len(secret_paths) != len(secret_names):
-        raise ValueError(f"Expected {len(secret_names)} sops-nix secret paths")
-    home = Path.home()
+def _host_credentials(home: Path) -> tuple[Path, Path]:
+    """
+    Locate the private GitLab certificate and the Azure CLI cache.
+
+    Returns
+    -------
+    Paths to the certificate and cache directory.
+
+    Raises
+    ------
+    FileNotFoundError
+        If either path is missing.
+    PermissionError
+        If the certificate is accessible to group or others.
+    """
     cert = home / "certs/gitlab-at-rws-nl-cert/git-rws-nl-mtls.pem"
     azure = home / ".azure"
     if not cert.is_file() or not azure.is_dir():
-        raise FileNotFoundError("GitLab client PEM or Azure CLI cache is missing")
+        message = "GitLab client PEM or Azure CLI cache is missing"
+        raise FileNotFoundError(message)
     if cert.stat().st_mode & 0o077:
-        raise PermissionError(
-            "GitLab client PEM must not be readable by group or others"
-        )
+        message = "GitLab client PEM must not be readable by group or others"
+        raise PermissionError(message)
+    return cert, azure
 
+
+def _secret_environment(names: list[str], paths: list[str]) -> dict[str, str]:
+    """
+    Wait for sops-nix and read the secrets without copying them to disk.
+
+    Returns
+    -------
+    A copy of the environment with the provisioned credentials.
+
+    Raises
+    ------
+    FileNotFoundError
+        If the credential files do not appear within the retry window.
+    ValueError
+        If a credential is empty.
+    """
     for _ in range(60):
-        if all(Path(path).is_file() for path in secret_paths):
+        if all(Path(path).is_file() for path in paths):
             break
-        time.sleep(2)
+        sleep(2)
     else:
-        raise FileNotFoundError("sops-nix credentials are not provisioned")
+        message = "sops-nix credentials are not provisioned"
+        raise FileNotFoundError(message)
 
     environment = os.environ.copy()
     environment.update(
         zip(
-            secret_names,
-            (Path(path).read_text().rstrip("\n") for path in secret_paths),
+            names,
+            (Path(path).read_text(encoding="utf-8").rstrip("\n") for path in paths),
             strict=True,
         )
     )
-    if not all(environment[name] for name in secret_names):
-        raise ValueError("An encrypted credential is empty")
+    if not all(environment[name] for name in names):
+        message = "An encrypted credential is empty"
+        raise ValueError(message)
+    return environment
+
+
+def _prepare_config(home: Path, source: Path) -> tuple[Path, Path, bytes, bool]:
+    """
+    Stage public JSON and determine whether it still needs to be deployed.
+
+    Returns
+    -------
+    The config path, applied marker path, current digest, and change flag.
+    """
     # Docker Desktop cannot bind-mount /nix/store into its Linux VM. The JSON
     # contains only public configuration; secret references use env.* at runtime.
     config_dir = home / ".local/share/bifrost-compose"
     config_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     mounted_config = config_dir / "config.json"
     applied_config = config_dir / "applied-config.sha256"
-    contents = Path(config).read_bytes()
+    contents = source.read_bytes()
     digest = hashlib.sha256(contents).hexdigest().encode("ascii")
     mounted_changed = (
         not mounted_config.exists() or mounted_config.read_bytes() != contents
@@ -101,17 +144,24 @@ def main() -> None:
     )
     if mounted_changed:
         _atomic_write(mounted_config, contents, 0o644)
+    return mounted_config, applied_config, digest, config_changed
 
-    environment.update(
-        BIFROST_PORT=port,
-        BIFROST_CONFIG_HOST=str(mounted_config),
-        GITLAB_CLIENT_CERT_HOST=str(cert),
-        AZURE_CONFIG_HOST_DIR=str(azure),
-        HOME=str(home),
-    )
-    docker = os.environ.get("BIFROST_DOCKER", "/usr/local/bin/docker")
+
+def _wait_for_docker(docker: str) -> str:
+    """
+    Wait for a supported Docker daemon.
+
+    Returns
+    -------
+    The numeric UID:GID for runtime containers.
+
+    Raises
+    ------
+    RuntimeError
+        If Docker is not ready within the retry window or is too old.
+    """
     for _ in range(60):
-        info = subprocess.run(
+        info = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] -- Operator-selected Docker path.
             [docker, "info", "--format", "{{json .}}"],
             capture_output=True,
             text=True,
@@ -120,13 +170,65 @@ def main() -> None:
         if info.returncode == 0:
             daemon = json.loads(info.stdout)
             major = int(daemon["ServerVersion"].split(".", 1)[0])
-            if major < 28:
-                raise RuntimeError("This proxy requires Docker Engine 28 or newer")
-            environment["BIFROST_USER"] = _runtime_user(daemon)
-            break
-        time.sleep(2)
-    else:
-        raise RuntimeError("Docker daemon did not become ready")
+            if major < MINIMUM_DOCKER_MAJOR:
+                message = "This proxy requires Docker Engine 28 or newer"
+                raise RuntimeError(message)
+            return _runtime_user(daemon)
+        sleep(2)
+    message = "Docker daemon did not become ready"
+    raise RuntimeError(message)
+
+
+def _credential_names(paths: list[str]) -> list[str]:
+    """
+    Read the manifest and check the number of supplied secret paths.
+
+    Returns
+    -------
+    Environment variable names in credential-file order.
+
+    Raises
+    ------
+    ValueError
+        If the number of paths differs from the manifest.
+    """
+    secret_names = json.loads(
+        Path(__file__).with_name("credentials.json").read_text(encoding="utf-8"),
+    )
+    if len(paths) != len(secret_names):
+        message = f"Expected {len(secret_names)} sops-nix secret paths"
+        raise ValueError(message)
+    return secret_names
+
+
+def main() -> None:
+    """
+    Reconcile the stack from the public config and provisioned secrets.
+
+    Examples
+    --------
+    .. code-block:: console
+
+       $ python start.py compose.yml config.json 4000 admin-file sigrid-file gitlab-file
+    """
+    compose, config, port, *secret_paths = sys.argv[1:]
+    secret_names = _credential_names(secret_paths)
+    home = Path.home()
+    cert, azure = _host_credentials(home)
+    environment = _secret_environment(secret_names, secret_paths)
+    mounted_config, applied_config, digest, config_changed = _prepare_config(
+        home,
+        Path(config),
+    )
+    docker = os.environ.get("BIFROST_DOCKER", "/usr/local/bin/docker")
+    environment.update(
+        BIFROST_PORT=port,
+        BIFROST_CONFIG_HOST=str(mounted_config),
+        GITLAB_CLIENT_CERT_HOST=str(cert),
+        AZURE_CONFIG_HOST_DIR=str(azure),
+        HOME=str(home),
+        BIFROST_USER=_wait_for_docker(docker),
+    )
 
     # Do not pass secrets as arguments or run `docker compose config` into logs.
     command = [
@@ -144,7 +246,7 @@ def main() -> None:
     ]
     if config_changed:
         command.append("--force-recreate")
-    subprocess.run(
+    subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] -- Fixed Compose arguments; no shell.
         command,
         env=environment,
         check=True,
@@ -158,5 +260,5 @@ if __name__ == "__main__":
         main()
     except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as error:
         # Never print subprocess output/environment: Compose may echo credentials.
-        print(f"Bifrost startup failed: {type(error).__name__}", file=sys.stderr)
+        sys.stderr.write(f"Bifrost startup failed: {type(error).__name__}\n")
         sys.exit(1)

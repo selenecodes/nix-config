@@ -65,7 +65,7 @@ host evaluation checks also run with `nix flake check --no-build`.
 
 `just check` uses `nix flake check --no-build`, so it evaluates configuration
 and check derivations but does not run the tests. The pre-commit hook calls
-`just verify`, which runs both `just test` and `just test-python` explicitly.
+`just verify`, which runs `just lint-python` and both test suites explicitly.
 
 ## Gateway runtime tests
 

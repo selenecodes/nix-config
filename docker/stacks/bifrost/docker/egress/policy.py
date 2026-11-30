@@ -12,6 +12,9 @@ from typing import Any
 from urllib.parse import urlsplit
 
 HOST = re.compile(r"[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\Z")
+MAX_SPACE_OR_CONTROL = 32
+MAX_DNS_LABEL_LENGTH = 63
+MAX_PORT = 65535
 INTERNAL_GITLAB = "http://gitlab-mcp:8000/mcp"
 INTERNAL_HOSTS = frozenset(
     {
@@ -26,8 +29,45 @@ INTERNAL_HOSTS = frozenset(
 )
 
 
+def _external_host(host: str) -> str:
+    """
+    Normalize an external hostname.
+
+    Returns
+    -------
+    The canonical hostname.
+
+    Raises
+    ------
+    ValueError
+        If the host is invalid, an IP literal, or internal.
+    """
+    host = host.lower().rstrip(".")
+    if not HOST.fullmatch(host) or any(
+        not label
+        or len(label) > MAX_DNS_LABEL_LENGTH
+        or label.startswith("-")
+        or label.endswith("-")
+        for label in host.split(".")
+    ):
+        message = "Invalid endpoint hostname"
+        raise ValueError(message)
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    else:
+        message = "IP-literal endpoints are not allowed"
+        raise ValueError(message)
+    if host in INTERNAL_HOSTS:
+        message = "Internal hosts cannot be egress destinations"
+        raise ValueError(message)
+    return host
+
+
 def endpoint(value: object, environment: Mapping[str, str]) -> tuple[str, int]:
-    """Resolve and validate an external HTTP(S) endpoint.
+    """
+    Resolve and validate an external HTTP(S) endpoint.
 
     Parameters
     ----------
@@ -46,49 +86,107 @@ def endpoint(value: object, environment: Mapping[str, str]) -> tuple[str, int]:
     ValueError
         If the URL is missing, unresolved, malformed, or targets an IP literal
         or a forbidden internal hostname.
+
+    Examples
+    --------
+    >>> endpoint("https://example.org/mcp", {})
+    ('example.org', 443)
     """
     if not isinstance(value, str) or not value:
-        raise ValueError("An explicit endpoint URL is required")
+        message = "An explicit endpoint URL is required"
+        raise ValueError(message)
     if value.startswith("env."):
         value = environment.get(value[4:], "")
-    if not value or any(ord(character) <= 32 for character in value):
-        raise ValueError("Unresolved or malformed endpoint URL")
+    if not value or any(ord(character) <= MAX_SPACE_OR_CONTROL for character in value):
+        message = "Unresolved or malformed endpoint URL"
+        raise ValueError(message)
     parsed = urlsplit(value)
     if (
-        parsed.scheme not in ("http", "https")
+        parsed.scheme not in {"http", "https"}
         or parsed.username is not None
         or parsed.password is not None
         or parsed.fragment
     ):
-        raise ValueError("Endpoint must be HTTP(S), without userinfo or fragment")
-    host = (parsed.hostname or "").lower().rstrip(".")
-    if not HOST.fullmatch(host) or any(
-        not label or len(label) > 63 or label.startswith("-") or label.endswith("-")
-        for label in host.split(".")
-    ):
-        raise ValueError("Invalid endpoint hostname")
-    try:
-        ipaddress.ip_address(host)
-    except ValueError:
-        pass
-    else:
-        raise ValueError("IP-literal endpoints are not allowed")
-    if host in INTERNAL_HOSTS:
-        raise ValueError("Internal hosts cannot be egress destinations")
+        message = "Endpoint must be HTTP(S), without userinfo or fragment"
+        raise ValueError(message)
+    host = _external_host(parsed.hostname or "")
     port = (
         parsed.port
         if parsed.port is not None
         else (443 if parsed.scheme == "https" else 80)
     )
-    if not 1 <= port <= 65535:
-        raise ValueError("Invalid endpoint port")
+    if not 1 <= port <= MAX_PORT:
+        message = "Invalid endpoint port"
+        raise ValueError(message)
     return host, port
+
+
+def _key_destinations(
+    name: str,
+    key: Mapping[str, Any],
+    environment: Mapping[str, str],
+) -> Iterable[tuple[str, int]]:
+    """
+    Collect destinations for an enabled key.
+
+    Yields
+    ------
+    Host-port pairs for Azure settings and model aliases.
+    """
+    if name == "azure":
+        yield endpoint(key.get("azure_key_config", {}).get("endpoint"), environment)
+        if not key.get("value"):
+            yield "login.microsoftonline.com", 443
+    for alias_name, alias in key.get("aliases", {}).items():
+        if (
+            isinstance(alias, dict)
+            and alias.get("endpoint")
+            and (alias_name in key["models"] or "*" in key["models"])
+        ):
+            yield endpoint(alias["endpoint"], environment)
+
+
+def _provider_destinations(
+    name: str,
+    provider: Mapping[str, Any],
+    environment: Mapping[str, str],
+) -> Iterable[tuple[str, int]]:
+    """
+    Collect destinations for a provider with at least one usable key.
+
+    Yields
+    ------
+    Host-port pairs for the provider and its keys.
+
+    Raises
+    ------
+    ValueError
+        If a non-Azure provider has no explicit base URL.
+    """
+    if provider.get("enabled") is False:
+        return
+    keys = [
+        key
+        for key in provider.get("keys", [])
+        if key.get("enabled") is not False and key.get("models")
+    ]
+    if not keys:
+        return
+    base = provider.get("network_config", {}).get("base_url")
+    if name != "azure" and not base:
+        message = f"Provider {name} needs an explicit network_config.base_url for egress policy"
+        raise ValueError(message)
+    if base:
+        yield endpoint(base, environment)
+    for key in keys:
+        yield from _key_destinations(name, key, environment)
 
 
 def allowed_destinations(
     config: Mapping[str, Any], environment: Mapping[str, str]
 ) -> set[tuple[str, int]]:
-    """Collect egress destinations from enabled providers and MCP clients.
+    """
+    Collect egress destinations from enabled providers and MCP clients.
 
     Parameters
     ----------
@@ -103,51 +201,14 @@ def allowed_destinations(
         Unique hostname-port pairs, including required Azure authentication
         and GitLab sidecar destinations.
 
-    Raises
-    ------
-    ValueError
-        If a required endpoint is absent or fails endpoint validation.
-    TypeError
-        If configuration values have incompatible types.
-    AttributeError
-        If configuration sections do not provide the expected mapping methods.
-    KeyError
-        If a required configuration key is missing.
+    Examples
+    --------
+    >>> allowed_destinations({}, {})
+    set()
     """
     destinations: set[tuple[str, int]] = set()
     for name, provider in config.get("providers", {}).items():
-        if provider.get("enabled") is False:
-            continue
-        keys = [
-            key
-            for key in provider.get("keys", [])
-            if key.get("enabled") is not False and key.get("models")
-        ]
-        if not keys:
-            continue
-        base = provider.get("network_config", {}).get("base_url")
-        if name != "azure" and not base:
-            raise ValueError(
-                f"Provider {name} needs an explicit network_config.base_url for egress policy"
-            )
-        if base:
-            destinations.add(endpoint(base, environment))
-        for key in keys:
-            if name == "azure":
-                destinations.add(
-                    endpoint(
-                        key.get("azure_key_config", {}).get("endpoint"), environment
-                    )
-                )
-                if not key.get("value"):
-                    destinations.add(("login.microsoftonline.com", 443))
-            for alias_name, alias in key.get("aliases", {}).items():
-                if (
-                    isinstance(alias, dict)
-                    and alias.get("endpoint")
-                    and (alias_name in key["models"] or "*" in key["models"])
-                ):
-                    destinations.add(endpoint(alias["endpoint"], environment))
+        destinations.update(_provider_destinations(name, provider, environment))
     for client in config.get("mcp", {}).get("client_configs", []):
         if client.get("enabled") is False or client.get("is_enabled") is False:
             continue
@@ -162,7 +223,8 @@ def allowed_destinations(
 
 
 def render_squid_config(destinations: Iterable[tuple[str, int]]) -> str:
-    """Render a default-deny Squid forward-proxy configuration.
+    r"""
+    Render a default-deny Squid forward-proxy configuration.
 
     Parameters
     ----------
@@ -179,6 +241,11 @@ def render_squid_config(destinations: Iterable[tuple[str, int]]) -> str:
     ------
     ValueError
         If a destination is invalid or is not in canonical form.
+
+    Examples
+    --------
+    >>> render_squid_config([]).endswith("http_access deny all\n")
+    True
     """
     lines = [
         "http_port 3128",
@@ -202,7 +269,8 @@ def render_squid_config(destinations: Iterable[tuple[str, int]]) -> str:
     pairs = []
     for index, (host, port) in enumerate(sorted(destinations)):
         if endpoint(f"https://{host}:{port}", {}) != (host, port):
-            raise ValueError("Noncanonical policy destination")
+            message = "Noncanonical policy destination"
+            raise ValueError(message)
         lines.extend(
             [
                 f"acl host_{index} dstdomain -n {host}",
@@ -226,25 +294,19 @@ def render_squid_config(destinations: Iterable[tuple[str, int]]) -> str:
 
 
 def main() -> None:
-    """Write the egress policy and optionally replace this process with Squid.
+    """
+    Write the egress policy and optionally replace this process with Squid.
 
     Notes
     -----
     Command-line arguments select the input configuration and output path.
     With ``--check``, write the policy without launching Squid.
 
-    Raises
-    ------
-    OSError
-        If reading or writing configuration files or launching Squid fails.
-    ValueError
-        If the JSON configuration or an endpoint is invalid.
-    TypeError
-        If configuration values have incompatible types.
-    AttributeError
-        If configuration sections do not provide the expected mapping methods.
-    KeyError
-        If a required configuration key is missing.
+    Examples
+    --------
+    .. code-block:: console
+
+       $ python policy.py --check --config config.json --output squid.conf
     """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=Path("/etc/bifrost/config.json"))
@@ -255,21 +317,21 @@ def main() -> None:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(render_squid_config(destinations))
     if not args.check:
-        os.execvp("squid", ["squid", "-N", "-f", str(args.output)])
+        # The image controls PATH; only an operator can set the config path.
+        os.execvp("squid", ["squid", "-N", "-f", str(args.output)])  # ruff: ignore[start-process-with-no-shell, start-process-with-partial-path]
 
 
 if __name__ == "__main__":
     try:
         main()
     except PermissionError:
-        print(
-            "Egress configuration must be readable by Squid's fixed UID/GID 13:13.",
-            file=sys.stderr,
+        sys.stderr.write(
+            "Egress configuration must be readable by Squid's fixed UID/GID 13:13.\n",
         )
         sys.exit(1)
     except (OSError, ValueError, TypeError, KeyError):
-        print(
-            "Egress policy rejected: check configured endpoint URLs and environment references.",
-            file=sys.stderr,
+        sys.stderr.write(
+            "Egress policy rejected: check configured endpoint URLs "
+            "and environment references.\n",
         )
         sys.exit(1)
