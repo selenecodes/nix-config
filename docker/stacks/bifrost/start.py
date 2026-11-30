@@ -1,5 +1,6 @@
 """Reconcile the Compose stack without writing decrypted credentials to disk."""
 
+import json
 import os
 import subprocess
 import sys
@@ -9,9 +10,10 @@ from pathlib import Path
 
 
 def main() -> None:
+    secret_names = json.loads(Path(__file__).with_name("credentials.json").read_text())
     compose, config, port, *secret_paths = sys.argv[1:]
-    if len(secret_paths) != 3:
-        raise ValueError("Expected three sops-nix secret paths")
+    if len(secret_paths) != len(secret_names):
+        raise ValueError(f"Expected {len(secret_names)} sops-nix secret paths")
     home = Path.home()
     cert = home / "certs/gitlab-at-rws-nl-cert/git-rws-nl-mtls.pem"
     azure = home / ".azure"
@@ -32,15 +34,12 @@ def main() -> None:
     environment = os.environ.copy()
     environment.update(
         zip(
-            ("BIFROST_ADMIN_PASSWORD", "SIGRID_MCP_TOKEN", "GITLAB_PAT"),
+            secret_names,
             (Path(path).read_text().rstrip("\n") for path in secret_paths),
             strict=True,
         )
     )
-    if not all(
-        environment[name]
-        for name in ("BIFROST_ADMIN_PASSWORD", "SIGRID_MCP_TOKEN", "GITLAB_PAT")
-    ):
+    if not all(environment[name] for name in secret_names):
         raise ValueError("An encrypted credential is empty")
     # Docker Desktop cannot bind-mount /nix/store into its Linux VM. The JSON
     # contains only public configuration; secret references use env.* at runtime.

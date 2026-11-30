@@ -1,5 +1,15 @@
 # Bifrost Compose deployment
 
+`modules/software/bifrost.nix` owns the Nix deployment: host-user selection,
+sops secrets, rotation hooks, and the NixOS/Darwin launchers. This directory
+owns the standalone Compose stack and its startup implementation. Docker
+provisioning and OpenCode configuration remain independent Nix features.
+
+`credentials.json` is the ordered list of credential names shared by the Nix
+module and `start.py`; it contains no secret values. Keep it beside `start.py`.
+The startup arguments remain Compose file, generated config, port, and one
+secret-file path per credential in that order.
+
 The three runtime credentials are encrypted in `secrets/bifrost.json` using
 [sops-nix](https://github.com/Mic92/sops-nix). No plaintext `.env` is committed
 or needed: the service passes decrypted values directly to Docker Compose at

@@ -1,6 +1,6 @@
 {lib}: let
   catalog = import ./. {inherit lib;};
-  upstream = builtins.fromJSON (builtins.readFile ../../services/bifrost/docker/bifrost/config.json);
+  upstream = builtins.fromJSON (builtins.readFile ../../docker/stacks/bifrost/docker/bifrost/config.json);
   azure = catalog.bifrost.providers.azure;
   azureModels = (builtins.head (builtins.filter (provider: provider.name == "azure") catalog.providers)).models;
   keys = map (key:

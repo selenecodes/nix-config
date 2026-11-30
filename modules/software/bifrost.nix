@@ -1,0 +1,136 @@
+{
+  inputs,
+  lib,
+  ...
+}: let
+  stack = ../../docker/stacks/bifrost;
+  serviceName = "bifrost-compose";
+  port = 4000;
+  darwinRefreshInterval = 3600; # seconds
+
+  composeSettings = import ../../lib/ai/bifrost-compose.nix {inherit lib;};
+  secretNames = lib.importJSON (stack + "/credentials.json");
+
+  # Everything that differs between NixOS and nix-darwin lives here.
+  platforms = {
+    linux = {
+      sopsModule = inputs.sops-nix.nixosModules.sops;
+      username = config: config.myConfig.user.name;
+      docker = pkgs: "${pkgs.docker}/bin/docker";
+      preStart = "";
+      secretOptions.restartUnits = ["${serviceName}.service"];
+
+      service = {
+        start,
+        user,
+        ...
+      }: {
+        systemd.services.${serviceName} = {
+          description = "Bifrost Compose gateway";
+          wantedBy = ["multi-user.target"];
+          requires = ["docker.service"];
+          after = ["docker.service" "network-online.target" "sops-install-secrets.service"];
+          wants = ["network-online.target"];
+          serviceConfig = {
+            Type = "oneshot";
+            User = user.name;
+            RemainAfterExit = true;
+            ExecStart = "${start}";
+            TimeoutStartSec = "10min";
+          };
+        };
+      };
+    };
+
+    darwin = {
+      sopsModule = inputs.sops-nix.darwinModules.sops;
+      username = config: config.system.primaryUser;
+      docker = _: "/usr/local/bin/docker";
+      preStart = "/usr/bin/open -a Docker";
+      secretOptions = {};
+
+      service = {
+        start,
+        home,
+        ...
+      }: {
+        launchd.user.agents.${serviceName}.serviceConfig = {
+          ProgramArguments = ["${start}"];
+          RunAtLoad = true;
+          StartInterval = darwinRefreshInterval;
+          EnvironmentVariables.PATH = lib.concatStringsSep ":" [
+            "/usr/local/bin"
+            "/Applications/Docker.app/Contents/Resources/bin"
+            "/usr/bin"
+            "/bin"
+            "/usr/sbin"
+            "/sbin"
+          ];
+          StandardOutPath = "${home}/Library/Logs/${serviceName}.out.log";
+          StandardErrorPath = "${home}/Library/Logs/${serviceName}.err.log";
+        };
+      };
+    };
+  };
+
+  moduleFor = platform: {
+    config,
+    pkgs,
+    ...
+  }: let
+    p = platforms.${platform};
+    user = config.users.users.${p.username config};
+    inherit (user) home;
+
+    bifrostConfig = pkgs.writeText "bifrost-compose-config.json" (builtins.toJSON composeSettings);
+
+    # The system's sops module writes secrets under /run/secrets, never the store.
+    secretPaths = map (name: config.sops.secrets.${name}.path) secretNames;
+
+    start = pkgs.writeShellScript "start-${serviceName}" ''
+      export HOME=${lib.escapeShellArg home}
+      export BIFROST_DOCKER=${lib.escapeShellArg (p.docker pkgs)}
+      ${p.preStart}
+      exec ${lib.getExe pkgs.python3} ${lib.escapeShellArgs ([
+          "${stack}/start.py"
+          "${stack}/compose.yml"
+          "${bifrostConfig}"
+          (toString port)
+        ]
+        ++ secretPaths)}
+    '';
+  in {
+    imports = [p.sopsModule];
+
+    config = lib.mkMerge [
+      {
+        sops = {
+          defaultSopsFile = ../../secrets/bifrost.json;
+          defaultSopsFormat = "json";
+          age.keyFile = "${home}/.config/sops/age/keys.txt";
+          age.sshKeyPaths = [];
+          secrets = lib.genAttrs secretNames (_:
+            {
+              owner = user.name;
+              mode = "0400";
+            }
+            // p.secretOptions);
+        };
+      }
+      (p.service {inherit start user home;})
+    ];
+  };
+in {
+  repository.features = [
+    {
+      nixos = {
+        targets = ["*"];
+        module = moduleFor "linux";
+      };
+      darwin = {
+        targets = ["*"];
+        module = moduleFor "darwin";
+      };
+    }
+  ];
+}
