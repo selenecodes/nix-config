@@ -74,10 +74,14 @@ def test_repository_allowlist(policy: ModuleType) -> None:
 
 def test_enabled_keys_and_aliases(policy: ModuleType) -> None:
     """Include only enabled, routable providers, keys, aliases and MCP clients."""
+    no_models: list[str] = []
+    no_alias_settings: dict[str, str] = {}
     config = {
         "providers": {
             "disabled": {"enabled": False},
-            "empty": {"keys": [{"enabled": False, "models": ["x"]}, {"models": []}]},
+            "empty": {
+                "keys": [{"enabled": False, "models": ["x"]}, {"models": no_models}]
+            },
             "custom": {
                 "network_config": {"base_url": "https://base.example"},
                 "keys": [
@@ -87,7 +91,7 @@ def test_enabled_keys_and_aliases(policy: ModuleType) -> None:
                             "x": {"endpoint": "https://alias.example"},
                             "unused": {"endpoint": "https://unused.example"},
                             "plain": "x",
-                            "empty": {},
+                            "empty": no_alias_settings,
                         },
                     }
                 ],

@@ -58,8 +58,12 @@ lint-python:
   uv run --locked ruff check docker/stacks/bifrost tests/python
   uv run --locked ruff format --check docker/stacks/bifrost tests/python
 
+# Type-check the Python scripts and tests
+typecheck-python:
+  uv run --locked pyrefly check
+
 # Run linting, formatting, and both test suites
-verify: check format-check lint test lint-python test-python
+verify: check format-check lint test lint-python typecheck-python test-python
 
 # Install the Git hooks
 install-hooks:

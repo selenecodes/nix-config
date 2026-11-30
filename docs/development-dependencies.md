@@ -14,22 +14,26 @@ uses packages from `flake.lock`. The MCP, HTTPX2 and truststore versions in
 | HTTPX2 | Import the sidecar's HTTP client | [HTTPX2](https://pypi.org/project/httpx2/) | BSD-3-Clause |
 | truststore | Import the sidecar's TLS integration | [sethmlarson](https://github.com/sethmlarson/truststore) | MIT |
 | Ruff | Python lint, source security, and format checks | [Astral](https://github.com/astral-sh/ruff) | MIT |
-| Mypy | Type checks | [python](https://github.com/python/mypy) | MIT |
+| Pyrefly 1.1.1 | Type checks | [Meta Platforms](https://github.com/pyrefly-org/pyrefly) | MIT |
 | pip-audit | Dependency vulnerability checks | [pypa](https://github.com/pypa/pip-audit) | Apache-2.0 |
 
 Packages come from PyPI; no third-party source is vendored in this repository.
 These licences permit using the tools for development and testing.
 `uv run pip-audit` found no known vulnerabilities on 2026-11-30.
 
-The commit hook runs `just lint-python` and `just test-python` through
-`just verify`. Ruff enables all rules, including preview rules. It formats at
-88 columns, flags lines above 96 columns, and limits cyclomatic complexity to
-6. The project uses NumPy-style docstrings and targets Python 3.12.
+The commit hook runs `just lint-python`, `just typecheck-python`, and
+`just test-python` through `just verify`. Ruff enables all rules, including
+preview rules. It formats at 88 columns, flags lines above 96 columns, and
+limits cyclomatic complexity to 6. The project uses NumPy-style docstrings and
+targets Python 3.12.
 
-Run the additional checks from the repository root:
+Pyrefly uses its strict preset and Python 3.12 for both scripts and tests. It
+reports unreachable code, non-exhaustive matches, redundant casts, and
+unnecessary comparisons as errors. It does not report unresolved imports.
+
+Run the dependency audit from the repository root:
 
 ```sh
-uv run --locked mypy
 uv run --locked pip-audit
 ```
 

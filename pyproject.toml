@@ -16,7 +16,7 @@ dev = [
   "httpx2==2.16.0",
   "truststore==0.10.5",
   "ruff>=0.15,<1",
-  "mypy>=1,<2",
+  "pyrefly==1.1.1",
   "pip-audit>=2,<3",
 ]
 
@@ -32,9 +32,18 @@ source = ["docker/stacks/bifrost"]
 fail_under = 95
 show_missing = true
 
-[tool.mypy]
-files = ["docker/stacks/bifrost", "tests/python"]
-check_untyped_defs = true
+[tool.pyrefly]
+project-includes = ["docker/stacks/bifrost/**/*.py", "tests/python/**/*.py"]
+search-path = ["tests/python"]
+ignore-missing-imports = ["*"]
+preset = "strict"
+python-version = "3.12"
+
+[tool.pyrefly.errors]
+unreachable = "error"
+non-exhaustive-match = "error"
+redundant-cast = "error"
+unnecessary-comparison = "error"
 
 [tool.ruff]
 line-length = 88
