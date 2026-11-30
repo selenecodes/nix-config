@@ -9,7 +9,7 @@ x-proxy-environment: &proxy-environment
   no_proxy: localhost,127.0.0.1,::1,gitlab-mcp
 
 x-runtime-security: &runtime-security
-  user: "${BIFROST_UID:-0}:${BIFROST_GID:-0}"
+  user: "${BIFROST_USER:?Use start.py to select the container identity}"
   read_only: true
   cap_drop: [ALL]
   security_opt: [no-new-privileges:true]
@@ -17,12 +17,28 @@ x-runtime-security: &runtime-security
     - /tmp:mode=1777
 
 services:
+  # Migrate existing root-owned state without mounting any host credentials.
+  bifrost-data-init:
+    <<: *runtime-security
+    user: "0:0"
+    build: &bifrost-build
+      context: .
+      dockerfile: docker/bifrost/Dockerfile
+    image: local/nix-bifrost-azure-cli:2.5.0
+    network_mode: none
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - 'chown -R "$$1" /app/data && chmod 0700 /app/data'
+      - sh
+      - "${BIFROST_USER:?Use start.py to select the container identity}"
+    volumes:
+      - bifrost-data:/app/data
+
   bifrost:
     <<: *runtime-security
     container_name: nix-bifrost
-    build:
-      context: .
-      dockerfile: docker/bifrost/Dockerfile
+    build: *bifrost-build
     image: local/nix-bifrost-azure-cli:2.5.0
     entrypoint: ["/app/main"]
     command:
@@ -69,6 +85,8 @@ services:
           create_host_path: false
     # Outbound traffic goes through the egress proxy, so it must be ready first.
     depends_on:
+      bifrost-data-init:
+        condition: service_completed_successfully
       egress-proxy:
         condition: service_healthy
       gitlab-mcp:
@@ -120,7 +138,7 @@ services:
   egress-proxy:
     <<: *runtime-security
     container_name: nix-bifrost-squid-proxy
-    user: "${BIFROST_UID:-13}:${BIFROST_GID:-13}"
+    user: "13:13"
     build:
       context: .
       dockerfile: docker/egress/Dockerfile
@@ -132,7 +150,7 @@ services:
       - egress
     tmpfs:
       - /tmp:mode=1777
-      - /run/egress:uid=${BIFROST_UID:-13},gid=${BIFROST_GID:-13},mode=0700
+      - /run/egress:uid=13,gid=13,mode=0700
     volumes:
       - type: bind
         source: ${BIFROST_CONFIG_HOST:-./docker/bifrost/config.json}

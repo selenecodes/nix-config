@@ -9,6 +9,24 @@ import time
 from pathlib import Path
 
 
+def _runtime_user(info: dict[str, str]) -> str:
+    """Select the launcher user's identity, or root inside Docker Desktop.
+
+    Parameters
+    ----------
+    info
+        Docker daemon information, including its operating system.
+
+    Returns
+    -------
+    str
+        Numeric UID:GID for the application containers.
+    """
+    if "Docker Desktop" in info["OperatingSystem"]:
+        return "0:0"
+    return f"{os.getuid()}:{os.getgid()}"
+
+
 def main() -> None:
     secret_names = json.loads(Path(__file__).with_name("credentials.json").read_text())
     compose, config, port, *secret_paths = sys.argv[1:]
@@ -67,15 +85,17 @@ def main() -> None:
     docker = os.environ.get("BIFROST_DOCKER", "/usr/local/bin/docker")
     for _ in range(60):
         info = subprocess.run(
-            [docker, "info", "--format", "{{.ServerVersion}}"],
+            [docker, "info", "--format", "{{json .}}"],
             capture_output=True,
             text=True,
             check=False,
         )
         if info.returncode == 0:
-            major = int(info.stdout.strip().split(".", 1)[0])
+            daemon = json.loads(info.stdout)
+            major = int(daemon["ServerVersion"].split(".", 1)[0])
             if major < 28:
                 raise RuntimeError("This proxy requires Docker Engine 28 or newer")
+            environment["BIFROST_USER"] = _runtime_user(daemon)
             break
         time.sleep(2)
     else:

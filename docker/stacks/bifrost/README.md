@@ -101,6 +101,11 @@ a separate default-deny Squid egress proxy with no published ports.
 NixOS starts the project at boot after Docker; Studio uses a launchd agent
 after login and starts Docker Desktop if needed.
 The containers are configured to restart when the Docker daemon restarts.
+The launcher selects its user's UID/GID on native Linux Docker and `0:0`
+inside Docker Desktop. Run it as the primary user, not with `sudo`.
+A network-disabled initialization container adjusts the Bifrost data volume's
+ownership before startup; it never mounts host credentials. Squid and nginx
+retain their fixed identities (`13:13` and `101:101`).
 The launcher retries startup if Docker or secrets are not yet ready. The
 generated *non-secret* config is materialized at
 `~/.local/share/bifrost-compose/config.json` because Docker Desktop cannot

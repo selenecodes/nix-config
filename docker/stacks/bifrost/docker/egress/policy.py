@@ -263,7 +263,7 @@ if __name__ == "__main__":
         main()
     except PermissionError:
         print(
-            "Egress configuration must be readable by the configured BIFROST_UID/GID.",
+            "Egress configuration must be readable by Squid's fixed UID/GID 13:13.",
             file=sys.stderr,
         )
         sys.exit(1)
