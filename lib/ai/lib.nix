@@ -6,10 +6,10 @@
 in {
   # Required arguments: name and providerModel. Metadata is optional when
   # OpenCode discovers it from Bifrost. If capabilities or limits are supplied,
-  # both of their fields are required. Local vLLM serving still needs limits.
+  # both of their fields are required. Local Basalt serving still needs limits.
   #
   # Model naming:
-  # - name is the stable name used by OpenCode, Bifrost, and local vLLM serving.
+  # - name is the stable name used by OpenCode, Bifrost, and local Basalt serving.
   # - providerModel is the provider's underlying model reference. E.g. the Azure name or the Huggingface name.
   # - displayName is a humanized name, shown in various tools such as OpenCode.
   #
@@ -18,15 +18,15 @@ in {
   #   providerModel = "gpt-6-sol";
   #   displayName = "GPT 6 Sol";
   #
-  # Local vLLM example:
-  #   name = "qwen3.8:27b";
-  #   providerModel = "unsloth/Qwen3.8-27B-NVFP4";
+  # Local Basalt example:
+  #   name = "qwen4:35b-a3b";
+  #   providerModel = "jesdga/Qwen4-35B-A3B-Basalt";
   #   displayName = "My local model"
-  #   vllm.args = [ "--quantization" "modelopt" ];
+  #   basalt.args = [ "--kv" "int8" ];
   mkAiModel = model: let
     capabilities = model.capabilities or null;
     limits = model.limits or null;
-    vllm = model.vllm or null;
+    basalt = model.basalt or null;
   in
     assert requireString "model.name" (model.name or null);
     assert requireString "model.providerModel" (model.providerModel or null);
@@ -38,12 +38,12 @@ in {
     assert lib.assertMsg (!(model ? limits) || lib.types.ints.positive.check (limits.context or null)) "AI definition requires model.limits.context to be a positive integer";
     assert lib.assertMsg (!(model ? limits) || lib.types.ints.positive.check (limits.output or null)) "AI definition requires model.limits.output to be a positive integer";
     assert lib.assertMsg (!(model ? reasoningEfforts) || builtins.isList model.reasoningEfforts && lib.all builtins.isString model.reasoningEfforts) "AI model reasoningEfforts must be a list of strings";
-    assert lib.assertMsg (vllm == null || builtins.isAttrs vllm && builtins.isList (vllm.args or null)) "AI model vllm.args must be a list when vllm is present";
+    assert lib.assertMsg (basalt == null || builtins.isAttrs basalt && builtins.isList (basalt.args or null)) "AI model basalt.args must be a list when basalt is present";
       model
       // {
         cost = model.cost or null;
         reasoningEfforts = model.reasoningEfforts or null;
-        inherit vllm;
+        inherit basalt;
       };
 
   mkAiProvider = provider: let

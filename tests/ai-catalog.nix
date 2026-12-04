@@ -1,11 +1,11 @@
 {lib}: let
   catalog = import ../lib/ai {inherit lib;};
-  localModels = builtins.filter (entry: entry.vllm != null) catalog.routableModels;
+  localModels = builtins.filter (entry: entry.basalt != null) catalog.routableModels;
   composeConfig = lib.importJSON ../docker/stacks/bifrost/docker/bifrost/config.json;
 in {
   testLocalProviderModel = {
-    expr = catalog.models."qwen3.8:27b".providerModel;
-    expected = "unsloth/Qwen3.8-27B-NVFP4";
+    expr = catalog.models."qwen4:35b-a3b".providerModel;
+    expected = "jesdga/Qwen4-35B-A3B-Basalt";
   };
   testBifrostAzureAlias = {
     expr = (builtins.head composeConfig.providers.azure.keys).aliases."gpt-6-sol";
@@ -15,7 +15,7 @@ in {
     };
   };
   testQwenServingContextUnchanged = {
-    expr = catalog.vllm.activeModel.limits.context;
+    expr = catalog.basalt.activeModel.limits.context;
     expected = 131072;
   };
   testSingleLocalModel = {
@@ -24,7 +24,7 @@ in {
   };
   testLocalModelIsActive = {
     expr = (builtins.head localModels).name;
-    expected = catalog.vllm.activeModel.name;
+    expected = catalog.basalt.activeModel.name;
   };
   testWerkwijzeAzureModels = {
     expr = (builtins.head composeConfig.providers.azure.keys).models;
@@ -53,7 +53,7 @@ in {
   };
   testCatalogOnlyOwnsLocalModels = {
     expr = map (provider: provider.name) catalog.providers;
-    expected = ["vllm"];
+    expected = ["basalt"];
   };
   testWerkwijzeNetworkPolicy = {
     expr = {

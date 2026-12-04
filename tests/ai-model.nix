@@ -170,20 +170,20 @@ in {
     };
   };
 
-  vllm = {
+  basalt = {
     validValues = lib.mapAttrs' (name: value:
       lib.nameValuePair "testAccepts${name}" {
-        expr = (ai.mkAiModel (model // {vllm = value;})).vllm;
+        expr = (ai.mkAiModel (model // {basalt = value;})).basalt;
         expected = value;
       }) {
       Null = null;
       EmptyArgs = {args = [];};
-      StringArgs = {args = ["--quantization" "modelopt"];};
+      StringArgs = {args = ["--kv" "int8"];};
       UntypedArgs = {args = [1 null];};
     };
     invalidValues = lib.mapAttrs' (name: value:
       lib.nameValuePair "testRejects${name}" (
-        reject (model // {vllm = value;}) "vllm[.]args must be a list"
+        reject (model // {basalt = value;}) "basalt[.]args must be a list"
       )) {
       String = "invalid";
       List = [];
@@ -198,12 +198,12 @@ in {
     expr = let
       result = ai.mkAiModel model;
     in {
-      inherit (result) cost reasoningEfforts vllm;
+      inherit (result) cost reasoningEfforts basalt;
     };
     expected = {
       cost = null;
       reasoningEfforts = null;
-      vllm = null;
+      basalt = null;
     };
   };
   testReportsMissingNameBeforeMissingCapabilities = reject (

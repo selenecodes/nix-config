@@ -1,7 +1,7 @@
 let
-  vllmHost = "10.10.50.10";
-  vllmPort = 8000;
-  vllmUrl = "http://${vllmHost}:${toString vllmPort}";
+  basaltHost = "gayming";
+  basaltPort = 8000;
+  basaltUrl = "http://${basaltHost}:${toString basaltPort}";
 in {
   bifrost = rec {
     url = "http://127.0.0.1:4000";
@@ -9,10 +9,10 @@ in {
     mcpUrl = "${url}/mcp";
   };
 
-  vllm = {
-    host = vllmHost;
-    port = vllmPort;
-    url = vllmUrl;
-    baseUrl = "${vllmUrl}/v1";
+  basalt = {
+    host = basaltHost;
+    port = basaltPort;
+    url = basaltUrl;
+    baseUrl = "${basaltUrl}/v1";
   };
 }

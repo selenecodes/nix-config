@@ -29,6 +29,7 @@ nix-unit --flake ".#tests.$(nix eval --impure --raw --expr builtins.currentSyste
 - `ai-model.nix`: model validation, optional fields, and defaults.
 - `ai-provider.nix`: provider validation and local/active-model rules.
 - `ai-catalog.nix`: local models and the authoritative Azure JSON configuration.
+- `basalt.nix`: model provisioning, serving settings, socket activation, and gateway routing.
 - `feature-targeting.nix`: target selection and invalid target declarations.
 - `configurations.nix`: output-name uniqueness, host evaluation, Docker, and Zsh.
 - `displaylink.nix`: the laptop's DisplayLink service and kernel-package pairing.

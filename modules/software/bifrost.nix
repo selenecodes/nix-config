@@ -8,7 +8,9 @@
   port = 4000;
   darwinRefreshInterval = 3600; # seconds
 
-  composeSettings = lib.importJSON (stack + "/docker/bifrost/config.json");
+  catalog = import ../../lib/ai {inherit lib;};
+  baseSettings = lib.importJSON (stack + "/docker/bifrost/config.json");
+  composeSettings = baseSettings // {providers = baseSettings.providers // catalog.bifrost.providers;};
   secretNames = lib.importJSON (stack + "/credentials.json");
 
   # Everything that differs between NixOS and nix-darwin lives here.

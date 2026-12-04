@@ -1,6 +1,6 @@
 {lib}: let
   providers = [
-    (import ./vllm {inherit lib;})
+    (import ./basalt {inherit lib;})
   ];
   allModels = lib.concatMap (provider: provider.models) providers;
   routableModels = lib.concatMap (provider:
@@ -20,5 +20,5 @@ in {
       value = provider.bifrost;
     })
     providers);
-  vllm.activeModel = (lib.findFirst (provider: provider.name == "vllm") null providers).activeModel;
+  basalt.activeModel = (lib.findFirst (provider: provider.name == "basalt") null providers).activeModel;
 }
