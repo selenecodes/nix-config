@@ -79,7 +79,7 @@ in {
   testPreparationRequiredBeforeInference = {
     expr = {
       container = services.docker-basalt.requires;
-      proxy = services."basalt@".requires;
+      proxy = services.basalt.requires;
     };
     expected = {
       container = ["basalt-prepare.service"];
@@ -87,7 +87,7 @@ in {
     };
   };
   testProxyWaitsForLoadedModel = {
-    expr = lib.hasInfix ".loaded == true and .loading == false" (lib.last services."basalt@".serviceConfig.ExecStartPre);
+    expr = lib.hasInfix ".loaded == true and .loading == false" services.basalt.serviceConfig.ExecStartPre;
     expected = true;
   };
   testModelDownloadIsPinnedAndVerified = {
@@ -113,8 +113,13 @@ in {
     };
   };
   testIdleShutdownRetained = {
-    expr = lib.hasInfix "'basalt@*.service'" services.basalt-idle-stop.script && lib.hasInfix "stop docker-basalt.service" services.basalt-idle-stop.script;
-    expected = true;
+    expr = {
+      inherit (services.basalt.serviceConfig) ExecStart ExecStopPost;
+    };
+    expected = {
+      ExecStart = "/pkgs/systemd/lib/systemd/systemd-socket-proxyd --exit-idle-time=15min 127.0.0.1:8001";
+      ExecStopPost = "/pkgs/systemd/bin/systemctl stop --no-block docker-basalt.service";
+    };
   };
   testManualControlsManageSocketAndContainer = {
     expr = module.environment.systemPackages;
@@ -157,7 +162,7 @@ in {
     };
   };
   testStoppingSocketTerminatesAcceptedConnections = {
-    expr = services."basalt@".partOf;
+    expr = services.basalt.partOf;
     expected = ["basalt.socket"];
   };
   testBifrostUsesOpenAICompatibleBasalt = {
