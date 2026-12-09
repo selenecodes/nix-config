@@ -6,8 +6,12 @@
     // {
       fetchFromGitHub = _: "/basalt-source";
       writeText = _: text: text;
+      writeShellScriptBin = name: text: {inherit name text;};
     };
-  module = feature.nixos.module {inherit pkgs;};
+  module = feature.nixos.module {
+    inherit pkgs;
+    config.myConfig.user.name = "test";
+  };
   container = module.virtualisation.oci-containers.containers.basalt;
   services = module.systemd.services;
   model = catalog.basalt.activeModel;
@@ -52,7 +56,7 @@ in {
         {
           model = "/models/${model.basalt.file}";
           alias = model.name;
-          max-context = 131072;
+          max-context = 262144;
         }
       ];
       server = {
@@ -104,13 +108,57 @@ in {
       efforts = model.reasoningEfforts;
     };
     expected = {
-      args = ["--kv" "int8" "--max-running" "16" "--vram-reserve-mib" "6144"];
+      args = ["--kv" "int8" "--ple-io" "ram" "--max-running" "16"];
       efforts = ["xhigh" "high" "low" "off"];
     };
   };
   testIdleShutdownRetained = {
     expr = lib.hasInfix "'basalt@*.service'" services.basalt-idle-stop.script && lib.hasInfix "stop docker-basalt.service" services.basalt-idle-stop.script;
     expected = true;
+  };
+  testManualControlsManageSocketAndContainer = {
+    expr = module.environment.systemPackages;
+    expected = [
+      {
+        name = "basalt-start";
+        text = "exec /run/wrappers/bin/sudo -n /pkgs/systemd/bin/systemctl start basalt.socket docker-basalt.service";
+      }
+      {
+        name = "basalt-stop";
+        text = "exec /run/wrappers/bin/sudo -n /pkgs/systemd/bin/systemctl stop basalt.socket docker-basalt.service";
+      }
+    ];
+  };
+  testManualControlsHaveScopedPasswordlessPermissions = {
+    expr = module.security.sudo.extraRules;
+    expected = [
+      {
+        users = ["test"];
+        commands = map (action: {
+          command = "/pkgs/systemd/bin/systemctl ${action} basalt.socket docker-basalt.service";
+          options = ["NOPASSWD"];
+        }) ["start" "stop"];
+      }
+    ];
+  };
+  testDesktopLoginStopsBasaltEverySession = {
+    expr = module.systemd.user.services.basalt-desktop-stop;
+    expected = {
+      description = "Stop Basalt when logging into the desktop";
+      wantedBy = ["graphical-session.target"];
+      before = ["graphical-session.target"];
+      partOf = ["graphical-session.target"];
+      unitConfig.ConditionUser = "test";
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = "/run/wrappers/bin/sudo -n /pkgs/systemd/bin/systemctl stop basalt.socket docker-basalt.service";
+      };
+    };
+  };
+  testStoppingSocketTerminatesAcceptedConnections = {
+    expr = services."basalt@".partOf;
+    expected = ["basalt.socket"];
   };
   testBifrostUsesOpenAICompatibleBasalt = {
     expr = {

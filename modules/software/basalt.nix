@@ -5,13 +5,18 @@
   port = topology.basalt.port;
   backendPort = 8001;
   idleTimeout = "15min";
-  idleTimeoutSeconds = 15 * 60;
 in {
   repository.features = [
     {
       nixos = {
         targets = ["gayming"];
-        module = {pkgs, ...}: let
+        module = {
+          config,
+          pkgs,
+          ...
+        }: let
+          startCommand = "${pkgs.systemd}/bin/systemctl start basalt.socket docker-basalt.service";
+          stopCommand = "${pkgs.systemd}/bin/systemctl stop basalt.socket docker-basalt.service";
           revision = "f16feaf794f3d8caa1887e9bfc076a8f355d7778";
           source = pkgs.fetchFromGitHub {
             owner = "jesdga95";
@@ -38,6 +43,19 @@ in {
             };
           });
         in {
+          environment.systemPackages = [
+            (pkgs.writeShellScriptBin "basalt-start" "exec /run/wrappers/bin/sudo -n ${startCommand}")
+            (pkgs.writeShellScriptBin "basalt-stop" "exec /run/wrappers/bin/sudo -n ${stopCommand}")
+          ];
+          security.sudo.extraRules = [
+            {
+              users = [config.myConfig.user.name];
+              commands = map (command: {
+                inherit command;
+                options = ["NOPASSWD"];
+              }) [startCommand stopCommand];
+            }
+          ];
           networking.firewall.allowedTCPPorts = [port];
           virtualisation.oci-containers.backend = "docker";
           virtualisation.oci-containers.containers.basalt = {
@@ -63,11 +81,25 @@ in {
           };
 
           systemd = {
+            user.services.basalt-desktop-stop = {
+              description = "Stop Basalt when logging into the desktop";
+              wantedBy = ["graphical-session.target"];
+              before = ["graphical-session.target"];
+              partOf = ["graphical-session.target"];
+              unitConfig.ConditionUser = config.myConfig.user.name;
+              serviceConfig = {
+                Type = "oneshot";
+                RemainAfterExit = true;
+                ExecStart = "/run/wrappers/bin/sudo -n ${stopCommand}";
+              };
+            };
+
             sockets.basalt = {
               wantedBy = ["sockets.target"];
               socketConfig = {
                 ListenStream = port;
-                Accept = true;
+                # Accept = false (the default): a single basalt.service gets the
+                # listening socket and handles every connection.
               };
             };
 
@@ -102,50 +134,30 @@ in {
                   fi
                 '';
               };
+
               docker-basalt = {
                 requires = ["basalt-prepare.service"];
                 after = ["basalt-prepare.service"];
               };
-              "basalt@" = {
+
+              # Single proxy instance; matches basalt.socket by name.
+              basalt = {
+                description = "Basalt socket proxy";
                 requires = ["docker-basalt.service"];
                 after = ["docker-basalt.service"];
+                # If the container stops, the proxy stops too.
+                bindsTo = ["docker-basalt.service"];
+                # Stopping the listener must also stop the proxy.
+                partOf = ["basalt.socket"];
                 serviceConfig = {
-                  StandardInput = "socket";
-                  StandardOutput = "socket";
-
-                  # Use < /dev/null so curl/bash don't accidentally consume the incoming HTTP request bytes
-                  ExecStartPre = [
-                    "${pkgs.bash}/bin/bash -c '${pkgs.coreutils}/bin/touch /run/basalt-last-request < /dev/null'"
-                    "${pkgs.bash}/bin/bash -c 'until ${pkgs.curl}/bin/curl --fail --silent --max-time 5 http://127.0.0.1:${toString backendPort}/health | ${pkgs.jq}/bin/jq --exit-status \".loaded == true and .loading == false\" > /dev/null; do sleep 1; done < /dev/null'"
-                  ];
-                  ExecStart = "${pkgs.socat}/bin/socat STDIO TCP4:127.0.0.1:${toString backendPort}";
+                  # Wait until the model is loaded before accepting traffic.
+                  # Connections arriving meanwhile are queued by the socket.
+                  ExecStartPre = "${pkgs.bash}/bin/bash -c 'until ${pkgs.curl}/bin/curl --fail --silent --max-time 5 http://127.0.0.1:${toString backendPort}/health | ${pkgs.jq}/bin/jq --exit-status \".loaded == true and .loading == false\" > /dev/null; do sleep 1; done'";
+                  ExecStart = "${pkgs.systemd}/lib/systemd/systemd-socket-proxyd --exit-idle-time=${idleTimeout} 127.0.0.1:${toString backendPort}";
+                  # The proxy exits when idle; shut the container down with it.
+                  ExecStopPost = "${pkgs.systemd}/bin/systemctl stop --no-block docker-basalt.service";
                   TimeoutStartSec = "10min";
                 };
-              };
-
-              basalt-idle-stop = {
-                serviceConfig.Type = "oneshot";
-                script = ''
-                  if ${pkgs.systemd}/bin/systemctl is-active --quiet 'basalt@*.service'; then
-                    exit 0
-                  fi
-
-                  if [ -e /run/basalt-last-request ]; then
-                    now="$(${pkgs.coreutils}/bin/date +%s)"
-                    lastRequest="$(${pkgs.coreutils}/bin/date -r /run/basalt-last-request +%s)"
-                    if [ "$((now - lastRequest))" -ge ${toString idleTimeoutSeconds} ]; then
-                      ${pkgs.systemd}/bin/systemctl stop docker-basalt.service
-                    fi
-                  fi
-                '';
-              };
-            };
-
-            timers.basalt-idle-stop = {
-              wantedBy = ["timers.target"];
-              timerConfig = {
-                OnBootSec = idleTimeout;
-                OnUnitActiveSec = "1min";
               };
             };
           };

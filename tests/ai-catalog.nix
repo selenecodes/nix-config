@@ -35,9 +35,9 @@ in {
       }
     ];
   };
-  testQwenServingContextUnchanged = {
+  testQwenServingContextIs262K = {
     expr = catalog.basalt.activeModel.limits.context;
-    expected = 131072;
+    expected = 262144;
   };
   testSingleLocalModel = {
     expr = builtins.length localModels;

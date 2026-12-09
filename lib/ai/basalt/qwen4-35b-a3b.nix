@@ -8,7 +8,7 @@ mkAiModel {
     toolCall = true;
   };
   limits = {
-    context = 131072;
+    context = 262144;
     output = 131072;
   };
   reasoningEfforts = ["xhigh" "high" "low" "off"];
@@ -19,11 +19,10 @@ mkAiModel {
     args = [
       "--kv"
       "int8"
+      "--ple-io"
+      "ram"
       "--max-running"
       "16"
-      # Leave VRAM for the desktop, as the previous serving configuration did.
-      "--vram-reserve-mib"
-      "6144"
     ];
   };
 }
