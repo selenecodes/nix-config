@@ -37,6 +37,8 @@ in {
                 plan = {
                   model = defaultModel;
                 };
+                general.model = "bifrost/subagent";
+                explore.model = "bifrost/subagent";
               };
               share = "disabled";
               lsp = true;
@@ -52,6 +54,11 @@ in {
               providers.bifrost = {
                 package = "@opencode/ai/providers/openai";
                 name = "Bifrost (proxy)";
+                models.subagent = {
+                  name = "Subagent (Basalt → Luna)";
+                  capabilities.input = ["text"];
+                  limit.context = 131072;
+                };
                 settings = {
                   baseURL = topology.bifrost.baseUrl;
                   apiKey = "";
