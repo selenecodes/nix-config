@@ -14,6 +14,27 @@ in {
       model_name = "eu/gpt-6-sol";
     };
   };
+  testSubagentRoutePrefersBasaltWithLunaFallback = {
+    expr = composeConfig.governance.routing_rules;
+    expected = [
+      {
+        id = "subagent";
+        name = "subagent";
+        enabled = true;
+        cel_expression = ''model == "subagent"'';
+        targets = [
+          {
+            provider = "basalt";
+            model = "qwen4:35b-a3b";
+            weight = 1.0;
+          }
+        ];
+        fallbacks = ["azure/gpt-6-luna"];
+        scope = "global";
+        priority = 0;
+      }
+    ];
+  };
   testQwenServingContextUnchanged = {
     expr = catalog.basalt.activeModel.limits.context;
     expected = 131072;

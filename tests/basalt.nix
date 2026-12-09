@@ -128,6 +128,10 @@ in {
     expr = lib.hasInfix (builtins.toJSON catalog.bifrost.providers.basalt) (lib.last bifrostModule.config.contents).systemd.services.bifrost-compose.serviceConfig.ExecStart;
     expected = true;
   };
+  testBifrostDeploymentIncludesSubagentRoute = {
+    expr = lib.hasInfix (builtins.toJSON (lib.importJSON ../docker/stacks/bifrost/docker/bifrost/config.json).governance.routing_rules) (lib.last bifrostModule.config.contents).systemd.services.bifrost-compose.serviceConfig.ExecStart;
+    expected = true;
+  };
   testEgressProxyResolvesGayming = {
     expr = lib.hasInfix "extra_hosts: [\"gayming:10.10.50.10\"]" (builtins.readFile ../docker/stacks/bifrost/compose.yml);
     expected = true;
