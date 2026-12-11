@@ -11,6 +11,8 @@ in {
             settings = {
               model = "opus";
               tui = "fullscreen";
+              # Disable the "while you were away" session recaps.
+              awaySummaryEnabled = false;
               # Extra /model rows after the built-in aliases. Gateway discovery can't
               # list these: it needs a non-OAuth credential and keeps only claude/
               # anthropic IDs. No `behavesAs`: it would send Claude thinking/effort
