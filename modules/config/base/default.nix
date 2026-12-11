@@ -3,6 +3,8 @@ _: let
   shared = {
     nix.settings = {
       experimental-features = ["nix-command" "flakes"];
+      # 256 MiB; the 1 MiB default stalls large downloads ("download buffer is full").
+      download-buffer-size = 268435456;
       substituters = [
         "https://cache.nixos.org"
         "https://nix-community.cachix.org"
