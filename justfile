@@ -1,21 +1,21 @@
 flake_dir := justfile_directory()
 set positional-arguments
 
-# Build darwin configuration
+# Switch darwin configuration (shows the diff and asks before activating)
 build-darwin device:
   #!/usr/bin/env bash
   set -euo pipefail
   [[ "$1" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "invalid device name" >&2; exit 2; }
-  sudo darwin-rebuild switch --flake "{{flake_dir}}#$1"
+  nh darwin switch "{{flake_dir}}" --hostname "$1" --ask
 
-# Build nixos configuration
+# Switch nixos configuration (shows the diff and asks before activating)
 build-nixos device:
   #!/usr/bin/env bash
   set -euo pipefail
   [[ "$1" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "invalid device name" >&2; exit 2; }
-  sudo nixos-rebuild switch --flake "{{flake_dir}}#$1"
+  nh os switch "{{flake_dir}}" --hostname "$1" --ask
 
-# Auto-detect and build current system
+# Auto-detect and switch current system
 build device:
   #!/usr/bin/env bash
   set -euo pipefail
@@ -23,6 +23,28 @@ build device:
     just build-darwin "$1"
   else
     just build-nixos "$1"
+  fi
+
+# Build and show the diff without activating
+preview device:
+  #!/usr/bin/env bash
+  set -euo pipefail
+  [[ "$1" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "invalid device name" >&2; exit 2; }
+  if [[ "$OSTYPE" == "darwin"* ]]; then
+    nh darwin build "{{flake_dir}}" --hostname "$1"
+  else
+    nh os build "{{flake_dir}}" --hostname "$1"
+  fi
+
+# Update flake inputs, show the diff and ask before activating
+upgrade device:
+  #!/usr/bin/env bash
+  set -euo pipefail
+  [[ "$1" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "invalid device name" >&2; exit 2; }
+  if [[ "$OSTYPE" == "darwin"* ]]; then
+    nh darwin switch "{{flake_dir}}" --hostname "$1" --update --ask
+  else
+    nh os switch "{{flake_dir}}" --hostname "$1" --update --ask
   fi
 
 # Check flake configuration
@@ -69,13 +91,9 @@ verify: check format-check lint test lint-python typecheck-python test-python
 install-hooks:
   git -C {{flake_dir}} config core.hooksPath .githooks
 
-# Update flake inputs
-update:
-  nix flake update --flake {{flake_dir}}
-
-# Clean up old generations
+# Clean up old generations (same policy as the weekly timer; asks first)
 clean:
-  nix-collect-garbage
+  nh clean all --keep 5 --keep-since 7d --ask
 
 # List system generations
 versions:
@@ -83,7 +101,7 @@ versions:
   if [[ "$OSTYPE" == "darwin"* ]]; then
     sudo darwin-rebuild --list-generations
   else
-    sudo nix-env --list-generations --profile /nix/var/nix/profiles/system
+    nh os info
   fi
 
 # Rollback to previous generation
@@ -92,5 +110,5 @@ rollback:
   if [[ "$OSTYPE" == "darwin"* ]]; then
     sudo darwin-rebuild switch --rollback
   else
-    sudo nixos-rebuild switch --rollback
+    nh os rollback
   fi

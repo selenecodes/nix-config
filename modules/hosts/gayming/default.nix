@@ -47,14 +47,6 @@ in {
       '';
     };
 
-    nix.settings.auto-optimise-store = true;
-
-    nix.gc = {
-      automatic = true;
-      dates = "weekly";
-      options = "--delete-older-than 7d";
-    };
-
     users.users.${username} = {
       isNormalUser = true;
       home = "/home/${username}";

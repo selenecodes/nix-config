@@ -12,6 +12,14 @@ _: let
         "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
       ];
     };
+    # Weekly; keeps the last 5 generations regardless of age, plus anything from the last 7 days.
+    programs.nh = {
+      enable = true;
+      clean = {
+        enable = true;
+        extraArgs = "--keep 5 --keep-since 7d";
+      };
+    };
     nixpkgs.config.allowUnfree = true;
   };
 in {
@@ -19,11 +27,18 @@ in {
     {
       nixos = {
         targets = ["*"];
-        module = shared;
+        module = {
+          imports = [shared];
+          nix.settings.auto-optimise-store = true;
+        };
       };
       darwin = {
         targets = ["*"];
-        module = shared;
+        module = {
+          imports = [shared];
+          # auto-optimise-store can corrupt the store on darwin; use the scheduled job.
+          nix.optimise.automatic = true;
+        };
       };
       homeManager = {
         targets = ["*"];
