@@ -67,10 +67,6 @@ _: {
             };
 
             shellAliases = {
-              ls =
-                if pkgs.stdenv.hostPlatform.isLinux
-                then "eza"
-                else "ls --color";
               vim = "nvim";
               c = "clear";
               composelint = "npx dclint --fix";

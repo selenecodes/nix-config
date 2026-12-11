@@ -131,7 +131,6 @@
           cava
           darkly
           ddcutil
-          eza
           fastfetch
           hyprpicker
           papirus-icon-theme
