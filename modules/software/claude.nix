@@ -53,10 +53,8 @@ in {
                 CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS = "1";
               };
             };
-            mcpServers.bifrost = {
-              type = "http";
-              url = topology.bifrost.mcpUrl;
-            };
+            # Picks up the shared programs.mcp servers (Bifrost) from config/base.
+            enableMcpIntegration = true;
           };
         };
       };
