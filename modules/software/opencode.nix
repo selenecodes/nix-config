@@ -66,6 +66,14 @@ in {
                     enabled = true;
                     modelInfoFormat = "bifrost";
                     smartModelName = true;
+                    # Anthropic models only work via Claude Code, which forwards its
+                    # subscription OAuth token; OpenCode has none and gets a 401.
+                    models.excludeBy = [
+                      {
+                        field = "id";
+                        match = "^anthropic/";
+                      }
+                    ];
                   };
                 };
               };

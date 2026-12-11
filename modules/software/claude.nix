@@ -11,16 +11,39 @@ in {
             settings = {
               model = "opus";
               tui = "fullscreen";
+              # Extra /model rows after the built-in aliases. Gateway discovery can't
+              # list these: it needs a non-OAuth credential and keeps only claude/
+              # anthropic IDs. No `behavesAs`: it would send Claude thinking/effort
+              # params to Azure.
+              modelPicker.options = [
+                {
+                  model = "azure/gpt-6.2-sol";
+                  label = "GPT-6.2 Sol (Azure)";
+                }
+                {
+                  model = "azure/gpt-6.2-astra";
+                  label = "GPT-6.2 Astra (Azure)";
+                }
+                {
+                  model = "azure/gpt-6.1-terra";
+                  label = "GPT-6.1 Terra (Azure)";
+                }
+                {
+                  model = "azure/gpt-6-luna";
+                  label = "GPT-6 Luna (Azure)";
+                }
+              ];
               env = {
+                # All traffic goes through Bifrost. Sign in with `/login`: Bifrost
+                # forwards the subscription OAuth token (sk-ant-oat…) to Anthropic
+                # for Claude models. Do NOT set ANTHROPIC_AUTH_TOKEN/ANTHROPIC_API_KEY
+                # here; either would replace the subscription login.
+                # Aliases (opus/sonnet/haiku/fable) stay on Anthropic; Azure models
+                # are extra rows in /model (see modelPicker above).
                 ANTHROPIC_BASE_URL = "${topology.bifrost.url}/anthropic";
-                # Claude requires a credential; the loopback gateway disables inference auth.
-                ANTHROPIC_AUTH_TOKEN = "bifrost";
-                ANTHROPIC_DEFAULT_FABLE_MODEL = "azure/gpt-6.2-astra";
-                ANTHROPIC_DEFAULT_OPUS_MODEL = "azure/gpt-6.2-sol";
-                ANTHROPIC_DEFAULT_SONNET_MODEL = "azure/gpt-6.1-terra";
-                ANTHROPIC_DEFAULT_HAIKU_MODEL = "azure/gpt-6-luna";
-                CLAUDE_CODE_SUBAGENT_MODEL = "subagent";
-                CLAUDE_CODE_SUBAGENT_MODEL_FORCE = "1";
+                # Only applies to model IDs Claude Code doesn't recognize (the Azure
+                # rows), which it would otherwise treat as 1M. Bifrost reports 922K.
+                CLAUDE_CODE_MAX_CONTEXT_TOKENS = "922000";
                 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
                 CLAUDE_CODE_ENABLE_TELEMETRY = "0";
                 DISABLE_TELEMETRY = "1";

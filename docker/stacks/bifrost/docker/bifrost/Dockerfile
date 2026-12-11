@@ -1,5 +1,5 @@
 # Bifrost's static binary includes its dashboard; the stock runtime lacks az.
-FROM maximhq/bifrost:v2.7.0 AS bifrost
+FROM maximhq/bifrost:v2.9.0 AS bifrost
 FROM mcr.microsoft.com/azure-cli:2.93.0 AS datasheets
 
 WORKDIR /opt/bifrost/datasheets

@@ -38,6 +38,22 @@
     }
   },
   "providers": {
+    "anthropic": {
+      "proxy_config": {
+        "type": "environment"
+      },
+      "network_config": {
+        "base_url": "https://api.anthropic.com"
+      },
+      "keys": [
+        {
+          "name": "claude-subscription-passthrough",
+          "value": "unused-claude-code-forwards-its-oauth-token",
+          "models": ["*"],
+          "weight": 1.0
+        }
+      ]
+    },
     "azure": {
       "proxy_config": {
         "type": "environment"
