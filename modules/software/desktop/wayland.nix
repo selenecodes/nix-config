@@ -26,7 +26,6 @@ _: {
 
           home.sessionVariables = {
             EDITOR = "nvim";
-            NIXOS_OZONE_WL = "1";
           };
 
           xdg.enable = true;
