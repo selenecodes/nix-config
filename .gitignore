@@ -5,3 +5,11 @@ __pycache__/
 .coverage
 coverage.xml
 htmlcov/
+
+# Secrets: only sops-encrypted files belong in git.
+.env
+*.env
+!.env.example
+*.pem
+*.key
+**/age/keys.txt
