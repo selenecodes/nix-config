@@ -3,11 +3,19 @@ _: {
     {
       nixos = {
         targets = ["*"];
-        module.programs.zsh.enable = true;
+        module.programs.zsh = {
+          enable = true;
+          # oh-my-zsh already runs compinit; skip the second run from /etc/zshrc.
+          enableGlobalCompInit = false;
+        };
       };
       darwin = {
         targets = ["*"];
-        module.programs.zsh.enable = true;
+        module.programs.zsh = {
+          enable = true;
+          # oh-my-zsh already runs compinit; skip the second run from /etc/zshrc.
+          enableGlobalCompInit = false;
+        };
       };
       homeManager = {
         targets = ["*"];
