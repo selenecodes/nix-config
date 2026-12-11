@@ -24,19 +24,23 @@ in
 
         homeManager = {
           targets = ["*"];
+          module.programs.uv = {
+            enable = true;
+            settings = {
+              python-preference = "only-managed";
+            };
+          };
+        };
+      }
+      {
+        homeManager = {
+          targets = ["rwslaptop" "studio"];
           module = {
             config,
             lib,
             pkgs,
             ...
           }: {
-            programs.uv = {
-              enable = true;
-              settings = {
-                python-preference = "only-managed";
-              };
-            };
-
             home.sessionVariables.SSL_CLIENT_CERT = "${config.home.homeDirectory}/certs/gitlab-at-rws-nl-cert/git-rws-nl-mtls.pem";
 
             programs.zsh.initContent = lib.mkAfter ''
