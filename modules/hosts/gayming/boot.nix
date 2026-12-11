@@ -4,7 +4,7 @@ _: {
     boot = {
       # Zen kernel — performance-oriented, good fit for gaming/desktop
       kernelPackages = pkgs.linuxPackages_zen;
-      kernelParams = ["quiet" "splash"];
+      kernelParams = ["quiet"];
 
       loader = {
         systemd-boot = {
@@ -16,7 +16,9 @@ _: {
       };
 
       kernel.sysctl = {
-        "vm.swappiness" = 10;
+        # zram swap is cheap compressed RAM, so prefer it over dropping file cache.
+        "vm.swappiness" = 180;
+        "vm.page-cluster" = 0;
       };
     };
 
