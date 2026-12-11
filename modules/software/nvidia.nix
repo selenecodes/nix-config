@@ -2,7 +2,7 @@ _: {
   repository.features = [
     {
       nixos = {
-        targets = ["*"];
+        targets = ["gayming" "rwslaptop"];
         module = {
           nix.settings = {
             substituters = ["https://cache.nixos-cuda.org"];
