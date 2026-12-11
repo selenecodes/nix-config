@@ -25,7 +25,5 @@ _: {
       enable = true;
       algorithm = "zstd";
     };
-
-    powerManagement.cpuFreqGovernor = "performance";
   };
 }
