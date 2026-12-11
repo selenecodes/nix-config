@@ -25,10 +25,7 @@ _: {
           ...
         }: {
           # NixOS adds ~/.local/bin system-wide (environment.localBinInPath in uv).
-          home.sessionPath = lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
-            "/opt/homebrew/opt/libpq/bin"
-            "$HOME/.local/bin"
-          ];
+          home.sessionPath = lib.optionals pkgs.stdenv.hostPlatform.isDarwin ["$HOME/.local/bin"];
 
           programs.zsh = {
             enable = true;
