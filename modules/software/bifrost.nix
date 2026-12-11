@@ -31,8 +31,12 @@
           description = "Bifrost Compose gateway";
           wantedBy = ["multi-user.target"];
           requires = ["docker.service"];
-          after = ["docker.service" "network-online.target" "sops-install-secrets.service"];
+          after = ["sysinit.target" "basic.target" "docker.service" "network-online.target" "sops-install-secrets.service"];
           wants = ["network-online.target"];
+          # Start at boot without holding up multi-user.target (and so the login session).
+          conflicts = ["shutdown.target"];
+          before = ["shutdown.target"];
+          unitConfig.DefaultDependencies = false;
           # Keep retrying transient daemon, credential and deployment failures.
           startLimitIntervalSec = 0;
           serviceConfig = {

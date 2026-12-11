@@ -23,6 +23,14 @@ in {
       firewall.enable = true;
     };
 
+    # Reach network-online.target once any connection is up instead of waiting
+    # for every autoconnect device (wired + wifi) to settle. Wired DHCP on enp12s0
+    # lands ~33s after link-up (switch-port spanning tree); wifi is up much sooner.
+    systemd.services.NetworkManager-wait-online.serviceConfig.ExecStart = [
+      ""
+      "${pkgs.networkmanager}/bin/nm-online -q"
+    ];
+
     systemd.services.wake-on-lan = {
       description = "Enable wake on LAN";
       wantedBy = ["multi-user.target"];

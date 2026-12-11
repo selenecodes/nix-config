@@ -109,7 +109,11 @@ in {
                 wantedBy = ["multi-user.target"];
                 requires = ["docker.service"];
                 wants = ["network-online.target"];
-                after = ["docker.service" "network-online.target"];
+                after = ["sysinit.target" "basic.target" "docker.service" "network-online.target"];
+                # Start at boot without holding up multi-user.target (and so the login session).
+                conflicts = ["shutdown.target"];
+                before = ["shutdown.target"];
+                unitConfig.DefaultDependencies = false;
                 serviceConfig = {
                   Type = "oneshot";
                   RemainAfterExit = true;
