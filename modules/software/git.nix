@@ -39,6 +39,12 @@ in
               };
             };
 
+            # Syntax-highlighted pager for git diff, log -p and show.
+            config.programs.delta = {
+              enable = true;
+              enableGitIntegration = true;
+            };
+
             config.programs.git = {
               enable = true;
               lfs.enable = true;
