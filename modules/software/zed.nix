@@ -82,7 +82,7 @@ _: {
                 dock = "right";
                 default_model = {
                   provider = "Bifrost";
-                  model = "azure/eu/gpt-6-luna";
+                  model = "azure/gpt-6-luna";
                 };
               };
               collaboration_panel.button = false;
@@ -126,11 +126,11 @@ _: {
                       prompt_cache_key = false;
                     };
                   }) [
-                    "azure/eu/gpt-6-astra"
-                    "azure/eu/gpt-6-luna"
-                    "azure/eu/gpt-6-sol"
-                    "azure/eu/gpt-6.1-sol"
-                    "azure/eu/gpt-6.1-terra"
+                    "azure/gpt-6-astra"
+                    "azure/gpt-6-luna"
+                    "azure/gpt-6-sol"
+                    "azure/gpt-6.1-sol"
+                    "azure/gpt-6.1-terra"
                   ];
               };
 
@@ -138,7 +138,7 @@ _: {
                 provider = "open_ai_compatible_api";
                 open_ai_compatible_api = {
                   api_url = "http://localhost:4000/v1/completions";
-                  model = "azure/eu/gpt-6-luna";
+                  model = "azure/gpt-6-luna";
                   prompt_format = "infer";
                   max_output_tokens = 64;
                 };
