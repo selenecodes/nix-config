@@ -1,5 +1,5 @@
 let
-  systemPackages = pkgs: with pkgs; [git-credential-manager lazygit];
+  systemPackages = pkgs: [pkgs.git-credential-manager];
   rwsSslConfig = {
     sslCert = "~/certs/gitlab-at-rws-nl-cert/git-rws-nl-mtls.pem";
   };
@@ -39,58 +39,68 @@ in
               };
             };
 
-            # Syntax-highlighted pager for git diff, log -p and show.
-            config.programs.delta = {
-              enable = true;
-              enableGitIntegration = true;
-            };
-
-            config.programs.git = {
-              enable = true;
-              lfs.enable = true;
-              ignores = ["CLAUDE.local.md" ".claude"];
-              includes = [
-                {
-                  condition = "gitdir:~/Documents/code/rws/";
-                  contents = {
-                    user = {
-                      email = "selene.blok@rws.nl";
-                    };
-                  };
-                }
-              ];
-              settings = {
-                user.email = "selene.blok@gmail.com";
-                user.name = "Selene Blok";
-                push.autosetupremote = true;
-                init.defaultbranch = "main";
-                # List recently committed branches first in `git branch`.
-                branch.sort = "-committerdate";
-                # Drop origin/* refs for branches deleted on the remote.
-                fetch.prune = true;
-                # Stash uncommitted changes around a rebase instead of refusing.
-                rebase.autoStash = true;
-                # Show the common ancestor in conflict markers.
-                merge.conflictstyle = "zdiff3";
-                # Align diffs on distinctive lines rather than braces and blanks.
-                diff.algorithm = "histogram";
-                credential.helper = "manager";
-                credential.credentialStore =
-                  if pkgs.stdenv.hostPlatform.isDarwin
-                  then "keychain"
-                  else if pkgs.stdenv.hostPlatform.isLinux
-                  then "secretservice"
-                  else null;
-                http."https://gitlab.at.rws.nl" = rwsSslConfig;
-                http."https://git.rws.nl" = rwsSslConfig;
+            config.programs = {
+              # Syntax-highlighted pager for git diff, log -p and show.
+              delta = {
+                enable = true;
+                enableGitIntegration = true;
               };
-              signing = lib.mkIf (config.myConfig.git.signing.key != null) {
-                format = "ssh";
-                signByDefault = true;
-                key = config.myConfig.git.signing.key;
-                signer =
-                  lib.mkIf (config.myConfig.git.signing.sshSignProgram != null)
-                  config.myConfig.git.signing.sshSignProgram;
+
+              # Render lazygit's diffs with delta too.
+              lazygit = {
+                enable = true;
+                settings.git.diffRenderers = [
+                  {command = "${lib.getExe config.programs.delta.package} --{{colorScheme}} --paging=never";}
+                ];
+              };
+
+              git = {
+                enable = true;
+                lfs.enable = true;
+                ignores = ["CLAUDE.local.md" ".claude"];
+                includes = [
+                  {
+                    condition = "gitdir:~/Documents/code/rws/";
+                    contents = {
+                      user = {
+                        email = "selene.blok@rws.nl";
+                      };
+                    };
+                  }
+                ];
+                settings = {
+                  user.email = "selene.blok@gmail.com";
+                  user.name = "Selene Blok";
+                  push.autosetupremote = true;
+                  init.defaultbranch = "main";
+                  # List recently committed branches first in `git branch`.
+                  branch.sort = "-committerdate";
+                  # Drop origin/* refs for branches deleted on the remote.
+                  fetch.prune = true;
+                  # Stash uncommitted changes around a rebase instead of refusing.
+                  rebase.autoStash = true;
+                  # Show the common ancestor in conflict markers.
+                  merge.conflictstyle = "zdiff3";
+                  # Align diffs on distinctive lines rather than braces and blanks.
+                  diff.algorithm = "histogram";
+                  credential.helper = "manager";
+                  credential.credentialStore =
+                    if pkgs.stdenv.hostPlatform.isDarwin
+                    then "keychain"
+                    else if pkgs.stdenv.hostPlatform.isLinux
+                    then "secretservice"
+                    else null;
+                  http."https://gitlab.at.rws.nl" = rwsSslConfig;
+                  http."https://git.rws.nl" = rwsSslConfig;
+                };
+                signing = lib.mkIf (config.myConfig.git.signing.key != null) {
+                  format = "ssh";
+                  signByDefault = true;
+                  key = config.myConfig.git.signing.key;
+                  signer =
+                    lib.mkIf (config.myConfig.git.signing.sshSignProgram != null)
+                    config.myConfig.git.signing.sshSignProgram;
+                };
               };
             };
           };
