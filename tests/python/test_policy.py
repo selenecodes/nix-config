@@ -63,6 +63,7 @@ def test_repository_allowlist(policy: ModuleType) -> None:
     """Derive only the destinations used by the checked-in deployment."""
     config = json.loads((STACK / "docker/bifrost/config.json").read_text())
     assert policy.allowed_destinations(config, {}) == {
+        ("api.anthropic.com", 443),
         ("apim.datalab-01.azure.grid.rws.nl", 443),
         ("login.microsoftonline.com", 443),
         ("mcp.context7.com", 443),
