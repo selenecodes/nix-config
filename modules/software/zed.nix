@@ -108,6 +108,11 @@ _: {
                   formatter.language_server.name = "ruff";
                 };
                 Markdown.remove_trailing_whitespace_on_save = true;
+                # Same formatter as `just format`; nil has none configured.
+                Nix.formatter.external = {
+                  command = lib.getExe pkgs.alejandra;
+                  arguments = ["--quiet" "-"];
+                };
               };
               lsp = {
                 pyrefly.binary = {
