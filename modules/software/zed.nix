@@ -11,12 +11,19 @@ _: {
       homeManager = {
         targets = ["*"];
         module = {
+          lib,
           pkgs,
           pkgsStable,
           ...
         }: let
           myFont = "JetBrainsMono Nerd Font";
           fontSize = 16.0;
+          # Zed can't list models from an OpenAI-compatible API, so read the chat
+          # models Bifrost serves from its own config.
+          bifrostConfig = lib.importJSON ../../docker/stacks/bifrost/docker/bifrost/config.json;
+          bifrostChatModels =
+            map (model: "azure/${model}")
+            (builtins.filter (lib.hasPrefix "gpt-") (builtins.head bifrostConfig.providers.azure.keys).models);
         in {
           programs.zed-editor = {
             enable = true;
@@ -113,6 +120,7 @@ _: {
               # AI Config
               language_models.openai_compatible."Bifrost" = {
                 api_url = "http://localhost:4000/v1";
+                # Limits aren't in config.json; these match Bifrost's /v1/models.
                 available_models =
                   map (id: {
                     name = id;
@@ -125,13 +133,8 @@ _: {
                       parallel_tool_calls = true;
                       prompt_cache_key = false;
                     };
-                  }) [
-                    "azure/gpt-6-astra"
-                    "azure/gpt-6-luna"
-                    "azure/gpt-6-sol"
-                    "azure/gpt-6.1-sol"
-                    "azure/gpt-6.1-terra"
-                  ];
+                  })
+                  bifrostChatModels;
               };
 
               edit_predictions = {
