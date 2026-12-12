@@ -14,8 +14,8 @@
           pkgs,
           ...
         }: let
-          essentialPin = container: id: url: position: {
-            inherit container id url position;
+          essentialPin = container: url: position: {
+            inherit container url position;
             isEssential = true;
           };
           commonSearch = {
@@ -94,7 +94,6 @@
                 settings = profileSettings;
                 spacesForce = true;
                 spaces.Personal = {
-                  id = "51e22ca9-d2c7-4b3b-8c8b-bc5534874704";
                   container = 1;
                   position = 1000;
                   icon = "chrome://browser/skin/zen-icons/selectable/planet.svg";
@@ -130,17 +129,16 @@
                     opacity = 0.8;
                   };
                   pins = {
-                    Gmail = essentialPin 1 "0f2c7c36-d59e-4428-9cc4-5af0e77cd709" "https://mail.google.com/mail/u/0/" 1;
-                    YouTube = essentialPin 1 "a0fcdf85-cdc4-43d7-a5b9-7a9969b9c1ce" "https://yt.intranet.seleneblok.com/" 2;
-                    YouTubeMusic = essentialPin 1 "b1d75f20-6812-4cda-a26c-cba8ba7a39b4" "https://music.youtube.com/" 3;
-                    UniFi = essentialPin 1 "c2ef1653-3aae-4fa0-8ad8-4c0bf4ccd1d8" "https://unifi.seleneblok.com/network/default/devices" 4;
-                    WhatsApp = essentialPin 1 "d3102754-4c39-4e52-80ef-8498e92a89db" "https://web.whatsapp.com/" 5;
-                    Komodo = essentialPin 1 "e442a785-1e2f-4e72-b863-5ff84ac572f4" "https://komodo.intranet.seleneblok.com/" 6;
-                    Dashboard = essentialPin 1 "f5b4d936-91a0-4383-9b1d-4f69c7f56abf" "http://10.10.40.10:8080/Dashboard" 7;
+                    Gmail = essentialPin 1 "https://mail.google.com/mail/u/0/" 1;
+                    YouTube = essentialPin 1 "https://yt.intranet.seleneblok.com/" 2;
+                    YouTubeMusic = essentialPin 1 "https://music.youtube.com/" 3;
+                    UniFi = essentialPin 1 "https://unifi.seleneblok.com/network/default/devices" 4;
+                    WhatsApp = essentialPin 1 "https://web.whatsapp.com/" 5;
+                    Komodo = essentialPin 1 "https://komodo.intranet.seleneblok.com/" 6;
+                    Dashboard = essentialPin 1 "http://10.10.40.10:8080/Dashboard" 7;
                   };
                 };
                 spaces.Work = {
-                  id = "c547e4c6-68c8-49d1-b44d-961608869c91";
                   container = 2;
                   position = 2000;
                   icon = "chrome://browser/skin/zen-icons/selectable/flag.svg";
@@ -176,13 +174,13 @@
                     opacity = 0.8;
                   };
                   pins = {
-                    GitLab = essentialPin 2 "1c914e22-b77f-49b3-b67f-8c0ce4a84c4f" "https://gitlab.at.rws.nl/data_en_ai_lab/projects/rws-webui/-/boards" 1;
-                    AzurePortal = essentialPin 2 "2d02f353-208d-416e-9ce2-27c7e2d6e8c0" "https://portal.azure.com/#home" 2;
-                    SharePoint = essentialPin 2 "3e135e65-77ca-4f01-9a33-732de8f3c83a" "https://rijkswaterstaat-my.sharepoint.com/" 3;
-                    Microsoft365 = essentialPin 2 "4f246f76-bcea-4275-9e11-c93a93c57ee6" "https://m365.cloud.microsoft/apps" 4;
-                    Werkplek = essentialPin 2 "51038487-7dd6-4859-9ac4-7d19c9443e59" "https://werkplek.rws.nl/" 5;
-                    AzureDevOps = essentialPin 2 "62149598-f8c7-4a03-837e-5f27c7ec2dd6" "https://dev.azure.com/Rijkswaterstaat/DatalabOps/_git/" 6;
-                    Teams = essentialPin 2 "7325a6a9-1bad-48e4-b4ca-6493bdb0b8a2" "https://teams.cloud.microsoft/" 7;
+                    GitLab = essentialPin 2 "https://gitlab.at.rws.nl/data_en_ai_lab/projects/rws-webui/-/boards" 1;
+                    AzurePortal = essentialPin 2 "https://portal.azure.com/#home" 2;
+                    SharePoint = essentialPin 2 "https://rijkswaterstaat-my.sharepoint.com/" 3;
+                    Microsoft365 = essentialPin 2 "https://m365.cloud.microsoft/apps" 4;
+                    Werkplek = essentialPin 2 "https://werkplek.rws.nl/" 5;
+                    AzureDevOps = essentialPin 2 "https://dev.azure.com/Rijkswaterstaat/DatalabOps/_git/" 6;
+                    Teams = essentialPin 2 "https://teams.cloud.microsoft/" 7;
                   };
                   routes = {
                     gitlab.reference = "gitlab.at.rws.nl";
