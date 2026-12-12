@@ -24,7 +24,7 @@ services:
     build: &bifrost-build
       context: .
       dockerfile: docker/bifrost/Dockerfile
-    image: local/nix-bifrost-azure-cli:2.5.0
+    image: local/nix-bifrost-azure-cli:2.9.0
     network_mode: none
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
     entrypoint: ["/bin/sh", "-c"]
@@ -39,7 +39,7 @@ services:
     <<: *runtime-security
     container_name: nix-bifrost
     build: *bifrost-build
-    image: local/nix-bifrost-azure-cli:2.5.0
+    image: local/nix-bifrost-azure-cli:2.9.0
     entrypoint: ["/app/main"]
     command:
       - -app-dir
