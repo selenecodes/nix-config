@@ -56,6 +56,7 @@ services:
     init: true
     networks:
       - bifrost
+      - gitlab-mcp
     # Docker resolves local service names; external DNS forwarding is disabled.
     dns: [127.0.0.1]
     dns_opt: [timeout:1, attempts:1]
@@ -108,8 +109,9 @@ services:
     restart: unless-stopped
     init: true
     stop_grace_period: 20s
+    # Not on the bifrost network, so ingress cannot bypass Bifrost to reach it.
     networks:
-      - bifrost
+      - gitlab-mcp
     dns: [127.0.0.1]
     dns_opt: [timeout:1, attempts:1]
     environment:
@@ -149,6 +151,7 @@ services:
     init: true
     networks:
       - bifrost
+      - gitlab-mcp
       - egress
     tmpfs:
       - /tmp:mode=1777
@@ -200,6 +203,12 @@ networks:
     driver: bridge
     internal: true
     # Requires Docker Engine 28+: do not expose the host's bridge gateway.
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+    enable_ipv6: false
+  gitlab-mcp:
+    driver: bridge
+    internal: true
     driver_opts:
       com.docker.network.bridge.gateway_mode_ipv4: isolated
     enable_ipv6: false
