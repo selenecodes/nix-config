@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
+# Fast checks on staged files only. The full `just verify` runs in pre-push.
 set -euo pipefail
 
 repository_root="$(git rev-parse --show-toplevel)"
 cd "$repository_root"
+
+staged() { git diff --cached --name-only -z --diff-filter=ACM -- "$@"; }
 
 # Every staged secrets/*.json must be sops-encrypted: all values outside the
 # `sops` metadata block start with ENC[.
@@ -14,8 +17,22 @@ while IFS= read -r -d '' file; do
     echo "pre-commit: $file contains unencrypted values; encrypt it with sops." >&2
     exit 1
   fi
-done < <(git diff --cached --name-only -z --diff-filter=ACM -- 'secrets/*.json')
+done < <(staged 'secrets/*.json')
 
 nix run nixpkgs#gitleaks -- git --staged --redact --no-banner
 
-just verify
+# Linters read the working tree, so a partially staged file is checked as a whole.
+mapfile -d '' nix_files < <(staged '*.nix')
+if ((${#nix_files[@]})); then
+  alejandra --check --quiet "${nix_files[@]}"
+  deadnix --fail "${nix_files[@]}"
+  for file in "${nix_files[@]}"; do
+    statix check "$file"
+  done
+fi
+
+mapfile -d '' python_files < <(staged '*.py')
+if ((${#python_files[@]})); then
+  uv run --locked ruff check "${python_files[@]}"
+  uv run --locked ruff format --check "${python_files[@]}"
+fi
