@@ -58,6 +58,16 @@ in
                 user.name = "Selene Blok";
                 push.autosetupremote = true;
                 init.defaultbranch = "main";
+                # List recently committed branches first in `git branch`.
+                branch.sort = "-committerdate";
+                # Drop origin/* refs for branches deleted on the remote.
+                fetch.prune = true;
+                # Stash uncommitted changes around a rebase instead of refusing.
+                rebase.autoStash = true;
+                # Show the common ancestor in conflict markers.
+                merge.conflictstyle = "zdiff3";
+                # Align diffs on distinctive lines rather than braces and blanks.
+                diff.algorithm = "histogram";
                 credential.helper = "manager";
                 credential.credentialStore =
                   if pkgs.stdenv.hostPlatform.isDarwin
