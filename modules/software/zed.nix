@@ -25,6 +25,16 @@ _: {
             map (model: "azure/${model}")
             (builtins.filter (lib.hasPrefix "gpt-") (builtins.head bifrostConfig.providers.azure.keys).models);
         in {
+          # Same theme as studio, where catppuccin is enabled globally.
+          catppuccin.zed = {
+            enable = true;
+            flavor = "frappe";
+            icons = {
+              enable = true;
+              flavor = "frappe";
+            };
+          };
+
           programs.zed-editor = {
             enable = true;
             enableMcpIntegration = true;
