@@ -17,6 +17,6 @@ Add these after the first NixOS boot. Check the installed hardware before enabli
 
 ## Proprietary work software
 
-Citrix Workspace and DisplayLink are disabled by default because their Linux packages require vendor archives. Follow the post-boot instructions in [`NIXOS_INSTALLATION.md`](../../../NIXOS_INSTALLATION.md) to register each archive and enable `myConfig.citrix.enable` or `myConfig.displaylink.enable`.
+`rwslaptop` enables Citrix Workspace and DisplayLink (`myConfig.citrix.enable` and `myConfig.displaylink.enable` in [`default.nix`](default.nix)). Their Linux packages require vendor archives, so the build fails until you register each archive as described in [`NIXOS_INSTALLATION.md`](../../../NIXOS_INSTALLATION.md).
 
 Test DisplayLink with the actual dock after enabling it. `rwslaptop` then starts `dlm` at boot, loads the `evdi` module through the NixOS DisplayLink module, and enables the `displaylink` and `modesetting` drivers. Add render-device overrides only when testing shows they are necessary.

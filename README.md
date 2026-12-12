@@ -1,32 +1,40 @@
-# Dotfiles
-This is my dotfiles repository containing the configs of various applications.
-Simply clone this repo into your home directory and run the commands below.
+# nix-config
 
-## How to run my nix config?
-1. Clone this repository to your home folder
-2. Install nix from https://nixos.org/download/.
-3. Run the following to add the files of this repo to your home directory
+NixOS, nix-darwin and Home Manager configuration for three hosts, built from one
+flake. Each file under `modules/` adds features to hosts by name; see
+[`modules/framework`](modules/framework/README.md).
 
-```bash
-nix shell --extra-experimental-features "nix-command flakes"
-```
+| Host | System | Notes |
+| --- | --- | --- |
+| `gayming` | NixOS desktop | [README](modules/hosts/gayming/README.md) |
+| `rwslaptop` | NixOS work laptop | [README](modules/hosts/work-laptop/README.md) |
+| `studio` | nix-darwin (Mac Studio) | |
 
-4. Initialize nix-darwin:
+## Install
 
-```bash
-sudo nix run nix-darwin --extra-experimental-features "nix-command flakes" -- switch --flake ~/nix-config#studio
-```
+- NixOS hosts: follow the [NixOS installation guide](NIXOS_INSTALLATION.md).
+- `studio`: install [Nix](https://nixos.org/download/), clone this repository to
+  `~/nix-config`, then bootstrap nix-darwin once:
 
-5. Rebuild the nix configuration whenever you wish.
+  ```bash
+  sudo nix run nix-darwin --extra-experimental-features "nix-command flakes" -- switch --flake ~/nix-config#studio
+  ```
 
-```bash
-sudo darwin-rebuild switch --flake ~/nix-config#studio
-```
+Secrets are sops-encrypted in `secrets/`; see the
+[Bifrost stack README](docker/stacks/bifrost/README.md) for the age keys.
 
-*For the inspiration of this configuration see: [Dreams of Autonomy - Nix is my favorite package manager on macOS](https://www.youtube.com/watch?v=Z8BL8mdzWHI)*
+## Daily use
+
+Run `just` recipes from the repository root (`just --list` shows all of them):
+
+- `just build <host>`: switch the current system; shows the diff and asks first.
+- `just preview <host>`: build and show the diff without activating.
+- `just upgrade <host>`: update flake inputs, then switch.
+- `just clean`, `just versions`, `just rollback`: manage generations.
 
 ## Testing
 
 Run `just test` for the nix-unit evaluation suite, or `just verify` for all
 commit checks. Tests live in [`tests/`](tests/README.md) and also run through
-`nix flake check`.
+`nix flake check`. `just install-hooks` runs `just verify` and a secret scan
+before every commit.

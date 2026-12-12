@@ -13,7 +13,7 @@ secret-file path per credential in that order.
 `docker/bifrost/config.json` is the single source for Azure deployments and
 pricing aliases. The Nix launcher uses it without a model-catalog projection;
 OpenCode discovers costs and token limits from Bifrost's `/v1/models`.
-`lib/ai` owns only the local vLLM model configuration.
+`lib/ai` owns only the local Basalt model configuration.
 
 The three runtime credentials are encrypted in `secrets/bifrost.json` using
 [sops-nix](https://github.com/Mic92/sops-nix). No plaintext `.env` is committed

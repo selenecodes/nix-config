@@ -17,8 +17,10 @@ See the [NixOS installation guide](../../../NIXOS_INSTALLATION.md). Disable Secu
 The Nix-managed Bifrost gateway serves `basalt/qwen4:35b-a3b` through its existing
 API. Basalt listens on `10.10.50.10:8000` on this host; the gateway's egress proxy
 resolves `gayming` to that address. The engine starts on the first connection and
-stops after 15 minutes without connections. The serving context is 131,072 tokens,
-with int8 KV cache, up to 16 concurrent requests, and 6 GiB reserved for the desktop.
+stops after 15 minutes without connections, and it is stopped when you log into the
+desktop session (`basalt-start` and `basalt-stop` control it by
+hand). The serving context is 262,144 tokens, with int8 KV cache and up to 16
+concurrent requests.
 
 After rebuilding, follow provisioning with `journalctl -fu basalt-prepare`.
 The first run builds the upstream container and downloads a 43 GiB model pack.
