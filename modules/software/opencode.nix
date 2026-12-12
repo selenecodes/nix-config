@@ -1,5 +1,10 @@
-{inputs, ...}: let
+{
+  inputs,
+  lib,
+  ...
+}: let
   topology = import ../../lib/ai/topology.nix;
+  catalog = import ../../lib/ai {inherit lib;};
 in {
   repository.features = [
     {
@@ -57,7 +62,8 @@ in {
                 models.subagent = {
                   name = "Subagent (Basalt → Luna)";
                   capabilities.input = ["text"];
-                  limit.context = 131072;
+                  # Basalt is tried first and has the smaller window (Luna: 922k).
+                  limit.context = catalog.basalt.activeModel.limits.context;
                 };
                 settings = {
                   baseURL = topology.bifrost.baseUrl;
