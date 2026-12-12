@@ -36,6 +36,17 @@ preview device:
     nh os build "{{flake_dir}}" --hostname "$1"
   fi
 
+# Set as boot default without activating; use after kernel/NVIDIA updates, then reboot
+boot device:
+  #!/usr/bin/env bash
+  set -euo pipefail
+  [[ "$1" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "invalid device name" >&2; exit 2; }
+  if [[ "$OSTYPE" == "darwin"* ]]; then
+    echo "nix-darwin has no boot-only activation; use: just build $1" >&2
+    exit 2
+  fi
+  nh os boot "{{flake_dir}}" --hostname "$1" --ask
+
 # Update flake inputs, show the diff and ask before activating
 upgrade device:
   #!/usr/bin/env bash
