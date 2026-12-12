@@ -1,0 +1,5 @@
+# Historical findings: GPG key IDs (public) and a Raycast token rotated 2026-12-12.
+c62af71f1b6e525a37fb4045aec90a750daed91e:.config/nix/hosts/darwin/work-laptop/home/software/git.nix:generic-api-key:8
+0dddcbe86d329aaffcd927d70cec0a886585ff34:.config/nix/hosts/darwin/mac-studio/home/software/git.nix:generic-api-key:9
+1f3fac622edf8c7eb328ffb1f34acb93ba6436b6:.config/raycast/config.json:generic-api-key:2
+1f3fac622edf8c7eb328ffb1f34acb93ba6436b6:.config/raycast/config.json:generic-api-key:3

@@ -3,4 +3,19 @@ set -euo pipefail
 
 repository_root="$(git rev-parse --show-toplevel)"
 cd "$repository_root"
+
+# Every staged secrets/*.json must be sops-encrypted: all values outside the
+# `sops` metadata block start with ENC[.
+while IFS= read -r -d '' file; do
+  if ! git show ":$file" | nix run nixpkgs#jq -- -e '
+    has("sops") and
+    ([del(.sops) | paths(scalars) as $p | getpath($p) | tostring | startswith("ENC[")] | all)
+  ' >/dev/null; then
+    echo "pre-commit: $file contains unencrypted values; encrypt it with sops." >&2
+    exit 1
+  fi
+done < <(git diff --cached --name-only -z --diff-filter=ACM -- 'secrets/*.json')
+
+nix run nixpkgs#gitleaks -- git --staged --redact --no-banner
+
 just verify
