@@ -123,3 +123,19 @@ rollback:
   else
     nh os rollback
   fi
+
+# List available firmware updates (hosts with fwupd enabled)
+firmware:
+  #!/usr/bin/env bash
+  set -uo pipefail
+  command -v fwupdmgr >/dev/null || { echo "fwupd is not enabled on this host" >&2; exit 2; }
+  # Exit code 2 means "nothing to do" (metadata current, no updates).
+  fwupdmgr refresh || [[ $? -eq 2 ]] || exit 1
+  fwupdmgr get-updates || [[ $? -eq 2 ]] || exit 1
+
+# Install firmware updates (asks per device; some apply on reboot)
+firmware-update:
+  #!/usr/bin/env bash
+  set -uo pipefail
+  command -v fwupdmgr >/dev/null || { echo "fwupd is not enabled on this host" >&2; exit 2; }
+  fwupdmgr update || [[ $? -eq 2 ]] || exit 1

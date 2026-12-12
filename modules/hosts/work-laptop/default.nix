@@ -37,6 +37,9 @@ in {
       firewall.enable = true;
     };
 
+    # Firmware updates (BIOS, Thunderbolt, dock) via `just firmware`; nothing installs automatically.
+    services.fwupd.enable = true;
+
     zramSwap = {
       enable = true;
       algorithm = "zstd";
