@@ -1,17 +1,10 @@
-let
-  packageModule = {pkgs, ...}: {environment.systemPackages = [pkgs.fd];};
-in
-  _: {
-    repository.features = [
-      {
-        nixos = {
-          targets = ["*"];
-          module = packageModule;
-        };
-        darwin = {
-          targets = ["*"];
-          module = packageModule;
-        };
-      }
-    ];
-  }
+_: {
+  repository.features = [
+    {
+      homeManager = {
+        targets = ["*"];
+        module.programs.fd.enable = true;
+      };
+    }
+  ];
+}
