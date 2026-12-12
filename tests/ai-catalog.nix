@@ -80,7 +80,7 @@ in {
     expr = {
       proxy = composeConfig.providers.azure.proxy_config.type;
       endpoint = (builtins.head composeConfig.providers.azure.keys).azure_key_config.endpoint;
-      gitlab = (builtins.elemAt composeConfig.mcp.client_configs 3).connection_string;
+      gitlab = (lib.findFirst (client: client.name == "gitlab") null composeConfig.mcp.client_configs).connection_string;
     };
     expected = {
       proxy = "environment";
