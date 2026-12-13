@@ -68,6 +68,10 @@
           ProgramArguments = ["${start}"];
           RunAtLoad = true;
           StartInterval = darwinRefreshInterval;
+          # Retry a failed launch (e.g. Docker Desktop still starting) instead of
+          # waiting for the next hourly run.
+          KeepAlive.SuccessfulExit = false;
+          ThrottleInterval = 30;
           EnvironmentVariables.PATH = lib.concatStringsSep ":" [
             "/usr/local/bin"
             "/Applications/Docker.app/Contents/Resources/bin"

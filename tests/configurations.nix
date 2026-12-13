@@ -213,10 +213,12 @@ in {
       testBifrostAgent = {
         expr = {
           runAtLoad = host.config.launchd.user.agents.bifrost-compose.serviceConfig.RunAtLoad;
+          retryOnFailure = !host.config.launchd.user.agents.bifrost-compose.serviceConfig.KeepAlive.SuccessfulExit;
           secrets = builtins.attrNames host.config.sops.secrets;
         };
         expected = {
           runAtLoad = true;
+          retryOnFailure = true;
           secrets = ["BIFROST_ADMIN_PASSWORD" "GITLAB_PAT" "SIGRID_MCP_TOKEN"];
         };
       };
