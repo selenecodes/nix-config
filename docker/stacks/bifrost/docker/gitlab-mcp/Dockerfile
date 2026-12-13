@@ -6,10 +6,13 @@ COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
-    && rm -rf /var/lib/apt/lists/* \
-    && npm install --global supergateway@4.2.2
+    && rm -rf /var/lib/apt/lists/*
+# Lockfiles pin the full dependency tree; this container holds the GitLab credentials.
+COPY docker/gitlab-mcp/package.json docker/gitlab-mcp/package-lock.json /opt/supergateway/
+RUN npm ci --prefix /opt/supergateway --omit=dev --ignore-scripts --no-audit --no-fund \
+    && ln -s /opt/supergateway/node_modules/.bin/supergateway /usr/local/bin/supergateway
 COPY docker/gitlab-mcp/requirements.txt /app/requirements.txt
-RUN pip install --no-cache-dir -r /app/requirements.txt
+RUN pip install --no-cache-dir --require-hashes -r /app/requirements.txt
 COPY docker/gitlab-mcp/bridge.py /app/gitlab-mcp-bridge.py
 COPY docker/gitlab-mcp/entrypoint.sh /usr/local/bin/gitlab-mcp-start
 RUN chmod 755 /usr/local/bin/gitlab-mcp-start

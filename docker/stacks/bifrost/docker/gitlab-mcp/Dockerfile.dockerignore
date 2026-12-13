@@ -4,3 +4,5 @@
 !docker/gitlab-mcp/entrypoint.sh
 !docker/gitlab-mcp/requirements.txt
 !docker/gitlab-mcp/bridge.py
+!docker/gitlab-mcp/package.json
+!docker/gitlab-mcp/package-lock.json

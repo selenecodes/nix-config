@@ -80,7 +80,8 @@ all Python scripts under `docker/stacks/bifrost`, with a 95% minimum. It writes
 `coverage.xml` and `htmlcov/` locally; these outputs are ignored by Git.
 `checks.<system>.python-runtime` runs the same suite offline using the pinned
 Nixpkgs Python packages and stores its XML report. The Docker sidecar's runtime
-versions remain pinned separately in its `requirements.txt`.
+versions are pinned separately, with hashes, in its `requirements.txt` (compiled
+from `requirements.in`) and `package-lock.json`.
 
 The Nix tests are evaluation tests. They do not build the host systems, boot VMs, or
 validate physical DisplayLink hardware. Runtime integration tests can later
