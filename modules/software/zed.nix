@@ -1,4 +1,6 @@
-_: {
+let
+  topology = import ../../lib/ai/topology.nix;
+in {
   repository.features = [
     {
       darwin = {
@@ -135,12 +137,12 @@ _: {
               # AI Config
               language_models.openai_compatible."Bifrost" = {
                 api_url = "http://localhost:4000/v1";
-                # Limits aren't in config.json; these match Bifrost's /v1/models.
+                # Limits aren't in config.json; the context limit matches Bifrost's /v1/models.
                 available_models =
                   map (id: {
                     name = id;
                     display_name = id;
-                    max_tokens = 922000;
+                    max_tokens = topology.bifrost.azureContextLimit;
                     max_output_tokens = 128000;
                     capabilities = {
                       tools = true;

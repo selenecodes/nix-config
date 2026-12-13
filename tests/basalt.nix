@@ -1,5 +1,6 @@
 {lib}: let
   catalog = import ../lib/ai {inherit lib;};
+  topology = import ../lib/ai/topology.nix;
   feature = builtins.head (import ../modules/software/basalt.nix {inherit lib;}).repository.features;
   pkgs =
     (lib.genAttrs ["docker" "coreutils" "curl" "bash" "socat" "systemd" "jq"] (name: "/pkgs/${name}"))
@@ -186,7 +187,7 @@ in {
     expected = true;
   };
   testEgressProxyResolvesGayming = {
-    expr = lib.hasInfix "extra_hosts: [\"gayming:10.10.50.10\"]" (builtins.readFile ../docker/stacks/bifrost/compose.yml);
+    expr = lib.hasInfix "extra_hosts: [\"gayming:${topology.gayming.address}\"]" (builtins.readFile ../docker/stacks/bifrost/compose.yml);
     expected = true;
   };
 }

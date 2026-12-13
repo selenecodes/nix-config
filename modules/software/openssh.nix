@@ -1,4 +1,5 @@
 let
+  topology = import ../../lib/ai/topology.nix;
   # Post-quantum hybrid key exchange only (OpenSSH >= 9.0 for sntrup, >= 9.9 for mlkem).
   kexAlgorithms = [
     "mlkem768x25519-sha256"
@@ -45,7 +46,7 @@ in
               settings = lib.mkMerge [
                 (lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
                   "gayming" = {
-                    hostname = "10.10.50.10";
+                    hostname = topology.gayming.address;
                     forwardAgent = true;
                     inherit kexAlgorithms;
                   };
