@@ -117,6 +117,11 @@
               },
             })
 
+            -- Quickshell's wrapper only adds its own Qt plugin dirs, so the
+            -- qtengine platform theme (and its icon theme) is never loaded
+            -- and themed tray icons render as missing.
+            hl.env("QT_PLUGIN_PATH", "${config.home.profileDirectory}/lib/qt-6/plugins")
+
             hl.workspace_rule({ workspace = "w[tv1]s[false]", gaps_out = 8 })
             hl.workspace_rule({ workspace = "f[1]s[false]", gaps_out = 8 })
 

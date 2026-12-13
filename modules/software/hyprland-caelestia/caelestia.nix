@@ -12,7 +12,11 @@
       ];
     }))
     (hyprlandCaelestia.homeManager (
-      {pkgs, ...}: let
+      {
+        pkgs,
+        pkgsStable,
+        ...
+      }: let
         system = pkgs.stdenv.hostPlatform.system;
         shellPkgs = inputs.caelestia-shell.packages.${system};
 
@@ -125,19 +129,25 @@
 
         services.polkit-gnome.enable = true;
 
-        home.packages = with pkgs; [
-          adw-gtk3
-          bluez
-          cava
-          darkly
-          ddcutil
-          fastfetch
-          hyprpicker
-          papirus-icon-theme
-          pavucontrol
-          qtengine
-          trash-cli
-        ];
+        home.packages = with pkgs;
+          [
+            adw-gtk3
+            bluez
+            cava
+            ddcutil
+            fastfetch
+            hyprpicker
+            papirus-icon-theme
+            pavucontrol
+            trash-cli
+          ]
+          # Quickshell is built against nixpkgs-stable's Qt (see the
+          # caelestia-shell input), and Qt refuses plugins built for a newer
+          # Qt, so the platform theme and style must come from the same set.
+          ++ (with pkgsStable; [
+            darkly
+            qtengine
+          ]);
       }
     ))
   ];
