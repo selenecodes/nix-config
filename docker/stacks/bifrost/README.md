@@ -89,7 +89,7 @@ unrecoverable.
 ## Other host credentials
 
 The GitLab client PEM is independently managed at
-`~/certs/gitlab-at-rws-nl-cert/git-rws-nl-mtls.pem` on **each** host, and the
+`~/certs/gitlab-at-rws-nl/git-rws-nl-mtls.pem` on **each** host, and the
 Azure CLI cache at `~/.azure` must be initialized with `az login` on each host.
 Neither is copied to the repository.
 

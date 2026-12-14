@@ -40,7 +40,7 @@ def host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     -------
     The temporary home directory.
     """
-    cert = tmp_path / "certs/gitlab-at-rws-nl-cert/git-rws-nl-mtls.pem"
+    cert = tmp_path / "certs/gitlab-at-rws-nl/git-rws-nl-mtls.pem"
     cert.parent.mkdir(parents=True)
     cert.write_text("synthetic PEM")
     cert.chmod(0o600)
@@ -108,7 +108,7 @@ def test_missing_host_inputs(
 ) -> None:
     """Fail before deployment if a required host input is missing."""
     if missing == "cert":
-        (host / "certs/gitlab-at-rws-nl-cert/git-rws-nl-mtls.pem").unlink()
+        (host / "certs/gitlab-at-rws-nl/git-rws-nl-mtls.pem").unlink()
     elif missing == "azure":
         (host / ".azure").rmdir()
     else:
@@ -122,7 +122,7 @@ def test_rejects_publicly_readable_pem(
     launcher: ModuleType, host: Path, docker: Mock
 ) -> None:
     """Reject a PEM that exposes its private key to other users."""
-    (host / "certs/gitlab-at-rws-nl-cert/git-rws-nl-mtls.pem").chmod(0o644)
+    (host / "certs/gitlab-at-rws-nl/git-rws-nl-mtls.pem").chmod(0o644)
     with pytest.raises(PermissionError):
         launcher.main()
     docker.assert_not_called()

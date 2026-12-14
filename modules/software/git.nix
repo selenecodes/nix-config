@@ -1,7 +1,7 @@
 let
   systemPackages = pkgs: [pkgs.git-credential-manager];
   rwsSslConfig = {
-    sslCert = "~/certs/gitlab-at-rws-nl-cert/git-rws-nl-mtls.pem";
+    sslCert = "~/certs/gitlab-at-rws-nl/git-rws-nl-mtls.pem";
   };
 in
   _: {

@@ -41,7 +41,7 @@ in
             pkgs,
             ...
           }: {
-            home.sessionVariables.SSL_CLIENT_CERT = "${config.home.homeDirectory}/certs/gitlab-at-rws-nl-cert/git-rws-nl-mtls.pem";
+            home.sessionVariables.SSL_CLIENT_CERT = "${config.home.homeDirectory}/certs/gitlab-at-rws-nl/git-rws-nl-mtls.pem";
 
             programs.zsh.initContent = lib.mkAfter ''
               if [[ -r "$HOME/.config/uv/rws-index-url" ]]; then
