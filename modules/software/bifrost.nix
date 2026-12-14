@@ -56,7 +56,7 @@
       sopsModule = inputs.sops-nix.darwinModules.sops;
       username = config: config.system.primaryUser;
       docker = _: "/usr/local/bin/docker";
-      preStart = "/usr/bin/open -a Docker";
+      preStart = "/usr/bin/open -g -a Docker";
       secretOptions = {};
 
       service = {
