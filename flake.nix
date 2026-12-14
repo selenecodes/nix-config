@@ -47,7 +47,7 @@
     caelestia-dots.flake = false;
     sweet-theme.url = "github:EliverLara/Sweet/nova";
     sweet-theme.flake = false;
-    catppuccin.url = "github:catppuccin/nix/e7927025113dc858afa3fc4cbbfbfca453f59dcc";
+    catppuccin.url = "github:catppuccin/nix/d2b653be78294630715f2a638485fceb24e392a6";
     sops-nix = {
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
