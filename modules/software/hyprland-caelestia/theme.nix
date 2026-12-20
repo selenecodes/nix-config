@@ -93,6 +93,8 @@
             recursive = true;
           };
           "hypr/scheme/default.lua".source = "${caelestiaDots}/hypr/scheme/default.lua";
+          # kbRestoreLock (default SUPER + ALT + L) is left on: it restarts the
+          # shell and re-locks from Hyprland's "lockscreen app died" screen.
           "caelestia/hypr-vars.lua".text = ''
             return {
               terminal = "ghostty",
@@ -105,7 +107,6 @@
               kbClipboardPasteLatest = "",
               kbMusicWs = "",
               kbTodoWs = "",
-              kbRestoreLock = "",
               singleWindowGapsOut = 8,
             }
           '';

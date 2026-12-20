@@ -79,6 +79,12 @@
               showOnHover = false;
             };
             lock = {
+              # The default screencopy background asks for a capture of an
+              # output that vanished (monitor wake, resume, dock/lid), and
+              # Hyprland then kills the shell, leaving its "lockscreen app
+              # died" screen. Drop once upstream guards the capture:
+              # https://github.com/caelestia-dots/shell/issues/2344
+              useWallpaper = true;
               enableFprint = false;
               enableHowdy = false;
               triggerHowdyOnWake = false;
