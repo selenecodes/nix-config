@@ -17,7 +17,6 @@ in {
     myConfig.user.name = username;
 
     networking = {
-      hostName = "gayming";
       networkmanager.enable = true;
       nftables.enable = true;
       firewall.enable = true;
