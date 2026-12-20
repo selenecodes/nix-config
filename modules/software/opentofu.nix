@@ -1,17 +1,12 @@
-let
-  packageModule = {pkgs, ...}: {environment.systemPackages = [pkgs.opentofu];};
-in
-  _: {
-    repository.features = [
-      {
-        nixos = {
-          targets = ["rwslaptop"];
-          module = packageModule;
+_: {
+  repository.features = [
+    {
+      homeManager = {
+        targets = ["rwslaptop" "studio"];
+        module = {pkgs, ...}: {
+          home.packages = [pkgs.opentofu];
         };
-        darwin = {
-          targets = ["studio"];
-          module = packageModule;
-        };
-      }
-    ];
-  }
+      };
+    }
+  ];
+}

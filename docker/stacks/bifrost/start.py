@@ -70,7 +70,7 @@ def _host_credentials(home: Path) -> tuple[Path, Path]:
     PermissionError
         If the certificate is accessible to group or others.
     """
-    cert = home / "certs/gitlab-at-rws-nl-cert/git-rws-nl-mtls.pem"
+    cert = home / "certs/gitlab-at-rws-nl/git-rws-nl-mtls.pem"
     azure = home / ".azure"
     if not cert.is_file() or not azure.is_dir():
         message = "GitLab client PEM or Azure CLI cache is missing"

@@ -1,17 +1,12 @@
-let
-  packageModule = {pkgs, ...}: {environment.systemPackages = [pkgs.statix];};
-in
-  _: {
-    repository.features = [
-      {
-        nixos = {
-          targets = ["*"];
-          module = packageModule;
+_: {
+  repository.features = [
+    {
+      homeManager = {
+        targets = ["*"];
+        module = {pkgs, ...}: {
+          home.packages = [pkgs.statix];
         };
-        darwin = {
-          targets = ["*"];
-          module = packageModule;
-        };
-      }
-    ];
-  }
+      };
+    }
+  ];
+}

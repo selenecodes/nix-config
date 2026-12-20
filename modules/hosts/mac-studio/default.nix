@@ -1,17 +1,12 @@
 {inputs, ...}: let
   username = "selene";
 in {
-  darwin.configurations.studio.module = {pkgsStable, ...}: {
+  darwin.configurations.studio.module = {
     imports = [
       inputs.nix-homebrew.darwinModules.nix-homebrew
-      inputs.home-manager.darwinModules.home-manager
     ];
 
-    system.primaryUser = username;
-    users.users.${username} = {
-      name = username;
-      home = "/Users/${username}";
-    };
+    myConfig.user.name = username;
 
     nix-homebrew = {
       enable = true;
@@ -20,12 +15,7 @@ in {
     };
 
     home-manager = {
-      useGlobalPkgs = true;
-      useUserPackages = true;
-      extraSpecialArgs = {inherit pkgsStable;};
-      backupFileExtension = "backup";
       overwriteBackup = true;
-      sharedModules = [inputs.catppuccin.homeModules.catppuccin];
       users.${username} = {
         home.stateVersion = "26.05";
       };
