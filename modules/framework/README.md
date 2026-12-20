@@ -6,7 +6,7 @@ The framework turns `nixos.configurations` and `darwin.configurations` into flak
 
 ## Repository invariants
 
-Every system configuration must import the matching Home Manager module. The framework always assigns `home-manager.sharedModules`, even when no Home Manager feature targets the output.
+Every system configuration must import the matching Home Manager module. The framework always assigns `home-manager.sharedModules`, even when no Home Manager feature targets the output. `modules/config/base/user.nix` imports that module, together with the primary user and the shared Home Manager settings, for every output.
 
 NixOS and Darwin output names must be globally unique. A Home Manager facet targets an output by name without recording its platform. Reusing an output name on both platforms would apply that Home Manager facet to both systems.
 

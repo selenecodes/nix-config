@@ -17,7 +17,6 @@
   platforms = {
     linux = {
       sopsModule = inputs.sops-nix.nixosModules.sops;
-      username = config: config.myConfig.user.name;
       docker = pkgs: "${pkgs.docker}/bin/docker";
       preStart = "";
       secretOptions.restartUnits = ["${serviceName}.service"];
@@ -54,7 +53,6 @@
 
     darwin = {
       sopsModule = inputs.sops-nix.darwinModules.sops;
-      username = config: config.system.primaryUser;
       docker = _: "/usr/local/bin/docker";
       preStart = "/usr/bin/open -g -a Docker";
       secretOptions = {};
@@ -93,7 +91,7 @@
     ...
   }: let
     p = platforms.${platform};
-    user = config.users.users.${p.username config};
+    user = config.users.users.${config.myConfig.user.name};
     inherit (user) home;
 
     bifrostConfig = pkgs.writeText "bifrost-compose-config.json" (builtins.toJSON composeSettings);
