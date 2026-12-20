@@ -1,25 +1,19 @@
-let
-  packageModule = {pkgsStable, ...}: {environment.systemPackages = [pkgsStable.fnm];};
-in
-  _: {
-    repository.features = [
-      {
-        nixos = {
-          targets = ["*"];
-          module = packageModule;
+_: {
+  repository.features = [
+    {
+      homeManager = {
+        targets = ["*"];
+        module = {
+          lib,
+          pkgsStable,
+          ...
+        }: {
+          home.packages = [pkgsStable.fnm];
+          programs.zsh.initContent = lib.mkBefore ''
+            eval "$(fnm env)"
+          '';
         };
-        darwin = {
-          targets = ["*"];
-          module = packageModule;
-        };
-        homeManager = {
-          targets = ["*"];
-          module = {lib, ...}: {
-            programs.zsh.initContent = lib.mkBefore ''
-              eval "$(fnm env)"
-            '';
-          };
-        };
-      }
-    ];
-  }
+      };
+    }
+  ];
+}
