@@ -12,7 +12,6 @@ in {
         targets = ["*"];
         module = {pkgs, ...}: let
           defaultModel = "bifrost/azure/gpt-6.1-sol";
-          isLinux = pkgs.stdenv.hostPlatform.isLinux;
           opencodePackage = inputs.opencode.packages.${pkgs.stdenv.hostPlatform.system}.opencode;
         in {
           catppuccin.opencode.enable = false;
@@ -88,10 +87,7 @@ in {
                 url = topology.bifrost.mcpUrl;
               };
             };
-            cli.theme.name =
-              if isLinux
-              then "system"
-              else "catppuccin";
+            cli.theme.name = "catppuccin";
           };
         };
       };
