@@ -1,17 +1,12 @@
-let
-  packageModule = {pkgsStable, ...}: {environment.systemPackages = [pkgsStable.azure-cli];};
-in
-  _: {
-    repository.features = [
-      {
-        nixos = {
-          targets = ["*"];
-          module = packageModule;
+_: {
+  repository.features = [
+    {
+      homeManager = {
+        targets = ["*"];
+        module = {pkgsStable, ...}: {
+          home.packages = [pkgsStable.azure-cli];
         };
-        darwin = {
-          targets = ["*"];
-          module = packageModule;
-        };
-      }
-    ];
-  }
+      };
+    }
+  ];
+}

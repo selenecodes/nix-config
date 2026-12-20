@@ -1,17 +1,12 @@
-let
-  packageModule = {pkgs, ...}: {environment.systemPackages = [pkgs.libpq];};
-in
-  _: {
-    repository.features = [
-      {
-        nixos = {
-          targets = ["rwslaptop"];
-          module = packageModule;
+_: {
+  repository.features = [
+    {
+      homeManager = {
+        targets = ["rwslaptop" "studio"];
+        module = {pkgs, ...}: {
+          home.packages = [pkgs.libpq];
         };
-        darwin = {
-          targets = ["studio"];
-          module = packageModule;
-        };
-      }
-    ];
-  }
+      };
+    }
+  ];
+}
