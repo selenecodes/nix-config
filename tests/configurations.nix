@@ -48,17 +48,10 @@
       else "/srv/${username}";
     renamedHost = host.extendModules {
       modules = [
-        ({lib, ...}:
-          {
-            users.users.${username} =
-              {inherit home;}
-              // lib.optionalAttrs (platform == "linux") {isNormalUser = true;};
-          }
-          // (
-            if platform == "darwin"
-            then {system.primaryUser = lib.mkForce username;}
-            else {myConfig.user.name = lib.mkForce username;}
-          ))
+        ({lib, ...}: {
+          myConfig.user.name = lib.mkForce username;
+          users.users.${username}.home = home;
+        })
       ];
     };
   in {

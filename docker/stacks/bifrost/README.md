@@ -26,7 +26,7 @@ are accessible to Docker administrators.
 Age identities were generated for `studio`, `rwslaptop`, `gayming`, and recovery.
 The configuration expects each host's private identity at
 `${primaryUser.home}/.config/sops/age/keys.txt`. The primary user comes from
-`myConfig.user.name` on NixOS and `system.primaryUser` on macOS. Current paths:
+`myConfig.user.name` on every host. Current paths:
 
 - Studio: `/Users/selene/.config/sops/age/keys.txt`.
 - rwslaptop and gayming: `/home/selene/.config/sops/age/keys.txt`.
