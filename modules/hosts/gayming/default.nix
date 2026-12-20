@@ -52,6 +52,19 @@ in {
           file.".face".source = ../../../assets/avatars/yachiyo.png;
         };
         xdg.configFile."caelestia/hypr-user.lua".text = lib.mkAfter ''
+          -- ====================================
+          -- Katrina monitor
+          -- ====================================
+          hl.monitor({
+            output = "desc:Dell Inc. DELL SE2722HX C837LW3",
+            mode = "1920x1080@60.000",
+            position = "0x0",
+            scale = 1,
+          })
+
+          -- ====================================
+          -- Selene monitors
+          -- ====================================
           hl.monitor({
             output = "desc:ASUSTek COMPUTER INC ASUS PA279 0x0000C171",
             mode = "3840x2160@59.997",
