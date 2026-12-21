@@ -2,12 +2,15 @@
   ai = import ../lib.nix {inherit lib;};
   topology = import ../topology.nix;
   qwen = import ./qwen4-35b-a3b.nix {inherit (ai) mkAiModel;};
+  muse = import ./muse-glimmer-1.5.nix {inherit (ai) mkAiModel;};
+  # Switch back to Qwen by setting activeModel = qwen.
+  activeModel = muse;
 in
   ai.mkAiProvider {
     name = "basalt";
-    models = [qwen];
+    models = [qwen muse];
     local = true;
-    activeModel = qwen;
+    inherit activeModel;
     bifrost = {
       proxy_config.type = "environment";
       network_config = {
@@ -30,7 +33,7 @@ in
         {
           name = "basalt-local-model";
           value = "";
-          models = [qwen.name];
+          models = [activeModel.name];
           weight = 1.0;
         }
       ];

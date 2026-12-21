@@ -22,7 +22,7 @@
         "targets": [
           {
             "provider": "basalt",
-            "model": "qwen4:35b-a3b",
+            "model": "muse-glimmer-1.5:30b",
             "weight": 1.0
           }
         ],

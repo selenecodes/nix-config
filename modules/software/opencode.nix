@@ -61,8 +61,9 @@ in {
                 models.subagent = {
                   name = "Subagent (Basalt → Luna)";
                   capabilities.input = ["text"];
-                  # Basalt is tried first and has the smaller window (Luna: 922k).
-                  limit.context = catalog.basalt.activeModel.limits.context;
+                  # Basalt is tried first and Luna is the fallback, so the route
+                  # can only promise the smaller of the two windows.
+                  limit.context = lib.min catalog.basalt.activeModel.limits.context topology.bifrost.azureContextLimit;
                 };
                 settings = {
                   baseURL = topology.bifrost.baseUrl;
