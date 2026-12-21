@@ -72,6 +72,7 @@ in {
             ];
 
             extraOptions = [
+              "--user=0:0"
               "--device=nvidia.com/gpu=all"
               "--ipc=host"
               "--ulimit=memlock=-1:-1"
