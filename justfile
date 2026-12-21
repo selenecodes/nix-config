@@ -95,8 +95,11 @@ lint-python:
 typecheck-python:
   uv run --locked pyrefly check
 
-# Run linting, formatting, and both test suites
-verify: check format-check lint test lint-python typecheck-python test-python
+test-installer:
+  bash tests/installer.sh
+
+# Run linting, formatting, and all test suites
+verify: check format-check lint test lint-python typecheck-python test-python test-installer
 
 # Install the Git hooks
 install-hooks:

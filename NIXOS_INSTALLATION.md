@@ -1,5 +1,9 @@
 # NixOS installation guide
 
+`install.sh` performs a clean install. It erases the selected disk and creates a
+new LUKS2-encrypted root partition on both `gayming` and `rwslaptop`. For an
+existing system, use `just build <host>` to apply configuration changes.
+
 ## Prerequisites
 
 1. Back up the target disk.
@@ -26,8 +30,8 @@ the archives after booting into the desktop.
 
 **The installer does not disable these features automatically or check for
 missing archives before erasing the disk.** Editing the initial clone's host
-configuration is not enough: `install.sh` clones the repository again into
-`/mnt/etc/nixos/nix-config`.
+configuration is not enough: `install.sh` stages a fresh clone in `/run` and copies it
+to `/mnt/etc/nixos/nix-config` after formatting.
 
 Before running it for `rwslaptop`, open `nix-config/install.sh` with `nano`.
 Immediately before the line
@@ -54,8 +58,13 @@ bash nix-config/install.sh <host> /path/to/host-age-key.txt
 
 Replace `<host>` with `gayming` or `rwslaptop`.
 
-The script lists the available disks and requires two confirmations before it erases the selected disk.
-For `rwslaptop`, it also encrypts the root filesystem with LUKS and prompts for a
+Select a whole disk by name, such as `sda` or `nvme0n1`. The installer rejects
+partitions and disks with mounted filesystems or active swap. After two
+confirmations it stages the repository, evaluates the selected host's user and
+age key path, and checks the disk again before erasing it. Keep the network
+connected. The final installation may still need to download packages.
+
+On both hosts, the installer prompts for a
 disk-unlock passphrase. Store this passphrase safely: it is required at every
 boot. If every configured LUKS passphrase is lost, the encrypted data cannot be
 recovered. The EFI `/boot` partition remains unencrypted as required by UEFI.
@@ -82,10 +91,10 @@ Then follow the sections below using the installed desktop's browser.
 
 ## Physical security
 
-`rwslaptop` uses LUKS full-disk encryption. Someone who boots another operating
+Both hosts use LUKS2 root encryption after a clean install. Someone who boots another operating
 system or resets account passwords cannot read the encrypted root filesystem
-without its LUKS passphrase. This protection applies while the laptop is shut
-down. Do not leave the laptop unlocked or suspended around untrusted people.
+without its LUKS passphrase. This protection applies while the computer is shut
+down. Do not leave the computer unlocked or suspended around untrusted people.
 
 UEFI setup restrictions and Secure Boot are not required for this protection.
 Secure Boot is useful if you need to defend against an attacker modifying the
