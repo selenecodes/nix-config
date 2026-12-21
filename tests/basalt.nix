@@ -6,6 +6,7 @@
     (lib.genAttrs ["docker" "coreutils" "curl" "bash" "socat" "systemd" "jq"] (name: "/pkgs/${name}"))
     // {
       fetchFromGitHub = _: "/basalt-source";
+      writeShellScript = _: text: text;
       writeText = _: text: text;
       writeShellScriptBin = name: text: {inherit name text;};
     };
@@ -87,6 +88,12 @@ in {
       proxy = ["docker-basalt.service"];
     };
   };
+  testPreparationChecksRuntimeMounts = {
+    expr =
+      lib.all (arg: lib.hasInfix arg services.basalt-prepare.serviceConfig.ExecStartPost)
+      (container.volumes ++ [container.image "--user=0:0" "/models/${model.basalt.file}"]);
+    expected = true;
+  };
   testProxyWaitsForLoadedModel = {
     expr = lib.hasInfix ".loaded == true and .loading == false" services.basalt.serviceConfig.ExecStartPre;
     expected = true;
@@ -97,6 +104,8 @@ in {
       model.basalt.sha256
       "sha256sum --check"
       "--continue-at -"
+      "--connect-timeout 30"
+      "--speed-limit 1024 --speed-time 120"
       "/bin/mv"
       "BASALT_MODELS=museglimmer"
       "CUDA_TAG=13.0.2"
@@ -122,12 +131,12 @@ in {
       ExecStopPost = "/pkgs/systemd/bin/systemctl stop --no-block docker-basalt.service";
     };
   };
-  testManualControlsManageSocketAndContainer = {
+  testManualStartUsesIdleProxyAndStopDisablesListener = {
     expr = module.environment.systemPackages;
     expected = [
       {
         name = "basalt-start";
-        text = "exec /run/wrappers/bin/sudo -n /pkgs/systemd/bin/systemctl start basalt.socket docker-basalt.service";
+        text = "exec /run/wrappers/bin/sudo -n /pkgs/systemd/bin/systemctl start basalt.socket basalt.service";
       }
       {
         name = "basalt-stop";
@@ -141,9 +150,9 @@ in {
       {
         users = ["test"];
         commands = map (action: {
-          command = "/pkgs/systemd/bin/systemctl ${action} basalt.socket docker-basalt.service";
+          command = "/pkgs/systemd/bin/systemctl ${action}";
           options = ["NOPASSWD"];
-        }) ["start" "stop"];
+        }) ["start basalt.socket basalt.service" "stop basalt.socket docker-basalt.service"];
       }
     ];
   };

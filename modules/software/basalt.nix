@@ -15,7 +15,7 @@ in {
           pkgs,
           ...
         }: let
-          startCommand = "${pkgs.systemd}/bin/systemctl start basalt.socket docker-basalt.service";
+          startCommand = "${pkgs.systemd}/bin/systemctl start basalt.socket basalt.service";
           stopCommand = "${pkgs.systemd}/bin/systemctl stop basalt.socket docker-basalt.service";
           revision = "c76e53e79a4825f6ff9373613e1b87b1bb42e6e5";
           source = pkgs.fetchFromGitHub {
@@ -28,6 +28,13 @@ in {
           modelDirectory = "/var/lib/basalt/models/${model.basalt.revision}";
           modelPath = "${modelDirectory}/${model.basalt.file}";
           modelUrl = "https://huggingface.co/${model.providerModel}/resolve/${model.basalt.revision}/${model.basalt.file}";
+          containerUser = "--user=0:0";
+          volumes = [
+            "/var/lib/basalt:/data"
+            "${modelDirectory}:/models:ro"
+            "${servingConfig}:/data/basalt_config.json:ro"
+          ];
+
           servingConfig = pkgs.writeText "basalt_config.json" (builtins.toJSON {
             version = 2;
             models = [
@@ -57,7 +64,6 @@ in {
             }
           ];
           networking.firewall.allowedTCPPorts = [port];
-          virtualisation.oci-containers.backend = "docker";
           virtualisation.oci-containers.containers.basalt = {
             inherit image;
             autoStart = false;
@@ -65,14 +71,10 @@ in {
             # The socket-activated proxy owns the public port.
             ports = ["127.0.0.1:${toString backendPort}:${toString port}"];
 
-            volumes = [
-              "/var/lib/basalt:/data"
-              "${modelDirectory}:/models:ro"
-              "${servingConfig}:/data/basalt_config.json:ro"
-            ];
+            inherit volumes;
 
             extraOptions = [
-              "--user=0:0"
+              containerUser
               "--device=nvidia.com/gpu=all"
               "--ipc=host"
               "--ulimit=memlock=-1:-1"
@@ -121,6 +123,19 @@ in {
                   StateDirectory = "basalt";
                   StateDirectoryMode = "0700";
                   TimeoutStartSec = "infinity";
+                  # Exercise the real mounts and user without starting CUDA or loading the model.
+                  ExecStartPost = pkgs.writeShellScript "basalt-check-mounts" ''
+                    exec ${pkgs.docker}/bin/docker run --rm --pull=never --network=none --read-only \
+                      ${containerUser} ${lib.escapeShellArgs (map (volume: "--volume=${volume}") volumes)} \
+                      --entrypoint /bin/sh ${lib.escapeShellArg image} -ec '
+                        for file in "$@"; do
+                          if ! [ -f "$file" ] || ! [ -s "$file" ] || ! [ -r "$file" ]; then
+                            echo "Basalt cannot read $file or it is empty" >&2
+                            exit 1
+                          fi
+                        done
+                      ' check /data/basalt_config.json ${lib.escapeShellArg "/models/${model.basalt.file}"}
+                  '';
                 };
                 script = ''
                   if ! ${pkgs.docker}/bin/docker image inspect ${lib.escapeShellArg image} > /dev/null 2>&1; then
@@ -130,6 +145,7 @@ in {
                   ${pkgs.coreutils}/bin/mkdir -p ${lib.escapeShellArg modelDirectory}
                   if [ ! -e ${lib.escapeShellArg modelPath} ]; then
                     ${pkgs.curl}/bin/curl --fail --location --retry 5 --continue-at - \
+                      --connect-timeout 30 --speed-limit 1024 --speed-time 120 \
                       --output ${lib.escapeShellArg "${modelPath}.part"} ${lib.escapeShellArg modelUrl}
                     if ! echo ${lib.escapeShellArg "${model.basalt.sha256}  ${modelPath}.part"} | ${pkgs.coreutils}/bin/sha256sum --check; then
                       ${pkgs.coreutils}/bin/rm -f ${lib.escapeShellArg "${modelPath}.part"}

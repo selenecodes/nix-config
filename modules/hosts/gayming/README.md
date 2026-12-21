@@ -17,10 +17,13 @@ See the [NixOS installation guide](../../../NIXOS_INSTALLATION.md). Disable Secu
 The Nix-managed Bifrost gateway serves `basalt/muse-glimmer-1.5:30b` (Muse Glimmer 1.5, a dense 30B
 model) through its existing
 API. Basalt listens on `10.10.50.10:8000` on this host; the gateway's egress proxy
-resolves `gayming` to that address. The engine starts on the first connection and
-stops after 15 minutes without connections, and it is stopped when you log into the
-desktop session (`basalt-start` and `basalt-stop` control it by
-hand). The serving context is 1,048,576 tokens (the model's maximum), with int8 KV
+resolves `gayming` to that address. The first connection starts the engine.
+Run `basalt-start` to load it ahead of time and wait for readiness. In either
+case the proxy stops the container after 15 minutes without connections.
+The listener stays available for the next request. Desktop login and
+`basalt-stop` stop both the listener and the container.
+
+The serving context is 1,048,576 tokens (the model's maximum), with int8 KV
 cache and up to 16 concurrent requests. On the RTX 5090 the NVFP4 weights and the
 DFlash 2 drafter take about 16.3 GiB and one full-length conversation about 6.9 GiB;
 `--vram-reserve-mib 4608` keeps 4.5 GiB of the card free, and extra concurrent
@@ -31,6 +34,10 @@ After rebuilding, follow provisioning with `journalctl -fu basalt-prepare`.
 The first run builds the upstream container and downloads an 18 GiB model pack.
 Allow additional disk space for the CUDA build image and runtime image.
 Provisioning requires internet access; later starts reuse the image and pack.
+Downloads time out after 30 seconds trying to connect or two minutes below
+1 KiB/s. If retries run out, run `sudo systemctl restart basalt-prepare` to
+resume. Preparation checks that the container can read the config and model
+without loading GPU weights.
 Check readiness with `curl --fail http://10.10.50.10:8000/health`.
 
 Basalt source is pinned to commit `c76e53e79a4825f6ff9373613e1b87b1bb42e6e5`
