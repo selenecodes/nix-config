@@ -22,6 +22,11 @@ in {
             enable = true;
             # Picks up the shared programs.mcp servers (Bifrost) from config/base.
             enableMcpIntegration = true;
+            # Codex writes to config.toml at runtime (e.g. "Trust folder" adds a
+            # [projects."<path>"] entry), so a read-only store symlink breaks
+            # project creation. Merge the declared settings into a writable file
+            # on activation instead; declared values still win.
+            mutableSettings = true;
             settings = {
               # Nix pins the version; don't nag about npm/brew upgrades.
               check_for_update_on_startup = false;
