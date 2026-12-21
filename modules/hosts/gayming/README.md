@@ -16,8 +16,9 @@ See the [NixOS installation guide](../../../NIXOS_INSTALLATION.md). Disable Secu
 
 The Nix-managed Bifrost gateway serves `basalt/muse-glimmer-1.5:30b` (Muse Glimmer 1.5, a dense 30B
 model) through its existing
-API. Basalt listens on `10.10.50.10:8000` on this host; the gateway's egress proxy
-resolves `gayming` to that address. The first connection starts the engine.
+API. Bifrost sends Basalt requests to `http://gayming:8000`. On this desktop the gateway's
+egress proxy resolves `gayming` through Docker's host gateway, even away from
+home. The laptop and Mac use the desktop's home address (`10.10.50.10`). The first connection starts the engine.
 Run `basalt-start` to load it ahead of time and wait for readiness. In either
 case the proxy stops the container after 15 minutes without connections.
 The listener stays available for the next request. Desktop login and
@@ -38,7 +39,7 @@ Downloads time out after 30 seconds trying to connect or two minutes below
 1 KiB/s. If retries run out, run `sudo systemctl restart basalt-prepare` to
 resume. Preparation checks that the container can read the config and model
 without loading GPU weights.
-Check readiness with `curl --fail http://10.10.50.10:8000/health`.
+Check readiness on the desktop with `curl --fail http://gayming:8000/health`.
 
 Basalt source is pinned to commit `c76e53e79a4825f6ff9373613e1b87b1bb42e6e5`
 from [jesdga95/basalt](https://github.com/jesdga95/basalt) (MIT, maintained by Jesus

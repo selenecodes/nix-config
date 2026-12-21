@@ -139,7 +139,7 @@ services:
   # No published ports and no dependency on Bifrost.
   egress-proxy:
     # Resolve local inference without allowing arbitrary IP-literal endpoints.
-    extra_hosts: ["gayming:10.10.50.10"]
+    extra_hosts: ["gayming:${BASALT_ADDRESS:?Set BASALT_ADDRESS}"]
     <<: *runtime-security
     container_name: nix-bifrost-squid-proxy
     user: "13:13"

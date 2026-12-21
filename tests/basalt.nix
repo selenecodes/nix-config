@@ -24,27 +24,30 @@
       inherit lib;
       inputs = {};
     }).repository.features;
-  bifrostModule = bifrostFeature.nixos.module {
-    config = {
-      myConfig.user.name = "test";
-      users.users.test = {
-        name = "test";
-        home = "/home/test";
-      };
-      sops.secrets = lib.genAttrs ["BIFROST_ADMIN_PASSWORD" "GITLAB_PAT" "SIGRID_MCP_TOKEN"] (name: {path = "/run/secrets/${name}";});
-    };
-    pkgs =
-      pkgs
-      // {
-        python3 = {
-          type = "derivation";
-          outPath = "/pkgs/python3";
-          name = "python3";
-          meta.mainProgram = "python3";
+  bifrostFor = hostName:
+    bifrostFeature.nixos.module {
+      config = {
+        networking = {inherit hostName;};
+        myConfig.user.name = "test";
+        users.users.test = {
+          name = "test";
+          home = "/home/test";
         };
-        writeShellScript = _: text: text;
+        sops.secrets = lib.genAttrs ["BIFROST_ADMIN_PASSWORD" "GITLAB_PAT" "SIGRID_MCP_TOKEN"] (name: {path = "/run/secrets/${name}";});
       };
-  };
+      pkgs =
+        pkgs
+        // {
+          python3 = {
+            type = "derivation";
+            outPath = "/pkgs/python3";
+            name = "python3";
+            meta.mainProgram = "python3";
+          };
+          writeShellScript = _: text: text;
+        };
+    };
+  bifrostModule = bifrostFor "gayming";
 in {
   testOnlyGaymingHostsBasalt = {
     expr = feature.nixos.targets;
@@ -195,8 +198,18 @@ in {
     expr = lib.hasInfix (builtins.toJSON (lib.importJSON ../docker/stacks/bifrost/docker/bifrost/config.json).governance.routing_rules) (lib.last bifrostModule.config.contents).systemd.services.bifrost-compose.serviceConfig.ExecStart;
     expected = true;
   };
-  testEgressProxyResolvesGayming = {
-    expr = lib.hasInfix "extra_hosts: [\"gayming:${topology.gayming.address}\"]" (builtins.readFile ../docker/stacks/bifrost/compose.yml);
-    expected = true;
+  testEgressProxyResolvesGayming = let
+    startFor = host: (lib.last (bifrostFor host).config.contents).systemd.services.bifrost-compose.serviceConfig.ExecStart;
+  in {
+    expr = {
+      local = lib.hasInfix "export BASALT_ADDRESS=host-gateway" (startFor "gayming");
+      remote = lib.hasInfix "export BASALT_ADDRESS=${topology.gayming.address}" (startFor "rwslaptop");
+      compose = lib.hasInfix "gayming:\${BASALT_ADDRESS:?" (builtins.readFile ../docker/stacks/bifrost/compose.yml);
+    };
+    expected = {
+      local = true;
+      remote = true;
+      compose = true;
+    };
   };
 }

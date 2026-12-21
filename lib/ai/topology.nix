@@ -3,7 +3,7 @@ let
   basaltPort = 8000;
   basaltUrl = "http://${basaltHost}:${toString basaltPort}";
 in {
-  # LAN address; compose.yml's egress-proxy extra_hosts must match (tests/basalt.nix).
+  # Home LAN address for clients on other machines.
   gayming.address = "10.10.50.10";
 
   bifrost = rec {

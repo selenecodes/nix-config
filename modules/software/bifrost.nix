@@ -8,6 +8,7 @@
   port = 4000;
   darwinRefreshInterval = 3600; # seconds
 
+  topology = import ../../lib/ai/topology.nix;
   catalog = import ../../lib/ai {inherit lib;};
   baseSettings = lib.importJSON (stack + "/docker/bifrost/config.json");
   composeSettings = baseSettings // {providers = baseSettings.providers // catalog.bifrost.providers;};
@@ -94,6 +95,12 @@
     user = config.users.users.${config.myConfig.user.name};
     inherit (user) home;
 
+    # Docker's host gateway follows the local machine across network changes.
+    basaltAddress =
+      if platform == "linux" && config.networking.hostName == topology.basalt.host
+      then "host-gateway"
+      else topology.gayming.address;
+
     bifrostConfig = pkgs.writeText "bifrost-compose-config.json" (builtins.toJSON composeSettings);
 
     # The system's sops module writes secrets under /run/secrets, never the store.
@@ -101,6 +108,7 @@
 
     start = pkgs.writeShellScript "start-${serviceName}" ''
       export HOME=${lib.escapeShellArg home}
+      export BASALT_ADDRESS=${lib.escapeShellArg basaltAddress}
       export BIFROST_DOCKER=${lib.escapeShellArg (p.docker pkgs)}
       ${p.preStart}
       exec ${lib.getExe pkgs.python3} ${lib.escapeShellArgs ([
