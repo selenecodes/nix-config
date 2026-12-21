@@ -25,7 +25,7 @@ in {
         targets = [
           {
             provider = "basalt";
-            model = "qwen4:35b-a3b";
+            model = "muse-glimmer-1.5:30b";
             weight = 1.0;
           }
         ];
@@ -35,9 +35,17 @@ in {
       }
     ];
   };
-  testQwenServingContextIs262K = {
+  testActiveLocalModelIsMuse = {
+    expr = catalog.basalt.activeModel.providerModel;
+    expected = "jesdga/Muse-Glimmer-1.5-Basalt";
+  };
+  testMuseServingContextIs1M = {
     expr = catalog.basalt.activeModel.limits.context;
-    expected = 262144;
+    expected = 1048576;
+  };
+  testQwenStaysRegisteredForRollback = {
+    expr = catalog.models."qwen4:35b-a3b".basalt.architecture;
+    expected = "qwen4exp";
   };
   testSingleLocalModel = {
     expr = builtins.length localModels;

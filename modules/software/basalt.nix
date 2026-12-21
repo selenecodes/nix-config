@@ -17,14 +17,14 @@ in {
         }: let
           startCommand = "${pkgs.systemd}/bin/systemctl start basalt.socket docker-basalt.service";
           stopCommand = "${pkgs.systemd}/bin/systemctl stop basalt.socket docker-basalt.service";
-          revision = "f16feaf794f3d8caa1887e9bfc076a8f355d7778";
+          revision = "c76e53e79a4825f6ff9373613e1b87b1bb42e6e5";
           source = pkgs.fetchFromGitHub {
             owner = "jesdga95";
             repo = "basalt";
             rev = revision;
-            hash = "sha256-mM7Ix0l2P9jhgUXA8rjd6253xYF9WLCa/d7BvjsHLGc=";
+            hash = "sha256-x4cCE8T8C13PKCt4gOZmBbxKDfA55zF1TNbyYe9SDRQ=";
           };
-          image = "local/basalt:${revision}-cuda13.0.2-qwen4exp";
+          image = "local/basalt:${revision}-cuda13.0.2-${model.basalt.architecture}";
           modelDirectory = "/var/lib/basalt/models/${model.basalt.revision}";
           modelPath = "${modelDirectory}/${model.basalt.file}";
           modelUrl = "https://huggingface.co/${model.providerModel}/resolve/${model.basalt.revision}/${model.basalt.file}";
@@ -105,7 +105,7 @@ in {
 
             services = {
               basalt-prepare = {
-                description = "Build Basalt and download the verified Qwen4 pack";
+                description = "Build Basalt and download the verified ${model.displayName} pack";
                 wantedBy = ["multi-user.target"];
                 requires = ["docker.service"];
                 wants = ["network-online.target"];
@@ -123,7 +123,7 @@ in {
                 };
                 script = ''
                   if ! ${pkgs.docker}/bin/docker image inspect ${lib.escapeShellArg image} > /dev/null 2>&1; then
-                    ${pkgs.docker}/bin/docker build --build-arg CUDA_TAG=13.0.2 --build-arg BASALT_MODELS=qwen4exp \
+                    ${pkgs.docker}/bin/docker build --build-arg CUDA_TAG=13.0.2 --build-arg BASALT_MODELS=${model.basalt.architecture} \
                       --tag ${lib.escapeShellArg image} ${source}
                   fi
                   ${pkgs.coreutils}/bin/mkdir -p ${lib.escapeShellArg modelDirectory}

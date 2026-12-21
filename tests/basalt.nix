@@ -57,7 +57,7 @@ in {
         {
           model = "/models/${model.basalt.file}";
           alias = model.name;
-          max-context = 262144;
+          max-context = 1048576;
         }
       ];
       server = {
@@ -98,7 +98,7 @@ in {
       "sha256sum --check"
       "--continue-at -"
       "/bin/mv"
-      "BASALT_MODELS=qwen4exp"
+      "BASALT_MODELS=museglimmer"
       "CUDA_TAG=13.0.2"
     ];
     expected = true;
@@ -109,8 +109,8 @@ in {
       efforts = model.reasoningEfforts;
     };
     expected = {
-      args = ["--kv" "int8" "--ple-io" "ram" "--max-running" "16"];
-      efforts = ["xhigh" "high" "low" "off"];
+      args = ["--kv" "int8" "--max-running" "16" "--vram-reserve-mib" "4608"];
+      efforts = ["xhigh" "high" "medium" "low"];
     };
   };
   testIdleShutdownRetained = {
@@ -175,7 +175,7 @@ in {
     expected = {
       url = "http://gayming:8000";
       base = "openai";
-      models = ["qwen4:35b-a3b"];
+      models = ["muse-glimmer-1.5:30b"];
     };
   };
   testBifrostDeploymentIncludesBasalt = {
