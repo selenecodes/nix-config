@@ -38,3 +38,5 @@ Run `just test` for the nix-unit evaluation suite, or `just verify` for all
 commit checks. Tests live in [`tests/`](tests/README.md) and also run through
 `nix flake check`. `just install-hooks` runs `just verify` and a secret scan
 before every commit.
+
+See [Host security](docs/security/README.md) for profiles and recovery boundaries.

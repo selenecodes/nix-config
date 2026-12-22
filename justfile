@@ -142,3 +142,7 @@ firmware-update:
   set -uo pipefail
   command -v fwupdmgr >/dev/null || { echo "fwupd is not enabled on this host" >&2; exit 2; }
   fwupdmgr update || [[ $? -eq 2 ]] || exit 1
+
+# Show declared security profiles and hardware dependencies
+security-inventory:
+  python3 -m json.tool inventory/hosts.json

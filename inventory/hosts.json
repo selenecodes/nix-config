@@ -1,0 +1,5 @@
+{
+  "gayming": {"profile": "desktop", "platform": "nixos", "hardware": ["NVIDIA", "Zen kernel", "CUDA"]},
+  "rwslaptop": {"profile": "strict", "platform": "nixos", "hardware": ["DisplayLink", "Citrix", "dock"]},
+  "studio": {"profile": "darwin", "platform": "darwin", "hardware": ["Apple Silicon", "FileVault"]}
+}

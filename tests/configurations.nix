@@ -122,6 +122,10 @@ in {
       expected = true;
     };
   };
+  testSecurityInventory = {
+    expr = lib.mapAttrs (_: host: host.platform) (builtins.fromJSON (builtins.readFile ../inventory/hosts.json));
+    expected = lib.genAttrs nixosNames (_: "nixos") // lib.genAttrs darwinNames (_: "darwin");
+  };
   testHasNixosOutputs = {
     expr = nixosNames != [];
     expected = true;
