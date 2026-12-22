@@ -1,4 +1,4 @@
-# Vicinae: the launcher, clipboard history and emoji picker on the NixOS hosts.
+# Vicinae: the launcher, clipboard history and emoji picker on every host.
 _: let
   linuxHosts = ["gayming" "rwslaptop"];
 
@@ -199,6 +199,30 @@ in {
               hl.bind("SUPER + Period", hl.dsp.exec_cmd("vicinae deeplink vicinae://launch/core/search-emojis"))
               hl.layer_rule({ match = { namespace = "vicinae" }, blur = true, ignore_alpha = 0, no_anim = true })
             '';
+          };
+        };
+      };
+    }
+    {
+      darwin = {
+        targets = ["studio"];
+        module.homebrew.casks = ["vicinae"];
+      };
+      # programs.vicinae only supports Linux, so write the same files directly.
+      homeManager = {
+        targets = ["studio"];
+        module = {
+          lib,
+          pkgs,
+          ...
+        }: {
+          xdg = {
+            configFile."vicinae/settings.json".source =
+              (pkgs.formats.json {}).generate "vicinae-settings" settings;
+            dataFile = scriptFiles {
+              inherit lib pkgs;
+              vicinae = "/opt/homebrew/bin/vicinae";
+            };
           };
         };
       };

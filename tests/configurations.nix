@@ -243,6 +243,23 @@ in {
           noNixPackage = true;
         };
       };
+      testVicinaeReplacesRaycast = {
+        expr = let
+          home = host.config.home-manager.users.selene;
+          hasCask = name: lib.any (cask: cask.name == name) host.config.homebrew.casks;
+        in {
+          vicinae = hasCask "vicinae";
+          raycast = hasCask "raycast";
+          settings = home.xdg.configFile ? "vicinae/settings.json";
+          cleanshot = home.xdg.dataFile ? "vicinae/scripts/cleanshot-capture-area";
+        };
+        expected = {
+          vicinae = true;
+          raycast = false;
+          settings = true;
+          cleanshot = true;
+        };
+      };
     }
     // bifrostUserTestsForHost "darwin" host
     // editorTestsForHost host
