@@ -186,6 +186,24 @@ in {
           noVscodeActivation = true;
         };
       };
+      testVicinaeReplacesCaelestiaLauncher = {
+        expr = let
+          home = host.config.home-manager.users.selene;
+          vars = home.xdg.configFile."caelestia/hypr-vars.lua".text;
+          binds = home.xdg.configFile."caelestia/hypr-user.lua".text;
+        in {
+          service = home.systemd.user.services ? vicinae;
+          caelestiaKeysCleared = lib.all (key: lib.hasInfix ''${key} = ""'' vars) ["kbLauncher" "kbClipboard" "kbEmoji"];
+          launcherBound = lib.hasInfix ''hl.bind("SUPER + SUPER_L", toggle_vicinae'' binds;
+          canPaste = host.config.hardware.uinput.enable && lib.elem "uinput" host.config.users.users.selene.extraGroups;
+        };
+        expected = {
+          service = true;
+          caelestiaKeysCleared = true;
+          launcherBound = true;
+          canPaste = true;
+        };
+      };
     }
     // bifrostUserTestsForHost "linux" host
     // editorTestsForHost host

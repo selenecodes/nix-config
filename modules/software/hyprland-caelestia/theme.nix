@@ -104,6 +104,10 @@
               audioSettings = "pavucontrol",
               cursorTheme = "Sweet-cursors",
               sleepGestureCmd = "systemctl suspend",
+              -- Vicinae binds these keys (see modules/software/vicinae.nix).
+              kbLauncher = "",
+              kbClipboard = "",
+              kbEmoji = "",
               kbClipboardPasteLatest = "",
               kbMusicWs = "",
               kbTodoWs = "",
