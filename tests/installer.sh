@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 mkdir "$tmp/bin"
-for tool in grep mktemp rm install tail awk mkdir cp cat; do
+for tool in grep mktemp rm install tail awk mkdir cp cat sed; do
   ln -s "$(command -v "$tool")" "$tmp/bin/$tool"
 done
 # shellcheck disable=SC2016
@@ -35,9 +35,30 @@ nix-shell() {
   echo cloned >> "$tmp/cloned"
   mkdir -p "$REPO/modules/hosts/$HOST_DIRECTORY"
   echo fixture > "$REPO/modules/hosts/$HOST_DIRECTORY/hardware-configuration.nix"
+  if [[ $HOST == rwslaptop ]]; then
+    local config="$REPO/modules/hosts/$HOST_DIRECTORY/default.nix"
+    cp modules/hosts/work-laptop/default.nix "$config"
+    if [[ $scenario == vendor_config_drift ]]; then
+      sed -i 's/citrix\.enable = true;/citrix = { enable = true; };/' "$config"
+      grep -Fq 'citrix = { enable = true; };' "$config" || return 1
+    fi
+  fi
+}
+vendor_features_disabled() {
+  grep -Eq '^[[:space:]]*citrix\.enable = false;$' "$1" &&
+    grep -Eq '^[[:space:]]*displaylink\.enable = false;$' "$1"
 }
 nix() {
   [[ $scenario != bad_host ]] || return 1
+  if [[ $2 == --json ]]; then
+    [[ $3 == "$REPO#nixosConfigurations.rwslaptop.config" && ! -e $tmp/partitioned ]] || return 1
+    if vendor_features_disabled "$REPO/modules/hosts/work-laptop/default.nix"; then
+      echo true
+    else
+      echo false
+    fi
+    return
+  fi
   case "${!#}" in
     *.name) echo test ;;
     *.home) echo /home/test ;;
@@ -56,7 +77,12 @@ nixos-generate-config() {
   mkdir -p "$tmp/mnt/etc/nixos"
   echo '{}' > "$tmp/mnt/etc/nixos/hardware-configuration.nix"
 }
-nixos-install() { echo "$*" > "$tmp/installed"; }
+nixos-install() {
+  if [[ $HOST == rwslaptop ]]; then
+    vendor_features_disabled "$tmp/mnt/etc/nixos/nix-config/modules/hosts/work-laptop/default.nix" || return 1
+  fi
+  echo "$*" > "$tmp/installed"
+}
 nixos-enter() { echo 1000; }
 install() {
   # The live ISO runs as root. Skip ownership changes in the test directory.
@@ -64,12 +90,14 @@ install() {
   elif [[ $3 == -o ]]; then cp "${@:8}"
   else command install "$@"; fi
 }
-for scenario in missing_key partition mounted swap offline bad_host late_mount replaced missing_part sata nvme; do
+for scenario in missing_key partition mounted swap offline bad_host vendor_config_drift late_mount replaced missing_part sata nvme; do
   echo "installer test: $scenario"
   rm -f "$tmp"/{cloned,partitioned,boot,root,installed,luks}
   rm -rf "${tmp:?}/mnt"
   disk=sda suffix='' host=gayming key="$tmp/key"
-  if [[ $scenario == nvme ]]; then disk=nvme0n1 suffix=p host=rwslaptop; fi
+  if [[ $scenario == nvme || $scenario == vendor_config_drift ]]; then
+    disk=nvme0n1 suffix=p host=rwslaptop
+  fi
   if [[ $scenario == missing_key ]]; then key="$tmp/missing"; fi
   set +e
   # shellcheck disable=SC1091
@@ -87,6 +115,9 @@ for scenario in missing_key partition mounted swap offline bad_host late_mount r
       [[ $(<"$tmp/root") == /dev/mapper/cryptroot ]]
       grep -Fq 'boot.initrd.luks.devices.cryptroot.device = "/dev/disk/by-uuid/test-uuid";' \
         "$tmp"/mnt/etc/nixos/nix-config/modules/hosts/*/hardware-configuration.nix ;;
+    vendor_config_drift)
+      [[ $status != 0 && ! -e $tmp/partitioned ]]
+      grep -Fq 'could not verify Citrix and DisplayLink are disabled' "$tmp/log" ;;
     missing_part) [[ $status != 0 && -e $tmp/partitioned && ! -e $tmp/boot ]] ;;
     *) [[ $status != 0 && ! -e $tmp/partitioned ]] ;;
   esac
