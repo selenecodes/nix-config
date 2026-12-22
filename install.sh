@@ -132,8 +132,11 @@ if [[ $HOST == rwslaptop ]]; then
   info "Disabling Citrix and DisplayLink for the initial laptop install..."
   LAPTOP_CONFIG="$REPO/modules/hosts/$HOST_DIRECTORY/default.nix"
   # Modify the tracked file so the staged flake and installed checkout agree.
-  sed -i -E 's/^([[:space:]]*(citrix|displaylink)\.enable[[:space:]]*=[[:space:]]*)true([[:space:]]*;)/\1false\3/' \
-    "$LAPTOP_CONFIG" || die "could not prepare the laptop configuration"
+  if ! sed -E 's/^([[:space:]]*(citrix|displaylink)\.enable[[:space:]]*=[[:space:]]*)true([[:space:]]*;)/\1false\3/' \
+    "$LAPTOP_CONFIG" > "$STAGING/laptop-config.nix" ||
+    ! cat "$STAGING/laptop-config.nix" > "$LAPTOP_CONFIG"; then
+    die "could not prepare the laptop configuration"
+  fi
   [[ $(nix eval --json "$HOST_CONFIG" --apply \
     'config: !config.myConfig.citrix.enable && !config.myConfig.displaylink.enable') == true ]] ||
     die "could not verify Citrix and DisplayLink are disabled for the laptop install"

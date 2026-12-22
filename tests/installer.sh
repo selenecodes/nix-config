@@ -12,6 +12,17 @@ done
 sed -e '/^\[\[ \$EUID /d' -e "s|/run/nixos-installer|$tmp/nixos-installer|g; s|/mnt|$tmp/mnt|g" install.sh > "$tmp/install"
 printf 'AGE-SECRET-KEY-1%058d\n' 0 > "$tmp/key"
 
+# Reject in-place editing in the harness, even when GNU sed is on PATH.
+sed() {
+  local arg
+  for arg in "$@"; do
+    case "$arg" in
+      -i*|--in-place*) echo "installer test: avoid in-place sed" >&2; return 2 ;;
+    esac
+  done
+  command sed "$@"
+}
+
 lsblk() {
   case "$2" in
     TYPE,DISK-SEQ)
@@ -39,7 +50,9 @@ nix-shell() {
     local config="$REPO/modules/hosts/$HOST_DIRECTORY/default.nix"
     cp modules/hosts/work-laptop/default.nix "$config"
     if [[ $scenario == vendor_config_drift ]]; then
-      sed -i 's/citrix\.enable = true;/citrix = { enable = true; };/' "$config"
+      sed 's/citrix\.enable = true;/citrix = { enable = true; };/' "$config" > "$tmp/drifted-config" ||
+        return 1
+      cat "$tmp/drifted-config" > "$config" || return 1
       grep -Fq 'citrix = { enable = true; };' "$config" || return 1
     fi
   fi
@@ -117,7 +130,8 @@ for scenario in missing_key partition mounted swap offline bad_host vendor_confi
         "$tmp"/mnt/etc/nixos/nix-config/modules/hosts/*/hardware-configuration.nix ;;
     vendor_config_drift)
       [[ $status != 0 && ! -e $tmp/partitioned ]]
-      grep -Fq 'could not verify Citrix and DisplayLink are disabled' "$tmp/log" ;;
+      grep -Fq 'could not verify Citrix and DisplayLink are disabled' "$tmp/log" ||
+        { cat "$tmp/log"; exit 1; } ;;
     missing_part) [[ $status != 0 && -e $tmp/partitioned && ! -e $tmp/boot ]] ;;
     *) [[ $status != 0 && ! -e $tmp/partitioned ]] ;;
   esac
