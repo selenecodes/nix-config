@@ -2,7 +2,7 @@
 
 The framework turns `nixos.configurations` and `darwin.configurations` into flake outputs. It also projects the feature records from `repository.features` into each output.
 
-`modules.nix` defines feature records and validates their targets. `nixos.nix` and `darwin.nix` build the system configurations. `eval-modules.nix` adapts deferred modules to the NixOS and nix-darwin evaluators.
+`modules.nix` defines feature records and validates their targets. `nixos.nix` and `darwin.nix` build the system configurations. `eval-modules.nix` adapts deferred modules to the NixOS and nix-darwin evaluators. `formatter.nix` exposes Alejandra as the flake formatter for `nix fmt`.
 
 ## Repository invariants
 
