@@ -23,3 +23,16 @@ recovery media and review repository changes from a trusted device.
 For exceptions record the host, affected control, reason, owner, expiry and
 removal test in the change review. Never publish private key handles, PINs,
 hardware serial numbers, recovery codes or SOPS identities in this public repo.
+
+## Source and cache review
+
+Run `just security-pins` after updating inputs. Review the upstream owner and
+diff even when the new hash is valid. The check covers flake revisions and NAR
+hashes, literal Dockerfile FROM lines and line-oriented workflow uses entries.
+It does not parse arbitrary YAML or Nix expressions. Local Compose build tags,
+Homebrew, live Bifrost data, apt repositories and upstream Basalt builds need
+separate review. Do not treat these builds as fully reproducible.
+
+Only root is a trusted daemon user. Check remote builders and non-root cache
+workflows before switching. Keep the CUDA cache limited to gayming. Review
+`nix config show` after activation for effective settings and extra overrides.

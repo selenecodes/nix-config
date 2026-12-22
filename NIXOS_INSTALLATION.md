@@ -21,6 +21,8 @@ nix-shell -p git nano
 git clone https://github.com/selenecodes/nix-config.git
 ```
 
+Keep Git on PATH. Check out the reviewed commit before running the installer. The installed checkout starts in detached HEAD mode. Create a branch before committing local changes.
+
 ### Prepare `rwslaptop` without vendor downloads
 
 The checked-in laptop configuration enables Citrix and DisplayLink. Their
@@ -30,7 +32,7 @@ the archives after booting into the desktop.
 
 **The installer does not disable these features automatically or check for
 missing archives before erasing the disk.** Editing the initial clone's host
-configuration is not enough: `install.sh` stages a fresh clone in `/run` and copies it
+configuration is not enough: `install.sh` stages the exact local HEAD commit (excluding uncommitted edits) in `/run` and copies it
 to `/mnt/etc/nixos/nix-config` after formatting.
 
 Before running it for `rwslaptop`, open `nix-config/install.sh` with `nano`.

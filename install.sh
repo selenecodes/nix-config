@@ -124,7 +124,13 @@ install -m 0600 -- "$AGE_KEY_SOURCE" "$AGE_KEY_STAGED"
 
 info "Checking the repository and selected host before erasing $DISK..."
 REPO="$STAGING/nix-config"
-nix-shell -p git --run "git clone $FLAKE_URL $REPO"
+SOURCE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+REVISION=$(git -C "$SOURCE" rev-parse --verify HEAD)
+[[ $REVISION =~ ^[0-9a-f]{40}$ ]] || die "cannot resolve source commit"
+info "Staging installer commit $REVISION"
+git clone --no-local --no-checkout -- "$SOURCE" "$REPO"
+git -C "$REPO" checkout --detach "$REVISION"
+git -C "$REPO" remote set-url origin "$FLAKE_URL"
 HARDWARE_FILE="modules/hosts/$HOST_DIRECTORY/hardware-configuration.nix"
 [[ -f "$REPO/$HARDWARE_FILE" ]] || die "repository is missing $HARDWARE_FILE"
 HOST_CONFIG="$REPO#nixosConfigurations.${HOST}.config"

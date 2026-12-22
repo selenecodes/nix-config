@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 mkdir "$tmp/bin"
-for tool in grep mktemp rm install tail awk mkdir cp cat; do
+for tool in dirname grep mktemp rm install tail awk mkdir cp cat; do
   ln -s "$(command -v "$tool")" "$tmp/bin/$tool"
 done
 # shellcheck disable=SC2016
@@ -30,7 +30,11 @@ lsblk() {
     *) echo "test disk" ;;
   esac
 }
-nix-shell() {
+git() {
+  if [[ $3 == rev-parse ]]; then printf '%040d\n' 1; return; fi
+  if [[ $3 == checkout ]]; then [[ $5 == 0000000000000000000000000000000000000001 && $scenario != bad_revision ]]; return; fi
+  if [[ $3 == remote ]]; then return 0; fi
+  [[ $1 == clone && $2 == --no-local && $3 == --no-checkout ]] || return 1
   [[ $scenario != offline ]] || return 1
   echo cloned >> "$tmp/cloned"
   mkdir -p "$REPO/modules/hosts/$HOST_DIRECTORY"
@@ -64,7 +68,7 @@ install() {
   elif [[ $3 == -o ]]; then cp "${@:8}"
   else command install "$@"; fi
 }
-for scenario in missing_key partition mounted swap offline bad_host late_mount replaced missing_part sata nvme; do
+for scenario in missing_key partition mounted swap bad_revision offline bad_host late_mount replaced missing_part sata nvme; do
   echo "installer test: $scenario"
   rm -f "$tmp"/{cloned,partitioned,boot,root,installed,luks}
   rm -rf "${tmp:?}/mnt"

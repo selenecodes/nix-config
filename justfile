@@ -99,7 +99,7 @@ test-installer:
   bash tests/installer.sh
 
 # Run linting, formatting, and all test suites
-verify: check format-check lint test lint-python typecheck-python test-python test-installer
+verify: security-pins check format-check lint test lint-python typecheck-python test-python test-installer
 
 # Install the Git hooks
 install-hooks:
@@ -146,3 +146,7 @@ firmware-update:
 # Show declared security profiles and hardware dependencies
 security-inventory:
   python3 -m json.tool inventory/hosts.json
+
+security-pins:
+  python3 scripts/security/pins.py
+  python3 tests/pins.py
