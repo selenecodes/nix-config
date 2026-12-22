@@ -36,3 +36,5 @@ separate review. Do not treat these builds as fully reproducible.
 Only root is a trusted daemon user. Check remote builders and non-root cache
 workflows before switching. Keep the CUDA cache limited to gayming. Review
 `nix config show` after activation for effective settings and extra overrides.
+
+See [enrollment and recovery](enrollment.md) before enabling hardware policies.

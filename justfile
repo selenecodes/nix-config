@@ -150,3 +150,10 @@ security-inventory:
 security-pins:
   python3 scripts/security/pins.py
   python3 tests/pins.py
+
+# Enroll or test one physical key without changing login policy
+yubikey-enroll role slot:
+  bash scripts/security/yubikey.sh enroll "$1" "$2"
+
+yubikey-verify role slot:
+  bash scripts/security/yubikey.sh verify "$1" "$2"
