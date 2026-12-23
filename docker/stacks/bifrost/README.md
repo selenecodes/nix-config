@@ -93,6 +93,58 @@ The GitLab client PEM is independently managed at
 Azure CLI cache at `~/.azure` must be initialized with `az login` on each host.
 Neither is copied to the repository.
 
+On gayming, both belong to the `bifrost` user instead, whose home is
+`/var/lib/bifrost`. See [Rootless Podman](#rootless-podman-on-gayming).
+
+## Rootless Podman on gayming
+
+On hosts in `podmanHosts` (`modules/software/bifrost.nix`), the stack runs in
+rootless Podman as the system user `bifrost`. That user owns the decrypted
+secrets, the Azure login and the GitLab certificate, so programs that run as the
+primary user cannot read them. Clients still use `127.0.0.1:4000`.
+
+Set up a host once, after its first switch:
+
+```sh
+cd /
+sudo -u bifrost -H "$(command -v az)" login --use-device-code
+sudo install -D -o bifrost -g bifrost -m 0600 \
+  ~/certs/gitlab-at-rws-nl/git-rws-nl-mtls.pem \
+  /var/lib/bifrost/certs/gitlab-at-rws-nl/git-rws-nl-mtls.pem
+```
+
+The service retries every 30 seconds. The old Docker containers keep serving until
+both credentials are there. Then they are removed, and the new stack is built and
+started. The first build takes a few minutes, and the gateway is offline meanwhile.
+
+To keep the usage logs and dashboard settings, copy the old data volume once the new
+stack runs:
+
+```sh
+umask 077 # The copy may contain credentials.
+sudo systemctl stop bifrost-compose
+sudo docker run --rm --volume nix-bifrost_bifrost-data:/data:ro \
+  docker.io/library/alpine tar -C /data -c . > /tmp/bifrost-data.tar
+bifrost-podman volume import nix-bifrost_bifrost-data - < /tmp/bifrost-data.tar
+rm /tmp/bifrost-data.tar
+sudo systemctl start bifrost-compose
+```
+
+`bifrost-podman` runs Podman as the `bifrost` user, for example
+`bifrost-podman ps` or `bifrost-podman logs nix-bifrost`.
+
+To roll back, switch to the previous generation. Stopping the new service frees the
+port, and the old service starts the Docker containers with their own volume.
+
+Podman differs from Docker in three ways that this stack handles:
+
+- `start.py` builds the images with Podman, because Compose would start BuildKit
+  in a container.
+- Root inside a container is the `bifrost` user on the host, so Bifrost and the
+  GitLab sidecar run as `0:0`.
+- Containers reach the host at `169.254.1.2`. The egress policy allows that one
+  link-local address, and only for hostnames in the configuration.
+
 ## Runtime
 
 The system launcher starts the `nix-bifrost` Compose project on

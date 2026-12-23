@@ -15,6 +15,8 @@ HOST = re.compile(r"[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\Z")
 MAX_SPACE_OR_CONTROL = 32
 MAX_DNS_LABEL_LENGTH = 63
 MAX_PORT = 65535
+# Rootless Podman's address for the host, which only an operator can give a name.
+PODMAN_HOST_GATEWAY = "169.254.1.2"
 INTERNAL_GITLAB = "http://gitlab-mcp:8000/mcp"
 INTERNAL_HOSTS = frozenset(
     {
@@ -264,6 +266,7 @@ def render_squid_config(destinations: Iterable[tuple[str, int]]) -> str:
         "http_access deny manager",
         "acl allowed_methods method CONNECT GET POST PUT PATCH DELETE HEAD OPTIONS",
         "http_access deny !allowed_methods",
+        f"acl podman_host dst {PODMAN_HOST_GATEWAY}",
         "acl forbidden_addresses dst 0.0.0.0/8 127.0.0.0/8 169.254.0.0/16 ::1/128 fe80::/10",
     ]
     pairs = []
@@ -285,7 +288,7 @@ def render_squid_config(destinations: Iterable[tuple[str, int]]) -> str:
                 "acl configured_destination any-of " + " ".join(pairs),
                 # Deny unknown hosts before DNS lookup, including IP literals.
                 "http_access deny !configured_destination",
-                "http_access deny forbidden_addresses",
+                "http_access deny forbidden_addresses !podman_host",
                 "http_access allow configured_destination",
             ]
         )

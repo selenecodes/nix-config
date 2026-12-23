@@ -3,16 +3,20 @@
 # Home Manager writes the same ~/.config/containers files on Linux and macOS.
 # On macOS it also creates the Podman VM and keeps it running from launchd.
 #
-# Docker stays next to it for now: the Bifrost and Basalt services start their
-# containers through Docker (Docker Desktop on studio), and the Bifrost service
-# runs as the primary user through the docker group. The `docker` command keeps
-# pointing at Docker until those services move to Podman.
+# Bifrost runs on it on gayming, as its own user. Docker stays next to it for now:
+# Basalt and the other hosts' Bifrost still start their containers through Docker
+# (Docker Desktop on studio). The `docker` command keeps pointing at Docker until
+# those move to Podman.
 _: {
   repository.features = [
     {
       nixos = {
         targets = ["*"];
-        module = {config, ...}: {
+        module = {
+          config,
+          lib,
+          ...
+        }: {
           # The system half of rootless Podman: the setuid newuidmap/newgidmap
           # wrappers, /etc/containers defaults and the netavark network stack.
           # dockerCompat stays off because it conflicts with virtualisation.docker.
@@ -23,6 +27,17 @@ _: {
 
           # Rootless containers map their UIDs into these subordinate ranges.
           users.users.${config.myConfig.user.name}.autoSubUidGidRange = true;
+
+          # autoPrune only cleans root's containers. This does the same for every user.
+          systemd.user.services.podman-user-prune = {
+            description = "Prune this user's Podman resources";
+            unitConfig.ConditionUser = "!root";
+            serviceConfig = {
+              Type = "oneshot";
+              ExecStart = "${lib.getExe config.virtualisation.podman.package} system prune --force";
+            };
+            startAt = "weekly";
+          };
         };
       };
       homeManager = {

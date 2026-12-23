@@ -40,6 +40,11 @@
       expected = true;
     };
   };
+  # gayming runs Bifrost as its own user, so the primary user cannot read its credentials.
+  bifrostUserFor = host: primaryUser:
+    if host.config.networking.hostName == "gayming"
+    then "bifrost"
+    else primaryUser;
   bifrostUserTestsForHost = platform: host: let
     username = "bifrost-test";
     home =
@@ -68,11 +73,11 @@
       };
       expected = {
         keyFile = "${home}/.config/sops/age/keys.txt";
-        owners = [username];
+        owners = [(bifrostUserFor host username)];
         runtime =
           if platform == "darwin"
           then "${home}/Library/Logs/bifrost-compose.out.log"
-          else username;
+          else bifrostUserFor host username;
       };
     };
   };
@@ -147,8 +152,8 @@ in {
           secrets = builtins.attrNames host.config.sops.secrets;
         };
         expected = {
-          user = "selene";
-          docker = ["docker.service"];
+          user = bifrostUserFor host "selene";
+          docker = lib.optional (host.config.networking.hostName != "gayming") "docker.service";
           secrets = ["BIFROST_ADMIN_PASSWORD" "GITLAB_PAT" "SIGRID_MCP_TOKEN"];
         };
       };

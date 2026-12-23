@@ -260,3 +260,67 @@ def test_modified_mount_forces_recreation(
     (host / ".local/share/bifrost-compose/config.json").write_text("modified")
     launcher.main()
     assert "--force-recreate" in docker.call_args.args[0]
+
+
+@pytest.fixture
+def podman(docker: Mock, monkeypatch: pytest.MonkeyPatch) -> Mock:
+    """
+    Answer as rootless Podman behind the Docker client.
+
+    Returns
+    -------
+    The mock replacing process launches.
+    """
+    rendered = {
+        "services": {
+            "init": {
+                "image": "local/a:1",
+                "build": {"context": "/s", "dockerfile": "a"},
+            },
+            "main": {
+                "image": "local/a:1",
+                "build": {"context": "/s", "dockerfile": "a"},
+            },
+            "proxy": {
+                "image": "local/b:1",
+                "build": {"context": "/s", "dockerfile": "b"},
+            },
+            "stock": {"image": "docker.io/library/nginx"},
+        }
+    }
+    info = {"ServerVersion": "6.2.1", "OperatingSystem": "nixos"}
+
+    def run(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        output = rendered if "config" in command else info
+        return subprocess.CompletedProcess(command, 0, json.dumps(output))
+
+    docker.side_effect = run
+    monkeypatch.setenv("BIFROST_PODMAN", "/podman")
+    return docker
+
+
+@pytest.mark.usefixtures("host")
+def test_podman_builds_images_itself(launcher: ModuleType, podman: Mock) -> None:
+    """Build each image once with Podman and start Compose without building."""
+    launcher.main()
+    commands = [call.args[0] for call in podman.call_args_list]
+    builds = [command for command in commands if command[0] == "/podman"]
+    assert [command[command.index("--tag") + 1] for command in builds] == [
+        "local/a:1",
+        "local/b:1",
+    ]
+    assert "--no-build" in commands[-1]
+    assert "--build" not in commands[-1]
+    assert podman.call_args.kwargs["env"]["BIFROST_USER"] == "0:0"
+
+
+@pytest.mark.usefixtures("host")
+def test_podman_never_sees_secrets_while_building(
+    launcher: ModuleType, podman: Mock
+) -> None:
+    """Pass credentials only to the final Compose command, never to the builds."""
+    launcher.main()
+    *others, final = podman.call_args_list
+    assert final.kwargs["env"]["GITLAB_PAT"] == "synthetic-GITLAB_PAT"
+    assert all("env" not in call.kwargs for call in others)
+    assert all("--no-interpolate" in c.args[0] for c in others if "config" in c.args[0])
