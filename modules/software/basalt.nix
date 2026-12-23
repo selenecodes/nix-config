@@ -24,7 +24,18 @@ in {
             rev = revision;
             hash = "sha256-x4cCE8T8C13PKCt4gOZmBbxKDfA55zF1TNbyYe9SDRQ=";
           };
-          image = "local/basalt:${revision}-cuda13.0.2-${model.basalt.architecture}";
+          cudaVersion = "13.0.2";
+          # Basalt's Dockerfile picks its base images by tag. Build from these exact images instead.
+          # When changing cudaVersion, look up both digests with:
+          #   docker buildx imagetools inspect nvcr.io/nvidia/cuda:<version>-devel-ubuntu24.04
+          baseImages = {
+            "nvcr.io/nvidia/cuda:${cudaVersion}-devel-ubuntu24.04" = "sha256:5dc1bca23d05bd37b011be68ec470c03b403a5da07ec3a86e41af9470e9d0cc6";
+            "nvcr.io/nvidia/cuda:${cudaVersion}-runtime-ubuntu24.04" = "sha256:6a0e31b59e70890446f2c17356d6efc0d54260090a8c63d6ca7c2ad049db95d2";
+          };
+          pinnedImages = lib.mapAttrsToList (name: digest: "${name}=docker-image://${name}@${digest}") baseImages;
+          # Part of the tag, so changing a digest rebuilds the image.
+          pinId = builtins.substring 0 8 (builtins.hashString "sha256" (toString pinnedImages));
+          image = "local/basalt:${revision}-cuda${cudaVersion}-${pinId}-${model.basalt.architecture}";
           modelDirectory = "/var/lib/basalt/models/${model.basalt.revision}";
           modelPath = "${modelDirectory}/${model.basalt.file}";
           modelUrl = "https://huggingface.co/${model.providerModel}/resolve/${model.basalt.revision}/${model.basalt.file}";
@@ -144,7 +155,8 @@ in {
                 };
                 script = ''
                   if ! ${pkgs.docker}/bin/docker image inspect ${lib.escapeShellArg image} > /dev/null 2>&1; then
-                    ${pkgs.docker}/bin/docker build --build-arg CUDA_TAG=13.0.2 --build-arg BASALT_MODELS=${model.basalt.architecture} \
+                    ${pkgs.docker}/bin/docker build --build-arg CUDA_TAG=${cudaVersion} --build-arg BASALT_MODELS=${model.basalt.architecture} \
+                      ${lib.concatMapStringsSep " " (pin: "--build-context ${lib.escapeShellArg pin}") pinnedImages} \
                       --tag ${lib.escapeShellArg image} ${source}
                   fi
                   ${pkgs.coreutils}/bin/mkdir -p ${lib.escapeShellArg modelDirectory}

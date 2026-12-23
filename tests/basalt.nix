@@ -115,6 +115,12 @@ in {
     ];
     expected = true;
   };
+  testBaseImagesArePinnedByDigest = {
+    expr = map (stage:
+      builtins.match ".*--build-context '?nvcr.io/nvidia/cuda:13.0.2-${stage}-ubuntu24.04=docker-image://nvcr.io/nvidia/cuda:13.0.2-${stage}-ubuntu24.04@sha256:[0-9a-f]{64}'? .*" (lib.replaceStrings ["\n"] [" "] services.basalt-prepare.script)
+      != null) ["devel" "runtime"];
+    expected = [true true];
+  };
   testServingMemoryAndReasoningSettings = {
     expr = {
       args = container.cmd;
