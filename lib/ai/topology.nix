@@ -3,7 +3,7 @@ let
   basaltPort = 8000;
   basaltUrl = "http://${basaltHost}:${toString basaltPort}";
 in {
-  # Home LAN address for clients on other machines.
+  # Home LAN address that studio uses for SSH.
   gayming.address = "10.10.50.10";
 
   # Home LAN address that may open SSH connections to gayming.

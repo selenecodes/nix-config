@@ -18,7 +18,9 @@ The Nix-managed Bifrost gateway serves `basalt/muse-glimmer-1.5:30b` (Muse Glimm
 model) through its existing
 API. Bifrost sends Basalt requests to `http://gayming:8000`. On this desktop the gateway's
 egress proxy resolves `gayming` through Docker's host gateway, even away from
-home. The laptop and Mac use the desktop's home address (`10.10.50.10`). The first connection starts the engine.
+home. The first connection starts the engine. Only this desktop can use Basalt: the
+firewall blocks other devices, and Bifrost on the laptop and Mac sends subagents
+straight to `azure/gpt-6-luna`.
 Run `basalt-start` to load it ahead of time and wait for readiness. In either
 case the proxy stops the container after 15 minutes without connections.
 The listener stays available for the next request. Desktop login and

@@ -11,7 +11,26 @@
   topology = import ../../lib/ai/topology.nix;
   catalog = import ../../lib/ai {inherit lib;};
   baseSettings = lib.importJSON (stack + "/docker/bifrost/config.json");
-  composeSettings = baseSettings // {providers = baseSettings.providers // catalog.bifrost.providers;};
+  basaltSettings = baseSettings // {providers = baseSettings.providers // catalog.bifrost.providers;};
+  # Hosts that cannot reach Basalt send subagents straight to the fallback model.
+  remoteSettings = lib.recursiveUpdate baseSettings {
+    governance.routing_rules =
+      map (rule: let
+        fallback = lib.splitString "/" (builtins.head rule.fallbacks);
+      in
+        rule
+        // {
+          targets = [
+            {
+              provider = builtins.head fallback;
+              model = lib.concatStringsSep "/" (builtins.tail fallback);
+              weight = 1.0;
+            }
+          ];
+          fallbacks = builtins.tail rule.fallbacks;
+        })
+      baseSettings.governance.routing_rules;
+  };
   secretNames = lib.importJSON (stack + "/credentials.json");
 
   # Everything that differs between NixOS and nix-darwin lives here.
@@ -95,20 +114,21 @@
     user = config.users.users.${config.myConfig.user.name};
     inherit (user) home;
 
-    # Docker's host gateway follows the local machine across network changes.
-    basaltAddress =
-      if platform == "linux" && config.networking.hostName == topology.basalt.host
-      then "host-gateway"
-      else topology.gayming.address;
-
-    bifrostConfig = pkgs.writeText "bifrost-compose-config.json" (builtins.toJSON composeSettings);
+    # Basalt only serves the machine it runs on.
+    servesBasalt = platform == "linux" && config.networking.hostName == topology.basalt.host;
+    bifrostConfig = pkgs.writeText "bifrost-compose-config.json" (builtins.toJSON (
+      if servesBasalt
+      then basaltSettings
+      else remoteSettings
+    ));
 
     # The system's sops module writes secrets under /run/secrets, never the store.
     secretPaths = map (name: config.sops.secrets.${name}.path) secretNames;
 
     start = pkgs.writeShellScript "start-${serviceName}" ''
       export HOME=${lib.escapeShellArg home}
-      export BASALT_ADDRESS=${lib.escapeShellArg basaltAddress}
+      # Docker's host gateway follows the local machine across network changes.
+      export BASALT_ADDRESS=host-gateway
       export BIFROST_DOCKER=${lib.escapeShellArg (p.docker pkgs)}
       ${p.preStart}
       exec ${lib.getExe pkgs.python3} ${lib.escapeShellArgs ([

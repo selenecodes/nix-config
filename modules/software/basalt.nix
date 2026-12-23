@@ -63,7 +63,8 @@ in {
               }) [startCommand stopCommand];
             }
           ];
-          networking.firewall.allowedTCPPorts = [port];
+          # Only containers on this host, such as Bifrost, can reach Basalt.
+          networking.firewall.extraInputRules = ''iifname "br-*" tcp dport ${toString port} accept'';
           virtualisation.oci-containers.containers.basalt = {
             inherit image;
             autoStart = false;

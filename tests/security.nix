@@ -28,14 +28,18 @@ in {
       "kernel.yama.ptrace_scope" = 1;
     };
   };
-  testOnlyBasaltIsOpenToTheLan = {
+  testNothingIsOpenToTheLan = {
     expr = lib.getAttrs ["allowedTCPPorts" "allowedTCPPortRanges" "allowedUDPPorts" "allowedUDPPortRanges"] config.networking.firewall;
     expected = {
-      allowedTCPPorts = [topology.basalt.port];
+      allowedTCPPorts = [];
       allowedTCPPortRanges = [];
       allowedUDPPorts = [];
       allowedUDPPortRanges = [];
     };
+  };
+  testOnlyLocalContainersReachBasalt = {
+    expr = builtins.filter (lib.hasInfix "dport ${toString topology.basalt.port} ") (lib.splitString "\n" config.networking.firewall.extraInputRules);
+    expected = [''iifname "br-*" tcp dport ${toString topology.basalt.port} accept''];
   };
   testSshIsLimitedToStudioAndTailscale = {
     expr = {
