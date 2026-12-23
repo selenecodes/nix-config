@@ -18,6 +18,10 @@ in {
       "${pkgs.networkmanager}/bin/nm-online -q"
     ];
 
+    # Bifrost and Basalt still start Docker and wait for connectivity in the
+    # background. Don't make multi-user.target wait for DHCP via Docker too.
+    virtualisation.docker.enableOnBoot = false;
+
     systemd.services.wake-on-lan = {
       description = "Enable wake on LAN";
       wantedBy = ["multi-user.target"];
