@@ -3,7 +3,7 @@
   topology = import ../lib/ai/topology.nix;
   feature = builtins.head (import ../modules/software/basalt.nix {inherit lib;}).repository.features;
   pkgs =
-    (lib.genAttrs ["docker" "coreutils" "curl" "bash" "socat" "systemd" "jq"] (name: "/pkgs/${name}"))
+    (lib.genAttrs ["docker" "coreutils" "curl" "bash" "socat" "systemd" "jq" "docker-client"] (name: "/pkgs/${name}"))
     // {
       fetchFromGitHub = _: "/basalt-source";
       writeShellScript = _: text: text;
@@ -28,6 +28,15 @@
     bifrostFeature.nixos.module {
       config = {
         networking = {inherit hostName;};
+        virtualisation = {
+          docker.enable = true;
+          podman.package = {
+            type = "derivation";
+            outPath = "/pkgs/podman";
+            name = "podman";
+            meta.mainProgram = "podman";
+          };
+        };
         myConfig.user.name = "test";
         users.users.test = {
           name = "test";

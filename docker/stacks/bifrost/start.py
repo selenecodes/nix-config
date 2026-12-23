@@ -12,21 +12,24 @@ from time import sleep
 MINIMUM_DOCKER_MAJOR = 28
 
 
-def _runtime_user(info: dict[str, str]) -> str:
+def _runtime_user(info: dict[str, str], *, rootless: bool = False) -> str:
     """
-    Select the launcher user's identity, or root inside Docker Desktop.
+    Select the launcher user's identity, or root where that maps to the user.
 
     Parameters
     ----------
     info
         Docker daemon information, including its operating system.
+    rootless
+        Whether rootless Podman runs the containers. Root inside them is the
+        launcher user on the host.
 
     Returns
     -------
     str
         Numeric UID:GID for the application containers.
     """
-    if "Docker Desktop" in info["OperatingSystem"]:
+    if rootless or "Docker Desktop" in info["OperatingSystem"]:
         return "0:0"
     return f"{os.getuid()}:{os.getgid()}"
 
@@ -147,9 +150,9 @@ def _prepare_config(home: Path, source: Path) -> tuple[Path, Path, bytes, bool]:
     return mounted_config, applied_config, digest, config_changed
 
 
-def _wait_for_docker(docker: str) -> str:
+def _wait_for_docker(docker: str, *, rootless: bool) -> str:
     """
-    Wait for a supported Docker daemon.
+    Wait for a supported Docker daemon or rootless Podman.
 
     Returns
     -------
@@ -169,14 +172,99 @@ def _wait_for_docker(docker: str) -> str:
         )
         if info.returncode == 0:
             daemon = json.loads(info.stdout)
+            # Podman reports its own version, and isolates internal networks itself.
             major = int(daemon["ServerVersion"].split(".", 1)[0])
-            if major < MINIMUM_DOCKER_MAJOR:
+            if not rootless and major < MINIMUM_DOCKER_MAJOR:
                 message = "This proxy requires Docker Engine 28 or newer"
                 raise RuntimeError(message)
-            return _runtime_user(daemon)
+            return _runtime_user(daemon, rootless=rootless)
         sleep(2)
     message = "Docker daemon did not become ready"
     raise RuntimeError(message)
+
+
+def _build_with_podman(podman: str, compose_command: list[str]) -> None:
+    """
+    Build the images with Podman, because Compose would start BuildKit inside it.
+
+    Parameters
+    ----------
+    podman
+        Podman executable.
+    compose_command
+        Compose command up to, but not including, its subcommand.
+    """
+    # Without interpolation, the output contains variable names and no credentials.
+    rendered = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] -- Fixed Compose arguments; no shell.
+        [*compose_command, "config", "--no-interpolate", "--format", "json"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    services = json.loads(rendered.stdout)["services"].values()
+    builds = {
+        service["image"]: service["build"] for service in services if "build" in service
+    }
+    for image, build in builds.items():
+        context = Path(build["context"])
+        subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] -- Operator-selected Podman path.
+            [
+                podman,
+                "--remote",
+                "build",
+                "--file",
+                str(context / build["dockerfile"]),
+                "--tag",
+                image,
+                str(context),
+            ],
+            check=True,
+        )
+
+
+def _deploy(
+    compose: str, environment: dict[str, str], podman: str | None, *, recreate: bool
+) -> None:
+    """
+    Build the images and start the Compose project.
+
+    Parameters
+    ----------
+    compose
+        Path to the Compose file.
+    environment
+        Environment for Compose, including the credentials.
+    podman
+        Podman executable, or None to let Docker build the images.
+    recreate
+        Whether running containers must be replaced.
+    """
+    # Do not pass secrets as arguments or run `docker compose config` into logs.
+    compose_command = [
+        environment["BIFROST_DOCKER"],
+        "compose",
+        "--project-directory",
+        str(Path(compose).parent),
+        "-f",
+        compose,
+    ]
+    if podman is not None:
+        _build_with_podman(podman, compose_command)
+    command = [
+        *compose_command,
+        "up",
+        "-d",
+        "--build" if podman is None else "--no-build",
+        "--remove-orphans",
+        "--wait",
+    ]
+    if recreate:
+        command.append("--force-recreate")
+    subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] -- Fixed Compose arguments; no shell.
+        command,
+        env=environment,
+        check=True,
+    )
 
 
 def _credential_names(paths: list[str]) -> list[str]:
@@ -221,36 +309,18 @@ def main() -> None:
         Path(config),
     )
     docker = os.environ.get("BIFROST_DOCKER", "/usr/local/bin/docker")
+    podman = os.environ.get("BIFROST_PODMAN")
     environment.update(
         BIFROST_PORT=port,
         BIFROST_CONFIG_HOST=str(mounted_config),
         GITLAB_CLIENT_CERT_HOST=str(cert),
         AZURE_CONFIG_HOST_DIR=str(azure),
         HOME=str(home),
-        BIFROST_USER=_wait_for_docker(docker),
+        BIFROST_DOCKER=docker,
+        BIFROST_USER=_wait_for_docker(docker, rootless=podman is not None),
     )
 
-    # Do not pass secrets as arguments or run `docker compose config` into logs.
-    command = [
-        docker,
-        "compose",
-        "--project-directory",
-        str(Path(compose).parent),
-        "-f",
-        compose,
-        "up",
-        "-d",
-        "--build",
-        "--remove-orphans",
-        "--wait",
-    ]
-    if config_changed:
-        command.append("--force-recreate")
-    subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] -- Fixed Compose arguments; no shell.
-        command,
-        env=environment,
-        check=True,
-    )
+    _deploy(compose, environment, podman, recreate=config_changed)
     if config_changed:
         _atomic_write(applied_config, digest, 0o600)
 

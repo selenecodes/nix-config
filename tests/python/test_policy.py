@@ -151,6 +151,14 @@ def test_render_default_deny(policy: ModuleType) -> None:
     assert "configured_destination" not in policy.render_squid_config(set())
 
 
+def test_render_allows_only_podman_host_address(policy: ModuleType) -> None:
+    """Reach Basalt on a Podman host without opening other link-local addresses."""
+    rendered = policy.render_squid_config({("gayming", 8000)})
+    assert "acl podman_host dst 169.254.1.2\n" in rendered
+    assert "169.254.0.0/16" in rendered
+    assert "http_access deny forbidden_addresses !podman_host" in rendered
+
+
 def test_render_rejects_noncanonical_host(policy: ModuleType) -> None:
     """Do not allow noncanonical destinations to bypass endpoint validation."""
     with pytest.raises(ValueError, match="Noncanonical"):

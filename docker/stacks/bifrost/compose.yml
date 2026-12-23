@@ -13,6 +13,9 @@ x-runtime-security: &runtime-security
   read_only: true
   cap_drop: [ALL]
   security_opt: [no-new-privileges:true]
+  # A crash must not write credentials to disk.
+  ulimits:
+    core: 0
   tmpfs:
     - /tmp:mode=1777
 
@@ -57,7 +60,7 @@ services:
     networks:
       - bifrost
       - gitlab-mcp
-    # Docker resolves local service names; external DNS forwarding is disabled.
+    # Docker and Podman resolve local service names; external DNS forwarding is disabled.
     dns: [127.0.0.1]
     dns_opt: [timeout:1, attempts:1]
     environment:
@@ -155,7 +158,8 @@ services:
       - egress
     tmpfs:
       - /tmp:mode=1777
-      - /run/egress:uid=13,gid=13,mode=0700
+      # Podman refuses uid= and gid= here. Only Squid runs in this container.
+      - /run/egress:mode=1777
     volumes:
       - type: bind
         source: ${BIFROST_CONFIG_HOST:-./docker/bifrost/config.json}
@@ -203,6 +207,7 @@ networks:
     driver: bridge
     internal: true
     # Requires Docker Engine 28+: do not expose the host's bridge gateway.
+    # Rootless Podman ignores this and does not need it: its bridges are not on the host.
     driver_opts:
       com.docker.network.bridge.gateway_mode_ipv4: isolated
     enable_ipv6: false

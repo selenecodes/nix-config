@@ -44,6 +44,23 @@ in {
       ''iifname "br-*" tcp dport ${toString topology.basalt.port} accept''
     ];
   };
+  testBifrostRunsAsAnUnprivilegedUser = {
+    expr = let
+      user = config.users.users.bifrost;
+    in {
+      inherit (user) extraGroups homeMode isSystemUser linger;
+      service = config.systemd.services.bifrost-compose.serviceConfig.User;
+      secrets = lib.unique (map (secret: "${secret.owner} ${secret.mode}") (builtins.attrValues config.sops.secrets));
+    };
+    expected = {
+      extraGroups = [];
+      homeMode = "0700";
+      isSystemUser = true;
+      linger = true;
+      service = "bifrost";
+      secrets = ["bifrost 0400"];
+    };
+  };
   testSshIsLimitedToHomeAndTailscale = {
     expr = {
       tailscale = config.networking.firewall.interfaces.tailscale0.allowedTCPPorts;
