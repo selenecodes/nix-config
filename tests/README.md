@@ -33,7 +33,7 @@ nix-unit --flake ".#tests.$(nix eval --impure --raw --expr builtins.currentSyste
 - `feature-targeting.nix`: target selection and invalid target declarations.
 - `configurations.nix`: output-name uniqueness, host evaluation, Docker, and Zsh.
 - `displaylink.nix`: the laptop's DisplayLink service and kernel-package pairing.
-- `security.nix`: kernel hardening on gayming.
+- `security.nix`: kernel hardening and open ports.
 - `structure.nix`: repository layout and shared Caelestia targeting.
 
 Register new groups in `default.nix`. Name test attributes with a `test` prefix.

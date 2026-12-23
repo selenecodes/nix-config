@@ -6,6 +6,9 @@ in {
   # Home LAN address for clients on other machines.
   gayming.address = "10.10.50.10";
 
+  # Home LAN address that may open SSH connections to gayming.
+  studio.address = "10.10.60.10";
+
   bifrost = rec {
     url = "http://127.0.0.1:4000";
     baseUrl = "${url}/v1";
