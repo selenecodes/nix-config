@@ -177,6 +177,11 @@ _: {
               # Only root can read the kernel log.
               # See: https://docs.kernel.org/admin-guide/sysctl/kernel.html#dmesg-restrict
               "kernel.dmesg_restrict" = 1;
+              # Only root can use io_uring, a fast way to read and write files and network data.
+              # Limited because it has had many kernel bugs. Programs fall back to slower calls. Remove
+              # this if one does not.
+              # See: https://docs.kernel.org/admin-guide/sysctl/kernel.html#io-uring-disabled
+              "kernel.io_uring_disabled" = 1;
               # Hide kernel memory addresses from everyone, including root.
               # See: https://docs.kernel.org/admin-guide/sysctl/kernel.html#kptr-restrict
               "kernel.kptr_restrict" = 2;
