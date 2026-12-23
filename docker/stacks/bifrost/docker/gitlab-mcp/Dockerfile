@@ -3,9 +3,10 @@ FROM python:3.15.3-slim-bookworm@sha256:d774b04182cb28e408cc2857045ca7de23fcd4e8
 
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+# Node 26 needs libatomic1, which the Python image does not include.
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates \
+    && apt-get install -y --no-install-recommends ca-certificates libatomic1 \
     && rm -rf /var/lib/apt/lists/*
 # Lockfiles pin the full dependency tree; this container holds the GitLab credentials.
 COPY docker/gitlab-mcp/package.json docker/gitlab-mcp/package-lock.json /opt/supergateway/
