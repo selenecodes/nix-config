@@ -40,6 +40,11 @@ _: {
             # Blocked because this host has no ATM card, so it is only extra code to attack.
             # See: https://docs.kernel.org/networking/atm.html
             "atm"
+            # Multiplexing for GSM modems on a serial port.
+            # Blocked because this host has no such modem, and a bug in it let local users become
+            # root (CVE-2023-6546).
+            # See: https://docs.kernel.org/driver-api/tty/n_gsm.html
+            "n_gsm"
             # HDLC framing for synchronous serial adapters.
             # Blocked because this host has no such adapter, and a bug in it let local users
             # become root (CVE-2017-2636).
@@ -81,6 +86,22 @@ _: {
             # Blocked because this host has no raw flash chips, so it is only extra code to attack.
             # See: https://github.com/torvalds/linux/blob/v7.3/fs/jffs2/Kconfig
             "jffs2"
+            # Disks from the Minix operating system.
+            # Blocked because nothing here uses it, for the same reason as cramfs.
+            # See: https://github.com/torvalds/linux/blob/v7.3/fs/minix/Kconfig
+            "minix"
+            # Disks from QNX 4, an operating system for embedded devices.
+            # Blocked because nothing here uses it, for the same reason as cramfs.
+            # See: https://github.com/torvalds/linux/blob/v7.3/fs/qnx4/Kconfig
+            "qnx4"
+            # Disks from QNX 6.
+            # Blocked because nothing here uses it, for the same reason as cramfs.
+            # See: https://docs.kernel.org/filesystems/qnx6.html
+            "qnx6"
+            # Disks from BSD and older Unix systems. This is not the UFS flash storage in phones.
+            # Blocked because nothing here uses it, for the same reason as cramfs.
+            # See: https://docs.kernel.org/admin-guide/ufs.html
+            "ufs"
             # SMB file server inside the kernel. Mounting SMB shares uses cifs instead.
             # Blocked because this host shares no folders, and a bug in a file server inside the
             # kernel exposes the whole system (for example CVE-2022-47939).
