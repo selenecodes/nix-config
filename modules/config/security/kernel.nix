@@ -17,8 +17,12 @@ _: {
             # ====================================
             # Kernel crypto for user space
             # ====================================
+            # algif_hash and algif_skcipher are part of the same interface, but Bluetooth (BlueZ)
+            # still needs them. Block them too once BlueZ does its own crypto. Until then, Linux 7.3
+            # limits which algorithms they offer.
+            # See: https://docs.kernel.org/admin-guide/sysctl/crypto.html#af-alg-restrict
+
             # Authenticated encryption through AF_ALG sockets.
-            # algif_hash and algif_skcipher stay available: BlueZ and cryptsetup use them.
             # Blocked because the kernel developers call AF_ALG insecure and deprecated, and it
             # keeps getting vulnerabilities. Programs use their own crypto libraries instead.
             # See: https://docs.kernel.org/crypto/userspace-if.html
@@ -104,6 +108,8 @@ _: {
             extraModprobeConfig =
               lib.concatMapStrings (name: "install ${name} ${pkgs.coreutils}/bin/false\n") blockedModules
               # Virtual machines cannot run virtual machines of their own.
+              # Off because nothing here needs it, and a bug in it let a virtual machine get
+              # around the host's protections (CVE-2021-29657).
               # See: https://docs.kernel.org/virt/kvm/x86/running-nested-guests.html
               + "options kvm_amd nested=0\n";
 
