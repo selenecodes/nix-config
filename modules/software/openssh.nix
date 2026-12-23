@@ -11,10 +11,18 @@ in
     repository.features = [
       {
         nixos = {
-          targets = ["*"];
+          # The laptop accepts no SSH connections.
+          targets = ["gayming"];
           module = {config, ...}: {
+            # Only devices at home and on the tailnet can reach SSH. The SSH key decides who gets in.
+            networking.firewall = {
+              interfaces.${config.services.tailscale.interfaceName}.allowedTCPPorts = [22];
+              extraInputRules = "ip saddr ${topology.homeNetwork} tcp dport 22 accept";
+            };
+
             services.openssh = {
               enable = true;
+              openFirewall = false;
               settings = {
                 PasswordAuthentication = false;
                 KbdInteractiveAuthentication = false;
