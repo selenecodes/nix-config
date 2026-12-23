@@ -46,9 +46,6 @@ in {
                 # Only applies to model IDs Claude Code doesn't recognize (the Azure
                 # rows), which it would otherwise treat as 1M. Bifrost reports 922K.
                 CLAUDE_CODE_MAX_CONTEXT_TOKENS = toString topology.bifrost.azureContextLimit;
-                CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
-                CLAUDE_CODE_ENABLE_TELEMETRY = "0";
-                DISABLE_TELEMETRY = "1";
                 DISABLE_ERROR_REPORTING = "1";
                 CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS = "1";
               };
