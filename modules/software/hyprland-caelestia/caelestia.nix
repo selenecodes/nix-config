@@ -138,7 +138,6 @@
         home.packages = with pkgs;
           [
             adw-gtk3
-            bluez
             cava
             ddcutil
             fastfetch

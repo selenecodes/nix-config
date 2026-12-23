@@ -22,6 +22,9 @@ in {
     # background. Don't make multi-user.target wait for DHCP via Docker too.
     virtualisation.docker.enableOnBoot = false;
 
+    # Give the MT7922 and headphones time to resume before BlueZ reconnects.
+    hardware.bluetooth.settings.Policy.ResumeDelay = 5;
+
     systemd.services.wake-on-lan = {
       description = "Enable wake on LAN";
       wantedBy = ["multi-user.target"];
