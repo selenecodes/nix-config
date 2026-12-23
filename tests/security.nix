@@ -21,8 +21,9 @@ in {
     expected = true;
   };
   testKernelSysctls = {
-    expr = lib.getAttrs ["kernel.kptr_restrict" "kernel.unprivileged_bpf_disabled" "kernel.yama.ptrace_scope"] config.boot.kernel.sysctl;
+    expr = lib.getAttrs ["dev.tty.ldisc_autoload" "kernel.kptr_restrict" "kernel.unprivileged_bpf_disabled" "kernel.yama.ptrace_scope"] config.boot.kernel.sysctl;
     expected = {
+      "dev.tty.ldisc_autoload" = 0;
       "kernel.kptr_restrict" = 2;
       "kernel.unprivileged_bpf_disabled" = 1;
       "kernel.yama.ptrace_scope" = 1;

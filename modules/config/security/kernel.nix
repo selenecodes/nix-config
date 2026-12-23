@@ -189,6 +189,14 @@ _: {
               "kernel.yama.ptrace_scope" = 1;
 
               # ====================================
+              # Terminals
+              # ====================================
+              # Only root can load line disciplines, the drivers that programs attach to serial lines
+              # and terminals. The normal terminal driver is built in and keeps working.
+              # See: https://github.com/torvalds/linux/blob/v7.3/drivers/tty/Kconfig
+              "dev.tty.ldisc_autoload" = 0;
+
+              # ====================================
               # BPF
               # ====================================
               # Only privileged programs can load BPF. Stays set until the next reboot.
