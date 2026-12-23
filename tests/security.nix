@@ -44,14 +44,14 @@ in {
       ''iifname "br-*" tcp dport ${toString topology.basalt.port} accept''
     ];
   };
-  testSshIsLimitedToStudioAndTailscale = {
+  testSshIsLimitedToHomeAndTailscale = {
     expr = {
       tailscale = config.networking.firewall.interfaces.tailscale0.allowedTCPPorts;
-      studio = lib.hasInfix "ip saddr ${topology.studio.address} tcp dport 22 accept" config.networking.firewall.extraInputRules;
+      home = lib.hasInfix "ip saddr ${topology.homeNetwork} tcp dport 22 accept" config.networking.firewall.extraInputRules;
     };
     expected = {
       tailscale = [22];
-      studio = true;
+      home = true;
     };
   };
   testLaptopAcceptsNoConnections = {

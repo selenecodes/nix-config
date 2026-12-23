@@ -14,10 +14,10 @@ in
           # The laptop accepts no SSH connections.
           targets = ["gayming"];
           module = {config, ...}: {
-            # Only studio and devices on the tailnet can reach SSH.
+            # Only devices at home and on the tailnet can reach SSH. The SSH key decides who gets in.
             networking.firewall = {
               interfaces.${config.services.tailscale.interfaceName}.allowedTCPPorts = [22];
-              extraInputRules = "ip saddr ${topology.studio.address} tcp dport 22 accept";
+              extraInputRules = "ip saddr ${topology.homeNetwork} tcp dport 22 accept";
             };
 
             services.openssh = {
