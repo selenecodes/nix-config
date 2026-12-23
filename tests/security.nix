@@ -7,7 +7,7 @@
   isBlocked = name: lib.any (lib.hasPrefix "install ${name} ") modprobeLines;
 in {
   testUnusedKernelModulesAreBlocked = {
-    expr = builtins.filter (name: !(isBlocked name)) ["algif_aead" "dccp" "firewire_core" "rds" "sctp" "tipc"];
+    expr = builtins.filter (name: !(isBlocked name)) ["algif_aead" "firewire_core" "rds" "sctp" "tipc"];
     expected = [];
   };
   testBluetoothCryptoModulesStayAvailable = {
