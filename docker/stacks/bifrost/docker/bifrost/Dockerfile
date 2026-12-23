@@ -1,12 +1,12 @@
 # Bifrost's static binary includes its dashboard; the stock runtime lacks az.
 FROM maximhq/bifrost:v2.9.2@sha256:1d0a243bf1d1c3e52c4673e0b8a0fca937774c3172e46023d1b5865cde76352e AS bifrost
-FROM mcr.microsoft.com/azure-cli:2.93.0@sha256:cf40cc2f8895161698cfb16aec989c60250e66c105b57752b30a20d87d515963 AS datasheets
+FROM mcr.microsoft.com/azure-cli:2.94.1@sha256:32a819682322c5479caff119b47bf5d74ee2c745f779220b719046560c37903a AS datasheets
 
 WORKDIR /opt/bifrost/datasheets
 RUN curl -fSL --retry 3 -o pricing.json https://getbifrost.ai/datasheet \
     && curl -fSL --retry 3 -o model-parameters.json https://getbifrost.ai/datasheet/model-parameters
 
-FROM mcr.microsoft.com/azure-cli:2.93.0@sha256:cf40cc2f8895161698cfb16aec989c60250e66c105b57752b30a20d87d515963
+FROM mcr.microsoft.com/azure-cli:2.94.1@sha256:32a819682322c5479caff119b47bf5d74ee2c745f779220b719046560c37903a
 
 USER root
 WORKDIR /app
