@@ -19,9 +19,13 @@ _: {
             # ====================================
             # Authenticated encryption through AF_ALG sockets.
             # algif_hash and algif_skcipher stay available: BlueZ and cryptsetup use them.
+            # Blocked because the kernel developers call AF_ALG insecure and deprecated, and it
+            # keeps getting vulnerabilities. Programs use their own crypto libraries instead.
             # See: https://docs.kernel.org/crypto/userspace-if.html
             "algif_aead"
-            # Random numbers through AF_ALG sockets. Programs use getrandom() instead.
+            # Random numbers through AF_ALG sockets.
+            # Blocked because it is part of the same insecure, deprecated AF_ALG interface.
+            # Programs use getrandom() instead.
             # See: https://docs.kernel.org/crypto/userspace-if.html
             "algif_rng"
 
@@ -29,18 +33,27 @@ _: {
             # Network protocols
             # ====================================
             # Asynchronous Transfer Mode, for ATM network cards.
+            # Blocked because this host has no ATM card, so it is only extra code to attack.
             # See: https://docs.kernel.org/networking/atm.html
             "atm"
             # HDLC framing for synchronous serial adapters.
+            # Blocked because this host has no such adapter, and a bug in it let local users
+            # become root (CVE-2017-2636).
             # See: https://github.com/torvalds/linux/blob/v7.3/drivers/tty/n_hdlc.c
             "n_hdlc"
             # Reliable Datagram Sockets, for InfiniBand and database clusters.
+            # Blocked because nothing here uses it, and a bug in it let local users become root
+            # (CVE-2010-3904).
             # See: https://docs.kernel.org/networking/rds.html
             "rds"
             # Stream Control Transmission Protocol, mostly used in telecoms.
+            # Blocked because nothing here uses it, and a bug in it could let an unprivileged
+            # program become root (CVE-2021-23133).
             # See: https://docs.kernel.org/networking/sctp.html
             "sctp"
             # Transparent Inter Process Communication, for server clusters.
+            # Blocked because this host is not in a cluster, and bugs in it could be attacked over
+            # the network (CVE-2021-43267, CVE-2022-0435).
             # See: https://docs.kernel.org/networking/tipc.html
             "tipc"
 
@@ -48,18 +61,25 @@ _: {
             # Filesystems
             # ====================================
             # Read-only filesystem for small embedded systems.
+            # Blocked because nothing here uses it, and mounting a crafted disk would run its
+            # contents through rarely used kernel code.
             # See: https://docs.kernel.org/filesystems/cramfs.html
             "cramfs"
             # Classic Mac OS disks.
+            # Blocked because nothing here uses it, for the same reason as cramfs.
             # See: https://docs.kernel.org/filesystems/hfs.html
             "hfs"
             # Mac OS Extended disks. Remove this to read one on this host.
+            # Blocked because nothing here uses it, for the same reason as cramfs.
             # See: https://docs.kernel.org/filesystems/hfsplus.html
             "hfsplus"
             # Raw flash chips in embedded devices.
+            # Blocked because this host has no raw flash chips, so it is only extra code to attack.
             # See: https://github.com/torvalds/linux/blob/v7.3/fs/jffs2/Kconfig
             "jffs2"
             # SMB file server inside the kernel. Mounting SMB shares uses cifs instead.
+            # Blocked because this host shares no folders, and a bug in a file server inside the
+            # kernel exposes the whole system (for example CVE-2022-47939).
             # See: https://docs.kernel.org/filesystems/smb/ksmbd.html
             "ksmbd"
 
@@ -67,9 +87,13 @@ _: {
             # Devices
             # ====================================
             # FireWire, which gives connected devices direct memory access.
+            # Blocked because this host has no FireWire devices, and a malicious one could read or
+            # change memory.
             # See: https://github.com/torvalds/linux/blob/v7.3/drivers/firewire/Kconfig
             "firewire_core"
             # Virtual video driver for testing.
+            # Blocked because only driver developers need it, and a bug in it let local users
+            # become root (CVE-2019-18683).
             # See: https://docs.kernel.org/admin-guide/media/vivid.html
             "vivid"
           ];
