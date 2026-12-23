@@ -63,8 +63,12 @@ in {
               }) [startCommand stopCommand];
             }
           ];
-          # Only containers on this host, such as Bifrost, can reach Basalt.
-          networking.firewall.extraInputRules = ''iifname "br-*" tcp dport ${toString port} accept'';
+          # The laptop and studio use Basalt from home. Containers on this host, such as
+          # Bifrost, also work away from home.
+          networking.firewall.extraInputRules = ''
+            ip saddr ${topology.homeNetwork} tcp dport ${toString port} accept
+            iifname "br-*" tcp dport ${toString port} accept
+          '';
           virtualisation.oci-containers.containers.basalt = {
             inherit image;
             autoStart = false;

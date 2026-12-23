@@ -1,5 +1,6 @@
 {lib}: let
   catalog = import ../lib/ai {inherit lib;};
+  topology = import ../lib/ai/topology.nix;
   feature = builtins.head (import ../modules/software/basalt.nix {inherit lib;}).repository.features;
   pkgs =
     (lib.genAttrs ["docker" "coreutils" "curl" "bash" "socat" "systemd" "jq"] (name: "/pkgs/${name}"))
@@ -202,34 +203,13 @@ in {
   in {
     expr = {
       local = lib.hasInfix "export BASALT_ADDRESS=host-gateway" (startFor "gayming");
+      remote = lib.hasInfix "export BASALT_ADDRESS=${topology.gayming.address}" (startFor "rwslaptop");
       compose = lib.hasInfix "gayming:\${BASALT_ADDRESS:?" (builtins.readFile ../docker/stacks/bifrost/compose.yml);
     };
     expected = {
       local = true;
+      remote = true;
       compose = true;
-    };
-  };
-  testOtherHostsSkipBasalt = let
-    start = (lib.last (bifrostFor "rwslaptop").config.contents).systemd.services.bifrost-compose.serviceConfig.ExecStart;
-    route = {
-      targets = [
-        {
-          provider = "azure";
-          model = "gpt-6-luna";
-          weight = 1.0;
-        }
-      ];
-      fallbacks = [];
-    };
-    rule = builtins.head (lib.importJSON ../docker/stacks/bifrost/docker/bifrost/config.json).governance.routing_rules;
-  in {
-    expr = {
-      luna = lib.hasInfix (builtins.toJSON [(rule // route)]) start;
-      basalt = lib.hasInfix ''"basalt"'' start;
-    };
-    expected = {
-      luna = true;
-      basalt = false;
     };
   };
 }

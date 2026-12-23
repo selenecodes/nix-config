@@ -28,7 +28,7 @@ in {
       "kernel.yama.ptrace_scope" = 1;
     };
   };
-  testNothingIsOpenToTheLan = {
+  testNothingIsOpenToEveryNetwork = {
     expr = lib.getAttrs ["allowedTCPPorts" "allowedTCPPortRanges" "allowedUDPPorts" "allowedUDPPortRanges"] config.networking.firewall;
     expected = {
       allowedTCPPorts = [];
@@ -37,9 +37,12 @@ in {
       allowedUDPPortRanges = [];
     };
   };
-  testOnlyLocalContainersReachBasalt = {
+  testBasaltIsLimitedToHomeAndLocalContainers = {
     expr = builtins.filter (lib.hasInfix "dport ${toString topology.basalt.port} ") (lib.splitString "\n" config.networking.firewall.extraInputRules);
-    expected = [''iifname "br-*" tcp dport ${toString topology.basalt.port} accept''];
+    expected = [
+      "ip saddr ${topology.homeNetwork} tcp dport ${toString topology.basalt.port} accept"
+      ''iifname "br-*" tcp dport ${toString topology.basalt.port} accept''
+    ];
   };
   testSshIsLimitedToStudioAndTailscale = {
     expr = {
