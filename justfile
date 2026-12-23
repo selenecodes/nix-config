@@ -101,6 +101,10 @@ test-installer:
 # Run linting, formatting, and all test suites
 verify: check format-check lint test lint-python typecheck-python test-python test-installer
 
+# Print the security state of this host; add --full for vulnerabilities and store damage (slow)
+security-report *flags:
+  bash scripts/security-report.sh "$@"
+
 # Install the Git hooks
 install-hooks:
   git -C {{flake_dir}} config core.hooksPath .githooks
