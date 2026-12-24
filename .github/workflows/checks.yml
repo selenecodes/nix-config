@@ -39,13 +39,19 @@ jobs:
             --command just format-check lint
 
   # Each system evaluates its own hosts, because the themes are built during evaluation.
+  # macOS runners are scarce, so both recipes share one there.
   nix:
-    name: Nix ${{ matrix.recipe }} (${{ matrix.os }})
+    name: Nix ${{ matrix.recipes }} (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
-        recipe: [check, test]
+        include:
+          - os: ubuntu-latest
+            recipes: check
+          - os: ubuntu-latest
+            recipes: test
+          - os: macos-latest
+            recipes: check test
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -53,10 +59,12 @@ jobs:
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
-      - name: Run just ${{ matrix.recipe }}
+      - name: Run just ${{ matrix.recipes }}
         env:
-          RECIPE: ${{ matrix.recipe }}
-        run: nix shell --inputs-from . nixpkgs#just --command just "$RECIPE"
+          RECIPES: ${{ matrix.recipes }}
+        run: |
+          read -ra recipes <<< "$RECIPES"
+          nix shell --inputs-from . nixpkgs#just --command just "${recipes[@]}"
       - name: Show free disk space
         if: always()
         run: df -h /
