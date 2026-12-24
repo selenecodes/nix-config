@@ -128,10 +128,6 @@ _: {
             # blacklistedKernelModules only stops loading by alias.
             extraModprobeConfig =
               lib.concatMapStrings (name: "install ${name} ${pkgs.coreutils}/bin/false\n") blockedModules
-              # Forget which modules ksmbd wants loaded first.
-              # Needed because modprobe ignores the `install` line of a module that has such a list.
-              # See: https://github.com/kmod-project/kmod/blob/v31/libkmod/libkmod-module.c#L1206
-              + "softdep ksmbd pre:\n"
               # Virtual machines cannot run virtual machines of their own.
               # Off because nothing here needs it, and a bug in it let a virtual machine get
               # around the host's protections (CVE-2021-29657).
@@ -246,6 +242,12 @@ _: {
             # Stops editing the kernel command line from the boot menu.
             loader.systemd-boot.editor = false;
           };
+
+          # Forget which modules ksmbd wants loaded first, because modprobe ignores the `install`
+          # line of a module that has such a list. This needs its own file: modprobe uses the first
+          # list it finds, and the kernel's own modules.softdep sorts before nixos.conf.
+          # See: https://github.com/kmod-project/kmod/blob/v31/libkmod/libkmod-module.c#L1206
+          environment.etc."modprobe.d/ksmbd.conf".text = "softdep ksmbd pre:\n";
 
           # Blocks kexec and hibernation. This host only suspends.
           security.protectKernelImage = true;

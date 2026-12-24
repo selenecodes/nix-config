@@ -7,7 +7,11 @@
 }: let
   username = hostConfig.myConfig.user.name;
 in {
-  nodes.machine.imports = [host (feature "software/tailscale.nix")];
+  nodes.machine = {
+    imports = [host (feature "software/tailscale.nix")];
+    # The test framework's DHCP client listens too. The real host uses NetworkManager instead.
+    networking.dhcpcd.enable = false;
+  };
 
   testScript = ''
     machine.start()
@@ -21,10 +25,11 @@ in {
         expected = {
             ("tcp", "0.0.0.0:22", "sshd"),
             ("tcp", "[::]:22", "sshd"),
-            ("udp", "0.0.0.0:${toString hostConfig.services.tailscale.port}", "tailscaled"),
-            ("udp", "[::]:${toString hostConfig.services.tailscale.port}", "tailscaled"),
+            # The kernel cuts off the name of Tailscale's wrapped program.
+            ("udp", "0.0.0.0:${toString hostConfig.services.tailscale.port}", ".tailscaled-wra"),
+            ("udp", "[::]:${toString hostConfig.services.tailscale.port}", ".tailscaled-wra"),
         }
-        machine.wait_until_succeeds("ss -Huln | grep -q :${toString hostConfig.services.tailscale.port}")
+        machine.wait_until_succeeds("ss -Huln | grep -qF [::]:${toString hostConfig.services.tailscale.port}")
         output = machine.succeed("ss -Htulnp")
         listening = set()
         for line in output.splitlines():
