@@ -39,7 +39,8 @@ jobs:
             --command just format-check lint
 
   # Each system evaluates its own hosts, because the themes are built during evaluation.
-  # macOS runners are scarce, so both recipes share one there.
+  # macOS runners are scarce, so both recipes share one there. `test` goes first: it builds
+  # studio's themes, which `check` needs but cannot build itself because of --no-build.
   nix:
     name: Nix ${{ matrix.recipes }} (${{ matrix.os }})
     strategy:
@@ -51,7 +52,7 @@ jobs:
           - os: ubuntu-latest
             recipes: test
           - os: macos-15
-            recipes: check test
+            recipes: test check
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
