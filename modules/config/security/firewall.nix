@@ -4,8 +4,9 @@
 # its own port next to its other settings. tests/security-firewall.nix fails when a module
 # opens anything that is not on that list.
 #
-# Docker and rootful Podman forward published ports past the normal firewall, so containers
-# get a table of their own here. Rootless Podman uses ordinary sockets of the user, so the
+# The normal firewall only covers connections to the host itself. Docker needs IPv4 forwarding,
+# which also lets other devices use the host as a router, and Docker and rootful Podman forward
+# published ports. So forwarded traffic gets a table of its own here. Rootless Podman uses ordinary sockets of the user, so the
 # normal firewall already covers its published ports.
 {
   inputs,
@@ -37,9 +38,19 @@ in {
           lib,
           ...
         }: let
-          cfg = config.myConfig.security.firewall.containers;
+          firewall = config.myConfig.security.firewall;
+          cfg = firewall.containers;
           ports = lib.concatMapStringsSep ", " toString cfg.reachablePublishedPorts;
         in {
+          options.myConfig.security.firewall.forwardingInterfaces = lib.mkOption {
+            type = lib.types.listOf (lib.types.strMatching "[a-zA-Z0-9_.-]+[*]?");
+            default = [];
+            example = ["vm-*"];
+            description = ''
+              Interfaces whose devices can open connections to other networks through this host,
+              such as the interface of a virtual machine. Containers do not need this.
+            '';
+          };
           options.myConfig.security.firewall.containers = {
             blockPublishedPorts = lib.mkOption {
               type = lib.types.bool;
@@ -54,7 +65,7 @@ in {
             };
             blockPrivateNetworks = lib.mkOption {
               type = lib.types.bool;
-              default = false;
+              default = true;
               description = ''
                 Containers can reach the Internet, but not the home network, the tailnet or other
                 private networks. Does not cover rootless Podman or containers with `--network=host`.
@@ -81,8 +92,8 @@ in {
           config = {
             assertions = [
               {
-                assertion = (cfg.blockPublishedPorts || cfg.blockPrivateNetworks) -> config.networking.nftables.enable;
-                message = "myConfig.security.firewall.containers needs networking.nftables.enable.";
+                assertion = config.networking.nftables.enable;
+                message = "The forwarding rules in modules/config/security/firewall.nix need networking.nftables.enable.";
               }
             ];
 
@@ -115,13 +126,14 @@ in {
               };
 
               # ====================================
-              # Containers
+              # Forwarded connections
               # ====================================
+              # Containers can reach the Internet and each other, but not private networks, and only
+              # this host reaches their ports. Other devices cannot use this host as a router.
               # A packet has to pass every table, so Docker's own rules cannot undo a refusal here,
               # and accepting it here does not skip Docker's rules.
               # See: https://docs.docker.com/engine/network/firewall-nftables/
-              nftables.tables.container-policy = {
-                enable = cfg.blockPublishedPorts || cfg.blockPrivateNetworks;
+              nftables.tables.forward-policy = {
                 family = "inet";
                 content = ''
                   chain forward {
@@ -131,6 +143,11 @@ in {
                     iifname ${containerInterfaces} oifname ${containerInterfaces} accept comment "Docker separates its networks itself"
                     ${lib.optionalString cfg.blockPrivateNetworks "iifname ${containerInterfaces} jump from-containers"}
                     ${lib.optionalString cfg.blockPublishedPorts "oifname ${containerInterfaces} jump to-containers"}
+                    iifname ${containerInterfaces} accept
+                    oifname ${containerInterfaces} accept
+                    ${lib.optionalString (firewall.forwardingInterfaces != []) "iifname { ${lib.concatMapStringsSep ", " (name: ''"${name}"'') firewall.forwardingInterfaces} } accept"}
+                    ${logRefused "refused to route"}
+                    drop
                   }
 
                   chain from-containers {

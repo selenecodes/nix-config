@@ -38,35 +38,49 @@ To go back to Docker's own behaviour, set `blockPublishedPorts = false` in the s
 
 Rootless Podman publishes ports with ordinary sockets, which the normal firewall already refuses.
 
-### Keep containers off private networks
+### Private networks
 
-This is off by default:
+Containers reach the Internet, DNS servers and each other, but not the home network, the tailnet
+or a VPN. Basalt on gayming is always allowed. Bifrost's other services, such as Azure and GitLab,
+have public addresses, so they keep working.
+
+If a container needs a device at home, or a service at work that is only reachable over the VPN,
+allow its address:
 
 ```nix
-myConfig.security.firewall.containers = {
-  blockPrivateNetworks = true;
-  # Basalt on gayming is always allowed. Add others here.
-  allowedPrivateDestinations = [
-    {
-      address = "192.0.2.10";
-      port = 443;
-    }
-  ];
-};
+myConfig.security.firewall.containers.allowedPrivateDestinations = [
+  {
+    address = "192.0.2.10"; # Or a range, such as 192.0.2.0/24.
+    port = 443;
+  }
+];
 ```
 
-Containers then reach the Internet, DNS servers and each other, but not the home network, the
-tailnet or a VPN. Turn it on only if the addresses Bifrost uses at work (Azure and GitLab) are
-public. If they are private, for example over the VPN, Bifrost cannot reach them until you add them.
+To allow all of them, set `blockPrivateNetworks = false` in the same place.
 
-It does not cover:
+This does not cover:
 
 - rootless Podman and `--network=host`, whose traffic looks like that of any other program;
 - devices at home that a container reaches by a public IPv6 address. Docker networks have no IPv6
   unless you turn it on;
 - Docker networks with a custom bridge name. The rules look for `docker0`, `br-*` and `podman*`.
 
-### When something is refused
+## Using a host as a router
+
+Docker needs IPv4 forwarding, which also lets other devices send traffic through the host, for
+example from the home network to the tailnet or a VPN. The same file refuses that for IPv4 and
+IPv6. Services on the host itself, such as Basalt and SSH, are not forwarded and not affected.
+
+A hotspot, a virtual machine with its own network, or offering this host to the tailnet as an exit
+node or subnet router needs an exception for the interface that the connections come from:
+
+```nix
+myConfig.security.firewall.forwardingInterfaces = ["tailscale0"];
+```
+
+Using another device as an exit node needs no exception for the host's own traffic.
+
+## When something is refused
 
 ```sh
 journalctl -k --grep 'refused'

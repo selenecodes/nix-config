@@ -16,26 +16,26 @@
       ${table.content}
       }
     '') (lib.filterAttrs (_: table: table.enable) config.networking.nftables.tables));
-  containers = host: settings:
+  withSettings = host: settings:
     (host.extendModules {
-      modules = [{myConfig.security.firewall.containers = settings;}];
+      modules = [{myConfig.security.firewall = settings;}];
     }).config;
 
-  strict = {
-    blockPrivateNetworks = true;
-    reachablePublishedPorts = [3000];
-  };
-  # Shows that the refusals come from container-policy and not from the test network.
+  reachable.containers.reachablePublishedPorts = [3000];
+  # Shows that the refusals come from forward-policy and not from the test network.
   off = {
-    blockPublishedPorts = false;
-    blockPrivateNetworks = false;
+    forwardingInterfaces = ["lan0" "tailscale*"];
+    containers = {
+      blockPublishedPorts = false;
+      blockPrivateNetworks = false;
+    };
   };
   scenarios = {
     gayming-default = gayming.config;
-    gayming-strict = containers gayming strict;
-    gayming-off = containers gayming off;
+    gayming-reachable = withSettings gayming reachable;
+    gayming-off = withSettings gayming off;
     rwslaptop-default = rwslaptop.config;
-    rwslaptop-strict = containers rwslaptop strict;
+    rwslaptop-reachable = withSettings rwslaptop reachable;
   };
 in
   pkgs.runCommand "firewall-rules" {

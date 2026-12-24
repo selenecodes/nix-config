@@ -1,4 +1,4 @@
-# Usage: firewall-rules.sh <host>-<default|strict|off> <ruleset> <address of gayming>
+# Usage: firewall-rules.sh <host>-<default|reachable|off> <ruleset> <address of gayming>
 # Runs as root of a new user, network and mount namespace. See firewall-rules.nix.
 set -euo pipefail
 scenario=$1 ruleset=$2 gaymingAddress=$3
@@ -10,10 +10,11 @@ if [[ ! -d /proc/sys/net/ipv6 ]]; then
 fi
 
 # The "outside" namespace is every other machine: the home network, a public address and,
-# behind tailscale0, the tailnet. "container" and "other" are containers on two networks.
+# behind tailscale0, the tailnet. "container" and "other" are containers on two
+# Docker networks, "podman" is one of rootful Podman.
 work=$(mktemp -d)
 mount -t tmpfs tmpfs "$work"
-for ns in outside tailnet container other; do
+for ns in outside tailnet container other podman; do
   touch "$work/$ns"
   unshare --net="$work/$ns" true
 done
@@ -56,6 +57,7 @@ link lan0 outside "$lan4/16" "$lan6/64" 10.10.1.5/16 fd10::5/64
 link tailscale0 tailnet 100.64.0.1/10 fd7a:115c:a1e0::1/48 "$tail4/10" "$tail6/48"
 link docker0 container 172.17.0.1/16 fd17::1/64 172.17.0.2/16 fd17::2/64
 link br-0123456789ab other 172.18.0.1/16 fd18::1/64 172.18.0.2/16 fd18::2/64
+link podman0 podman 10.88.0.1/16 fd88::1/64 10.88.0.2/16 fd88::2/64
 address outside "$public4/32" lo
 address outside "$public6/128" lo
 default_route host 10.10.1.5
@@ -72,7 +74,7 @@ table inet fake-docker {
   }
   chain postrouting {
     type nat hook postrouting priority srcnat;
-    iifname { "docker0", "br-*" } oifname { "lan0", "tailscale0" } masquerade
+    iifname { "docker0", "br-*", "podman0" } oifname { "lan0", "tailscale0" } masquerade
   }
 }
 NFT
@@ -91,6 +93,7 @@ listen outside 22 53 443 8000
 listen tailnet 22 53
 listen container 5432 3000
 listen other 5432
+listen podman 5432
 
 connects() { # <namespace> <address> <port> [source address]
   local family=TCP4 target=$2 source=${4:-}
@@ -98,7 +101,7 @@ connects() { # <namespace> <address> <port> [source address]
   in_ns "$1" socat -u OPEN:/dev/null "$family:$target:$3,connect-timeout=2${source:+,bind=$source}" 2> /dev/null
 }
 # Wait for the listeners through loopback, which no rule touches.
-for listener in host:9999 outside:8000 tailnet:53 container:3000 other:5432; do
+for listener in host:9999 outside:8000 tailnet:53 container:3000 other:5432 podman:5432; do
   for _ in {1..50}; do
     if connects "${listener%:*}" 127.0.0.1 "${listener#*:}" &&
       { ! $ipv6 || connects "${listener%:*}" ::1 "${listener#*:}"; }; then continue 2; fi
@@ -147,12 +150,12 @@ expect "$published" "home network to a published port, IPv6" outside "$lan6" 543
 expect "$published" "public address to a published port" outside "$lan4" 5432 "$public4"
 expect "$published" "tailnet to a published port, IPv4" tailnet 100.64.0.1 5432
 expect "$published" "tailnet to a published port, IPv6" tailnet fd7a:115c:a1e0::1 5432
-expect "$(when "off strict" "$mode")" "home network to an allowed published port" outside "$lan4" 3000
-expect "$(when "off strict" "$mode")" "tailnet to an allowed published port, IPv6" tailnet fd7a:115c:a1e0::1 3000
+expect "$(when "off reachable" "$mode")" "home network to an allowed published port" outside "$lan4" 3000
+expect "$(when "off reachable" "$mode")" "tailnet to an allowed published port, IPv6" tailnet fd7a:115c:a1e0::1 3000
 expect "$published" "public address to an allowed published port" outside "$lan4" 3000 "$public4"
 expect open "container to a published port" other 172.18.0.1 5432
 
-private=$(when "off default" "$mode")
+private=$(when off "$mode")
 expect open "container to the Internet, IPv4" container "$public4" 443
 expect open "container to the Internet, IPv6" container "$public6" 443
 expect open "container to a DNS server at home" container 10.10.1.5 53
@@ -162,6 +165,19 @@ expect "$private" "container to the home network, IPv4" container 10.10.1.5 22
 expect "$private" "container to the home network, IPv6" container fd10::5 22
 expect "$private" "container to the tailnet, IPv4" container "$tail4" 22
 expect "$private" "container to the tailnet, IPv6" container "$tail6" 22
+expect open "Podman container to the Internet, IPv4" podman "$public4" 443
+expect open "Podman container to the Internet, IPv6" podman "$public6" 443
+expect "$private" "Podman container to the home network" podman 10.10.1.5 22
+expect "$published" "home network to a Podman container" outside 10.88.0.2 5432
+
+# Other machines that use this host as a router.
+routed=$(when off "$mode")
+expect "$routed" "home network through this host to the tailnet, IPv4" outside "$tail4" 22
+expect "$routed" "home network through this host to the tailnet, IPv6" outside "$tail6" 22
+expect "$routed" "tailnet through this host to the home network, IPv4" tailnet 10.10.1.5 22
+expect "$routed" "tailnet through this host to the home network, IPv6" tailnet fd10::5 22
+expect "$routed" "tailnet through this host to the Internet" tailnet "$public4" 443
+
 if [[ $host != gayming ]]; then
   expect open "container to Basalt on gayming" other "$gaymingAddress" 8000
   expect "$private" "container to SSH on gayming" other "$gaymingAddress" 22

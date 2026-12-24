@@ -20,6 +20,7 @@
     rules = lib.sort lib.lessThan (builtins.filter (lib.hasSuffix " accept") (linesOf firewall.extraInputRules));
     otherRules = builtins.filter (line: !lib.hasSuffix " accept" line) (linesOf firewall.extraInputRules);
     tables = builtins.attrNames (lib.filterAttrs (_: table: table.enable) nftables.tables);
+    inherit (config.myConfig.security.firewall) forwardingInterfaces;
     inherit (nftables) ruleset rulesetFile;
   };
   policy = {
@@ -35,15 +36,17 @@
     };
     rules = [];
     otherRules = [''meta pkttype host tcp flags syn / fin,syn,rst,ack limit rate 10/minute burst 20 packets log level info prefix "refused connection: "''];
-    tables = ["container-policy" "nixos-fw"];
+    forwardingInterfaces = [];
+    tables = ["forward-policy" "nixos-fw"];
     ruleset = "";
     rulesetFile = null;
   };
 
-  containerRules = host: settings:
+  forwardRules = host: settings:
+    linesOf
     (host.extendModules {
-      modules = [{myConfig.security.firewall.containers = settings;}];
-    }).config.networking.nftables.tables.container-policy;
+      modules = [{myConfig.security.firewall = settings;}];
+    }).config.networking.nftables.tables.forward-policy.content;
 in {
   # If one of the next two fails, a module opened something. If that is intended, update
   # docs/firewall.md too.
@@ -90,27 +93,24 @@ in {
       compose = true;
     };
   };
-  testOnlyPublishedPortsAreBlockedByDefault = {
+  testContainersAreRestrictedByDefault = {
     expr = lib.mapAttrs (_: host: {inherit (host.config.myConfig.security.firewall.containers) blockPublishedPorts blockPrivateNetworks reachablePublishedPorts;}) hosts;
     expected = lib.genAttrs ["gayming" "rwslaptop"] (_: {
       blockPublishedPorts = true;
-      blockPrivateNetworks = false;
+      blockPrivateNetworks = true;
       reachablePublishedPorts = [];
     });
   };
   testExtraDestinationKeepsBasalt = {
     expr = let
-      lines =
-        linesOf
-        (containerRules hosts.rwslaptop {
-          blockPrivateNetworks = true;
-          allowedPrivateDestinations = [
-            {
-              address = "fd00::1";
-              port = 443;
-            }
-          ];
-        }).content;
+      lines = forwardRules hosts.rwslaptop {
+        containers.allowedPrivateDestinations = [
+          {
+            address = "fd00::1";
+            port = 443;
+          }
+        ];
+      };
     in
       map (line: builtins.elem line lines) [
         "ip daddr ${topology.gayming.address} tcp dport ${toString topology.basalt.port} accept"
@@ -118,8 +118,8 @@ in {
       ];
     expected = [true true];
   };
-  testContainerPolicyCanBeTurnedOff = {
-    expr = (containerRules hosts.gayming {blockPublishedPorts = false;}).enable;
-    expected = false;
+  testForwardingInterfacesAreAdded = {
+    expr = builtins.elem ''iifname { "vm-*" } accept'' (forwardRules hosts.gayming {forwardingInterfaces = ["vm-*"];});
+    expected = true;
   };
 }
