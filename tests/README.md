@@ -6,7 +6,7 @@ failures. Each test runs independently and reports its own result.
 
 ```sh
 just test                  # Run evaluation tests for the current OS/architecture
-just test-python           # Run gateway runtime tests with uv.lock
+just python-test           # Run gateway runtime tests with uv.lock
 just verify                # Flake evaluation, formatting, linting, and tests
 nix flake check            # Run the sandboxed test derivation for this platform
 ```

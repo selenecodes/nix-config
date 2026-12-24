@@ -7,17 +7,11 @@
 _: let
   shared = {config, ...}: {
     nix.settings = {
-      # ====================================
-      # Access to the Nix daemon
-      # ====================================
       # Only root and the primary user can run builds and add files to the store.
       # Service accounts lose access, because none of them use Nix. The default is everyone.
       # See: https://nix.dev/manual/nix/2.35/command-ref/conf-file.html#conf-allowed-users
       allowed-users = ["root" config.myConfig.user.name];
 
-      # ====================================
-      # Downloads
-      # ====================================
       # Only accept packages from a cache if a key in trusted-public-keys signed them.
       # This is the default. It is set here so another module cannot turn it off unnoticed.
       # See: https://nix.dev/manual/nix/2.35/command-ref/conf-file.html#conf-require-sigs
@@ -36,9 +30,6 @@ in {
         module = {
           imports = [shared];
           nix.settings = {
-            # ====================================
-            # Builds
-            # ====================================
             # Builds cannot see the network or files they did not declare. This is the default.
             # See: https://nix.dev/manual/nix/2.35/command-ref/conf-file.html#conf-sandbox
             sandbox = true;
