@@ -8,6 +8,8 @@ failures. Each test runs independently and reports its own result.
 just test                  # Run evaluation tests for the current OS/architecture
 just test-python           # Run gateway runtime tests with uv.lock
 just verify                # Flake evaluation, formatting, linting, and tests
+just test-vm               # Boot virtual machines to test security (x86_64 Linux only)
+just test-vm ssh           # Run one of those tests
 nix flake check            # Run the sandboxed test derivation for this platform
 ```
 
@@ -84,6 +86,40 @@ Nixpkgs Python packages and stores its XML report. The Docker sidecar's runtime
 versions are pinned separately, with hashes, in its `requirements.txt` (compiled
 from `requirements.in`) and `package-lock.json`.
 
-The Nix tests are evaluation tests. They do not build the host systems, boot VMs, or
-validate physical DisplayLink hardware. Runtime integration tests can later
-use `pkgs.testers.runNixOSTest` on a Linux builder.
+## Virtual machine tests
+
+The other Nix tests only evaluate the configuration. The tests in `tests/vm/`
+boot it, using `pkgs.testers.runNixOSTest`, and check what a running system does:
+
+- `ssh.nix`: who can log in, and from which networks SSH can be reached.
+- `kernel.nix`: kernel parameters, sysctls, blocked modules, BPF and user namespaces.
+- `system.nix`: listening ports, file permissions and `sudo`.
+
+They are not part of `just verify` or the flake checks, because they are slow.
+With KVM, Nix runs them at full speed. Without `/dev/kvm`, `just test-vm` lets QEMU emulate the
+CPU, which takes several minutes per test. Your user must then be a trusted Nix user.
+
+To add a test, put a file in `tests/vm/`. Every `.nix` file there is registered
+under its own name, so `tests/vm/apparmor.nix` runs with `just test-vm apparmor`.
+New files must be added to Git first. A file returns the test itself, without
+calling `runNixOSTest`:
+
+```nix
+{host, feature, ...}: {
+  nodes.machine.imports = [host (feature "config/security/apparmor.nix")];
+  testScript = ''
+    machine.start()
+    # Without KVM, booting takes longer than the 5 minutes that the other commands wait.
+    machine.wait_for_console_text("Reached target Multi-User System")
+    machine.succeed("aa-status --enabled")
+  '';
+}
+```
+
+- `host` is a small `gayming`: its kernel, kernel settings, firewall, SSH and user.
+- `feature "<path below modules/>"` is the NixOS module which that file gives `gayming`.
+- `hostConfig` is the evaluated configuration of the real `gayming`.
+
+`host` leaves out the hardware, NVIDIA, desktop, containers and secrets. The tests
+therefore say nothing about programs that those parts start, such as their
+listening ports. Use `just security-report` on the machine itself for that.

@@ -128,6 +128,10 @@ _: {
             # blacklistedKernelModules only stops loading by alias.
             extraModprobeConfig =
               lib.concatMapStrings (name: "install ${name} ${pkgs.coreutils}/bin/false\n") blockedModules
+              # Forget which modules ksmbd wants loaded first.
+              # Needed because modprobe ignores the `install` line of a module that has such a list.
+              # See: https://github.com/kmod-project/kmod/blob/v31/libkmod/libkmod-module.c#L1206
+              + "softdep ksmbd pre:\n"
               # Virtual machines cannot run virtual machines of their own.
               # Off because nothing here needs it, and a bug in it let a virtual machine get
               # around the host's protections (CVE-2021-29657).
@@ -233,6 +237,10 @@ _: {
               # The same for new interfaces.
               # See: https://docs.kernel.org/networking/ip-sysctl.html
               "net.ipv6.conf.default.accept_redirects" = 0;
+              # The same for interfaces that already exist when these settings are applied. For IPv6
+              # the kernel only looks at the interface's own value, never at `all`.
+              # See: https://www.freedesktop.org/software/systemd/man/latest/sysctl.d.html
+              "net.ipv6.conf.*.accept_redirects" = 0;
             };
 
             # Stops editing the kernel command line from the boot menu.
