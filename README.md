@@ -8,7 +8,7 @@ flake. Each file under `modules/` adds features to hosts by name; see
 | --- | --- | --- |
 | `gayming` | NixOS desktop | [README](modules/hosts/gayming/README.md) |
 | `rwslaptop` | NixOS work laptop | [README](modules/hosts/work-laptop/README.md) |
-| `studio` | nix-darwin (Mac Studio) | |
+| `studio` | nix-darwin (Mac Studio) | [README](modules/hosts/mac-studio/README.md) |
 
 ## Install
 
