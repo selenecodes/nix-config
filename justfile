@@ -105,6 +105,10 @@ verify: check format-check lint test lint-python typecheck-python test-python te
 security-report *flags:
   bash scripts/security-report.sh "$@"
 
+# Print USBGuard rules for the connected USB devices; add --hash-only for rules without serial numbers
+usb-rules *flags:
+  bash scripts/usb-rules.sh "$@"
+
 # Install the Git hooks
 install-hooks:
   git -C {{flake_dir}} config core.hooksPath .githooks
