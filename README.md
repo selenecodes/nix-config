@@ -37,4 +37,4 @@ Run `just` recipes from the repository root (`just --list` shows all of them):
 Run `just test` for the nix-unit evaluation suite, or `just verify` for all
 commit checks. Tests live in [`tests/`](tests/README.md) and also run through
 `nix flake check`. `just install-hooks` runs `just verify` and a secret scan
-before every commit.
+before every commit. GitHub Actions runs the same checks on every pull request.

@@ -80,7 +80,7 @@ format-check:
 # Lint Nix files (structural + dead code)
 lint:
   statix check {{flake_dir}}
-  deadnix {{flake_dir}}
+  deadnix --fail {{flake_dir}}
 
 # Run runtime tests with the locked development dependencies
 test-python:
@@ -104,6 +104,14 @@ verify: check format-check lint test lint-python typecheck-python test-python te
 # Print the security state of this host; add --full for vulnerabilities and store damage (slow)
 security-report *flags:
   bash scripts/security-report.sh "$@"
+
+# Audit this host with Lynis. Asks for sudo and only writes its own log in /var/log
+lynis *flags:
+  #!/usr/bin/env bash
+  set -euo pipefail
+  # Built as the normal user, so only Lynis itself runs as root.
+  package=$(nix build --no-link --print-out-paths --inputs-from "{{flake_dir}}" nixpkgs#lynis)
+  sudo "$package/bin/lynis" audit system "$@"
 
 # Install the Git hooks
 install-hooks:
