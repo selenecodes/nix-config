@@ -281,6 +281,22 @@
         "type": "github"
       }
     },
+    "nixpak": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798079092,
+        "narHash": "sha256-ngGQ33dW3WzLp4+Is/d2sB12fackjQ9JIYeE/QMjq08=",
+        "owner": "nixpak",
+        "repo": "nixpak",
+        "rev": "96ed60e76e8f78fffc5a3e9db1309a92f72c1615",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nixpak",
+        "repo": "nixpak",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1796090349,
@@ -380,6 +396,7 @@
         "nix-homebrew": "nix-homebrew",
         "nix-index-database": "nix-index-database",
         "nix-unit": "nix-unit",
+        "nixpak": "nixpak",
         "nixpkgs": "nixpkgs_2",
         "nixpkgs-stable": "nixpkgs-stable",
         "opencode": "opencode",

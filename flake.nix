@@ -52,6 +52,9 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Only its modules are used, so skip its own inputs.
+    nixpak.url = "github:nixpak/nixpak";
+    nixpak.flake = false;
     nix-index-database = {
       url = "github:nix-community/nix-index-database";
       inputs.nixpkgs.follows = "nixpkgs";
