@@ -146,3 +146,11 @@ firmware-update:
   set -uo pipefail
   command -v fwupdmgr >/dev/null || { echo "fwupd is not enabled on this host" >&2; exit 2; }
   fwupdmgr update || [[ $? -eq 2 ]] || exit 1
+
+# Audit this host with Lynis. Requires sudo and writes audit results in /var/log
+lynis-audit *flags:
+  #!/usr/bin/env bash
+  set -euo pipefail
+  # Built as the normal user, so only Lynis itself runs as root.
+  package=$(nix build --no-link --print-out-paths --inputs-from "{{flake_dir}}" nixpkgs#lynis)
+  sudo "$package/bin/lynis" audit system "$@"
