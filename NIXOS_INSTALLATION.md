@@ -17,38 +17,9 @@ Boot the NixOS installer, then run:
 
 ```bash
 sudo -i
-nix-shell -p git nano
+nix-shell -p git
 git clone https://github.com/selenecodes/nix-config.git
 ```
-
-### Prepare `rwslaptop` without vendor downloads
-
-The checked-in laptop configuration enables Citrix and DisplayLink. Their
-archives require accepting vendor licence agreements, but the minimal installer
-has no browser. Disable both features for the initial installation and obtain
-the archives after booting into the desktop.
-
-**The installer does not disable these features automatically or check for
-missing archives before erasing the disk.** Editing the initial clone's host
-configuration is not enough: `install.sh` stages a fresh clone in `/run` and copies it
-to `/mnt/etc/nixos/nix-config` after formatting.
-
-Before running it for `rwslaptop`, open `nix-config/install.sh` with `nano`.
-Immediately before the line
-`info "Running nixos-install without setting a root password..."`, insert:
-
-```bash
-if [[ "$HOST" == "rwslaptop" ]]; then
-  sed -i \
-    -e 's/citrix.enable = true;/citrix.enable = false;/' \
-    -e 's/displaylink.enable = true;/displaylink.enable = false;/' \
-    /mnt/etc/nixos/nix-config/modules/hosts/work-laptop/default.nix
-fi
-```
-
-This changes only the installation copy. The installed system keeps both
-features disabled until you enable them after first boot. No vendor downloads
-or browser are needed during installation. Skip this preparation for `gayming`.
 
 ### Run the installer
 
@@ -63,6 +34,12 @@ partitions and disks with mounted filesystems or active swap. After two
 confirmations it stages the repository, evaluates the selected host's user and
 age key path, and checks the disk again before erasing it. Keep the network
 connected. The final installation may still need to download packages.
+
+For `rwslaptop`, the installer disables Citrix and DisplayLink in the staged
+checkout and verifies both are off before erasing the disk. The installed
+checkout keeps both disabled so neither vendor archive is needed during the
+install. Enable them after first boot using the steps below. `gayming` is
+unchanged.
 
 On both hosts, the installer prompts for a
 disk-unlock passphrase. Store this passphrase safely: it is required at every
@@ -103,8 +80,8 @@ enabled here so corporate administrators retain their existing firmware access.
 
 ## Citrix Workspace
 
-After following the installation preparation above, Citrix Workspace is
-disabled. Enable it after first boot and register its source before rebuilding.
+After a clean `rwslaptop` install, Citrix Workspace is disabled. Enable it after
+first boot and register its source before rebuilding.
 The configured package in `modules/software/citrix.nix` is a GCC 8 override:
 it requires `linuxx64-gcc-8-26.04.10.1.tar.gz`, not the GCC 11 archive or the
 source returned by `pkgs.citrix-workspace.src`.
@@ -132,7 +109,7 @@ Citrix may reject command-line requests without a browser-issued download URL.
 
 ## DisplayLink
 
-After the installation preparation above, DisplayLink is also disabled.
+After a clean `rwslaptop` install, DisplayLink is also disabled.
 Open the [Synaptics Ubuntu driver page](https://www.synaptics.com/products/displaylink-graphics/downloads/ubuntu)
 in the installed desktop's browser, accept the licence agreement, and download
 the 6.3 release. The required source name is `displaylink-630.zip`, not the 6.2

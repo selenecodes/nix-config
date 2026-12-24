@@ -111,7 +111,7 @@ echo "  2. EFI partition (512MB, FAT32, label: boot)"
 echo "  3. Root partition encrypted with LUKS (remainder, ext4 label: nixos)"
 echo "  4. NixOS hardware config generated"
 echo "  5. Validated checkout copied and hardware-configuration.nix replaced"
-echo "  6. nixos-install --flake ${FLAKE_URL}#${HOST}"
+echo "  6. nixos-install from the staged checkout for ${HOST}"
 echo "  7. Age identity copied to the configured host user's sops key path"
 echo
 
@@ -128,6 +128,20 @@ nix-shell -p git --run "git clone $FLAKE_URL $REPO"
 HARDWARE_FILE="modules/hosts/$HOST_DIRECTORY/hardware-configuration.nix"
 [[ -f "$REPO/$HARDWARE_FILE" ]] || die "repository is missing $HARDWARE_FILE"
 HOST_CONFIG="$REPO#nixosConfigurations.${HOST}.config"
+if [[ $HOST == rwslaptop ]]; then
+  info "Disabling Citrix and DisplayLink for the initial laptop install..."
+  LAPTOP_CONFIG="$REPO/modules/hosts/$HOST_DIRECTORY/default.nix"
+  # Modify the tracked file so the staged flake and installed checkout agree.
+  if ! sed -E 's/^([[:space:]]*(citrix|displaylink)\.enable[[:space:]]*=[[:space:]]*)true([[:space:]]*;)/\1false\3/' \
+    "$LAPTOP_CONFIG" > "$STAGING/laptop-config.nix" ||
+    ! cat "$STAGING/laptop-config.nix" > "$LAPTOP_CONFIG"; then
+    die "could not prepare the laptop configuration"
+  fi
+  [[ $(nix eval --json "$HOST_CONFIG" --apply \
+    'config: !config.myConfig.citrix.enable && !config.myConfig.displaylink.enable') == true ]] ||
+    die "could not verify Citrix and DisplayLink are disabled for the laptop install"
+fi
+
 info "Reading the configured host user and age key path..."
 # Interpolation here belongs to Nix, not Bash.
 # shellcheck disable=SC2016
