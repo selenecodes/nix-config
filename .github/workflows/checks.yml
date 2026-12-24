@@ -50,7 +50,7 @@ jobs:
             recipes: check
           - os: ubuntu-latest
             recipes: test
-          - os: macos-latest
+          - os: macos-15
             recipes: check test
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
