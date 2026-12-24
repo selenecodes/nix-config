@@ -101,6 +101,9 @@ Secure Boot is useful if you need to defend against an attacker modifying the
 boot chain and later capturing your LUKS passphrase. It is intentionally not
 enabled here so corporate administrators retain their existing firmware access.
 
+The installer USB stick is not signed, so keep Secure Boot off during the installation. To turn it on
+afterwards, or to unlock the disk with a YubiKey, see [Secure Boot and disk unlock](docs/security/secure-boot.md).
+
 ## Citrix Workspace
 
 After following the installation preparation above, Citrix Workspace is
