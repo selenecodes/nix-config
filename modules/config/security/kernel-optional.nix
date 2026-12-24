@@ -74,6 +74,8 @@ _: {
               # Anything that was not loaded by then does not work. The list below covers what we
               # know of. If something breaks, run `lsmod` before and after using it on a normal boot,
               # and add the new modules here.
+              # Check it with `cat /proc/sys/kernel/modules_disabled`. If that is 0, startup was too slow
+              # and disable-kernel-module-loading.service failed.
               # Not covered: mounting NFS or SMB shares, and hardware with other drivers.
               # See: https://docs.kernel.org/admin-guide/sysctl/kernel.html#modules-disabled
               security.lockKernelModules = true;

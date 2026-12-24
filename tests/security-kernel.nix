@@ -22,6 +22,11 @@ in {
     expr = onBoth (config: builtins.filter (name: !(isBlocked config name)) ["algif_aead" "appletalk" "ax25" "can" "firewire_core" "gfs2" "jfs" "llc2" "rxrpc" "sctp" "tipc" "x25"]);
     expected = both [];
   };
+  # Without this file modprobe still loads ksmbd. In nixos.conf the line has no effect.
+  testKsmbdHasNoSoftDependencies = {
+    expr = onBoth (config: config.environment.etc."modprobe.d/ksmbd.conf".text);
+    expected = both "softdep ksmbd pre:\n";
+  };
   # Bluetooth, docks, USB disks, network bridges and containers need these.
   testNeededModulesStayAvailable = {
     expr = onBoth (config: builtins.filter (isBlocked config) ["algif_hash" "algif_skcipher" "bridge" "evdi" "exfat" "llc" "nvidia" "overlay" "thunderbolt" "typec_displayport" "usb_storage"]);
@@ -51,6 +56,7 @@ in {
         "net.ipv4.conf.all.accept_redirects"
         "net.ipv4.conf.all.accept_source_route"
         "net.ipv4.tcp_rfc1337"
+        "net.ipv6.conf.*.accept_redirects"
         "net.ipv6.conf.all.accept_source_route"
       ]
       config.boot.kernel.sysctl);
@@ -62,6 +68,7 @@ in {
       "net.ipv4.conf.all.accept_redirects" = 0;
       "net.ipv4.conf.all.accept_source_route" = 0;
       "net.ipv4.tcp_rfc1337" = 1;
+      "net.ipv6.conf.*.accept_redirects" = 0;
       "net.ipv6.conf.all.accept_source_route" = -1;
     };
   };

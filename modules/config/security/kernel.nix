@@ -245,6 +245,12 @@ in {
             "vivid"
           ];
         in {
+          # Forget which modules ksmbd wants loaded first.
+          # Needed because modprobe ignores the `install` line of a module that has such a list. The
+          # first list wins, so this file has to sort before the kernel's own modules.softdep.
+          # See: https://github.com/kmod-project/kmod/blob/v31/libkmod/libkmod-module.c#L1206
+          environment.etc."modprobe.d/ksmbd.conf".text = "softdep ksmbd pre:\n";
+
           boot = {
             extraModprobeConfig = lib.concatStrings (blockModules pkgs blockedModules);
 
@@ -374,6 +380,10 @@ in {
               # The same for new interfaces.
               # See: https://docs.kernel.org/networking/ip-sysctl.html
               "net.ipv6.conf.default.accept_redirects" = 0;
+              # The same for interfaces that already exist when these settings are applied. For IPv6
+              # the kernel only looks at the interface's own value, never at `all`.
+              # See: https://www.freedesktop.org/software/systemd/man/latest/sysctl.d.html
+              "net.ipv6.conf.*.accept_redirects" = 0;
               # Do not trust redirects from the default gateway either. Only matters if something
               # turns accept_redirects back on.
               # See: https://docs.kernel.org/networking/ip-sysctl.html

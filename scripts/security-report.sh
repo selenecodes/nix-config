@@ -44,6 +44,8 @@ accepted=(
   kernel.io_uring_disabled kernel.sysrq kernel.yama.ptrace_scope
   # The checker wants 3, which only patched kernels have. 2 is the strictest level here.
   kernel.perf_event_paranoid
+  # The checker wants 0. We use -1, which is stricter.
+  net.ipv6.conf.all.accept_source_route net.ipv6.conf.default.accept_source_route
   # A single kernel error should not take the desktop down.
   kernel.oops_limit kernel.warn_limit
   # Home networks announce their IPv6 routes this way.
