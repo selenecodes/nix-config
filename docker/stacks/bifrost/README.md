@@ -38,22 +38,11 @@ The Linux identities were initially staged on Studio at
 describe the initial setup, not a guarantee that the files are still present.
 Never add private identities to Git or the Nix store.
 
-For a fresh NixOS installation, `install.sh` accepts the identity's source path
-as its second argument, or prompts for it if omitted:
-
-```sh
-sudo ./install.sh rwslaptop /mnt/my-usb/rwslaptop.txt
-```
-
-The installer validates the file before disk operations, stages a private copy
-in the live system's `/run` tmpfs so mounting over `/mnt` does not hide it, and
-copies it into the installed system after `nixos-install`, before reboot or
-the first `nixos-rebuild switch`. The username, home directory, and key path
-are read from the selected host's evaluated configuration. The destination
-is owned by that user's installed UID and primary GID, with
-`0700` permissions on the `sops` and `age` directories and `0600` on `keys.txt`.
-The temporary copy is removed on exit; the original backup is left untouched.
-Provide the matching host identity, not the recovery backup.
+For a [fresh NixOS installation](../../../NIXOS_INSTALLATION.md), pass
+the matching identity as the third argument to `install.sh`. The installer
+checks its public recipient against `.sops.yaml` and stores the private
+identity at `/persist/private/age.txt` on the encrypted volume. Existing
+hosts retain their configured key paths until reinstalled.
 
 Recipients are listed in `.sops.yaml`. This file contains public keys and
 encryption rules and should remain committed alongside the encrypted secrets.

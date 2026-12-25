@@ -1,4 +1,8 @@
-{disk}: {lib, ...}: let
+{
+  host,
+  disk,
+}: {lib, ...}: let
+  gaming = host == "gayming";
   volume = mountpoint: {
     inherit mountpoint;
     mountOptions = ["compress=zstd" "noatime"];
@@ -12,7 +16,7 @@ in {
       partitions = {
         ESP = {
           size = "2G";
-          label = "gayming-esp";
+          label = "${host}-esp";
           type = "EF00";
           content = {
             type = "filesystem";
@@ -23,13 +27,13 @@ in {
         };
         luks = {
           size = "100%";
-          label = "gayming-luks";
+          label = "${host}-luks";
           content = {
             type = "luks";
             name = "cryptroot";
-            passwordFile = "/run/gayming-reset/luks";
+            passwordFile = "/run/${host}-reset/luks";
             extraFormatArgs = ["--type luks2" "--cipher aes-xts-plain64" "--key-size 512" "--pbkdf argon2id"];
-            settings.allowDiscards = true;
+            settings.allowDiscards = gaming;
             content = {
               type = "btrfs";
               subvolumes = {
@@ -39,7 +43,7 @@ in {
                 "/log" = volume "/var/log";
                 "/lib" = volume "/var/lib";
               };
-              postCreateHook = ''
+              postCreateHook = lib.optionalString gaming ''
                 top=$(mktemp -d)
                 mount -t btrfs -o subvolid=5 /dev/mapper/cryptroot "$top"
                 btrfs subvolume snapshot -r "$top/root" "$top/root-blank"

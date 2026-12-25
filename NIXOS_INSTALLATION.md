@@ -1,109 +1,122 @@
 # NixOS installation guide
 
-For a **destructive fresh gayming install** with encrypted Btrfs and selective home persistence, use the [reset workflow](reset/README.md).
+Use [install.sh](install.sh) only for a **fresh install or deliberate wipe**.
+For an initialized machine, skip to [regular rebuilds](#regular-rebuilds).
+The installer requires NixOS installation media. Both hosts use manual LUKS2
+unlock, encrypted Btrfs and an unencrypted 2 GiB EFI partition.
 
-`install.sh` performs a clean install. It erases the selected disk and creates a
-new LUKS2-encrypted root partition on both `gayming` and `rwslaptop`. For an
-existing system, use `just build <host>` to apply configuration changes.
+| Host | What happens on reboot |
+| --- | --- |
+| `gayming` | Root resets to a blank snapshot. Only [selected home paths](reset/home.nix) and persistent system data survive. |
+| `rwslaptop` | Root and the full home directory persist. Citrix and DisplayLink start disabled until you supply their archives. |
 
-## Prerequisites
+On `gayming`, `~/Documents/notes.txt` survives while `~/notes.txt` disappears.
+Steam, browser profiles and keyrings persist after the first login. The reset
+keeps `/nix`, `/persist`, `/var/lib`, `/var/log` and [selected system paths](reset/rollback.nix).
+It does not roll back NixOS generations or recover deleted documents.
+See [persistence, hardening and VM tests](reset/README.md) before installing.
 
-1. Back up the target disk.
-2. Download the [NixOS minimal ISO](https://nixos.org/download) and flash it to a USB.
-3. Bring the matching host's age private identity on separate media. See
-   [Bifrost key provisioning](docker/stacks/bifrost/README.md#provision-keys-before-rebuilding).
+## Prepare the installer
 
-## Install
-
-Boot the NixOS installer, then run:
+1. Save anything you need elsewhere. **Erasing deletes every partition on
+   the selected drive**, including any existing persistent data.
+2. Bring the [matching SOPS age identity](docker/stacks/bifrost/README.md#provision-keys-before-rebuilding)
+   on separate media. Keep it outside the repository and `/mnt`.
+3. Boot the [NixOS minimal ISO](https://nixos.org/download) in UEFI mode
+   with Secure Boot off for this unsigned boot chain. Connect to the network
+   and ensure reliable power.
 
 ```bash
 sudo -i
-nix-shell -p git nano
+nix-shell -p git age mkpasswd cryptsetup
 git clone https://github.com/selenecodes/nix-config.git
+cd nix-config
+lsblk -o NAME,TYPE,SIZE,MODEL,SERIAL,FSTYPE,MOUNTPOINTS
+ls -l /dev/disk/by-id/
 ```
 
-### Prepare `rwslaptop` without vendor downloads
+## Check the plan
 
-The checked-in laptop configuration enables Citrix and DisplayLink. Their
-archives require accepting vendor licence agreements, but the minimal installer
-has no browser. Disable both features for the initial installation and obtain
-the archives after booting into the desktop.
-
-**The installer does not disable these features automatically or check for
-missing archives before erasing the disk.** Editing the initial clone's host
-configuration is not enough: `install.sh` stages a fresh clone in `/run` and copies it
-to `/mnt/etc/nixos/nix-config` after formatting.
-
-Before running it for `rwslaptop`, open `nix-config/install.sh` with `nano`.
-Immediately before the line
-`info "Running nixos-install without setting a root password..."`, insert:
+Use a checkout containing the unified installer. Select `gayming` or
+`rwslaptop`, the whole drive's stable NVMe, ATA or WWN link and the
+absolute path to the mounted identity. Replace the examples below.
+Leave `/mnt` empty and unmounted. The target must have no active mappings,
+mounted filesystems or swap.
 
 ```bash
-if [[ "$HOST" == "rwslaptop" ]]; then
-  sed -i \
-    -e 's/citrix.enable = true;/citrix.enable = false;/' \
-    -e 's/displaylink.enable = true;/displaylink.enable = false;/' \
-    /mnt/etc/nixos/nix-config/modules/hosts/work-laptop/default.nix
-fi
+host=gayming
+disk=/dev/disk/by-id/nvme-REPLACE_WITH_WHOLE_DRIVE_ID
+key=/media/keys/gayming.age
+bash install.sh "$host" "$disk" "$key"
 ```
 
-This changes only the installation copy. The installed system keeps both
-features disabled until you enable them after first boot. No vendor downloads
-or browser are needed during installation. Skip this preparation for `gayming`.
+The default run checks the identity, evaluates the staged host and builds
+the formatter without partitioning. Verify the host, model, serial and
+reboot policy against your intended machine. The installer uses tracked
+files in the current checkout and replaces the hardware configuration only
+in its staged copy. For `rwslaptop` it also disables both vendor packages
+in that copy, so no manual script edits are needed.
 
-### Run the installer
+## Erase and install
+
+**Only proceed if all data on that drive can be lost.** Run in the same
+local console with the verified variables.
 
 ```bash
-bash nix-config/install.sh <host> /path/to/host-age-key.txt
+bash install.sh "$host" "$disk" "$key" --erase
 ```
 
-Replace `<host>` with `gayming` or `rwslaptop`.
+Choose a strong LUKS passphrase and a separate login password of at least
+16 characters each. Confirm by typing `ERASE` followed by the host and
+drive serial exactly as displayed. Keep the unlock passphrase safe.
+The final install can still fail after formatting. If interrupted, **do
+not rerun the wipe**. Inspect the mounts and staged checkout under
+`/run/<host>-source.*`. Verify both files in `/mnt/persist/private` before
+retrying only the failed installation step. Never put that directory in Git.
 
-Select a whole disk by name, such as `sda` or `nvme0n1`. The installer rejects
-partitions and disks with mounted filesystems or active swap. After two
-confirmations it stages the repository, evaluates the selected host's user and
-age key path, and checks the disk again before erasing it. Keep the network
-connected. The final installation may still need to download packages.
-
-On both hosts, the installer prompts for a
-disk-unlock passphrase. Store this passphrase safely: it is required at every
-boot. If every configured LUKS passphrase is lost, the encrypted data cannot be
-recovered. The EFI `/boot` partition remains unencrypted as required by UEFI.
-
-After `nixos-install` completes, the script prompts you to set the password for
-the `selene` user. Complete this prompt before rebooting. If installation was
-interrupted after `nixos-install`, set it from the mounted installer environment:
+Before rebooting, verify the passphrase and save the LUKS header on a
+separate secure recovery volume mounted at `/media/recovery`.
 
 ```bash
-nixos-enter --root /mnt -c "passwd selene"
+partition="/dev/disk/by-partlabel/$host-luks"
+cryptsetup open --test-passphrase "$partition"
+mountpoint /media/recovery && cryptsetup luksHeaderBackup "$partition" \
+  --header-backup-file "/media/recovery/$host.luks"
 ```
 
-## After first boot
+After boot, check console login, sudo, `findmnt /` and `systemctl --failed`.
+On `gayming`, check `nvidia-smi`, `aa-status`, `chronyc authdata`,
+`resolvectl status` and `sudo auditctl -l`. Test persistence with disposable
+files before relying on it.
+
+## Regular rebuilds
+
+For systems installed with this workflow, keep the root-owned copy at
+`/etc/nixos/nix-config`. Apply your edits there and rebuild the matching host.
 
 ```bash
-sudo mv /etc/nixos/nix-config ~/nix-config
-sudo chown -R "$USER:$(id -gn)" ~/nix-config
-sudo nixos-rebuild switch --flake ~/nix-config#<host>
+host=$(hostname -s)
+sudo nixos-rebuild boot --flake "path:/etc/nixos/nix-config#$host"
 ```
 
-Replace `<host>` with the host that you installed. Commit the generated `hardware-configuration.nix` file after you move the repository.
-For `rwslaptop`, leave Citrix and DisplayLink disabled for this first rebuild.
-Then follow the sections below using the installed desktop's browser.
+Reboot to activate. Before switching to a Git checkout, carry over the installed
+host's `hardware-configuration.nix` and laptop feature settings. The original
+ext4 configuration cannot boot this layout. Existing installations that have
+not been wiped should keep using their current checkout and hardware file.
 
-## Physical security
+On `gayming`, accounts are immutable. To change the login password, run
+the following and reboot. Keep `/persist/private` secure.
 
-Both hosts use LUKS2 root encryption after a clean install. Someone who boots another operating
-system or resets account passwords cannot read the encrypted root filesystem
-without its LUKS passphrase. This protection applies while the computer is shut
-down. Do not leave the computer unlocked or suspended around untrusted people.
+```bash
+sudo sh -c 'umask 077; mkpasswd -m yescrypt > /persist/private/selene.hash.new && mv /persist/private/selene.hash.new /persist/private/selene.hash'
+```
 
-UEFI setup restrictions and Secure Boot are not required for this protection.
-Secure Boot is useful if you need to defend against an attacker modifying the
-boot chain and later capturing your LUKS passphrase. It is intentionally not
-enabled here so corporate administrators retain their existing firmware access.
+## Laptop vendor packages
 
-## Citrix Workspace
+Use `sudoedit` to change the root-owned laptop configuration below.
+Enable each feature only after obtaining its matching archive.
+
+### Citrix Workspace
 
 After following the installation preparation above, Citrix Workspace is
 disabled. Enable it after first boot and register its source before rebuilding.
@@ -112,27 +125,27 @@ it requires `linuxx64-gcc-8-26.04.10.1.tar.gz`, not the GCC 11 archive or the
 source returned by `pkgs.citrix-workspace.src`.
 
 1. Open the [Citrix Workspace for Linux download page](https://www.citrix.com/downloads/workspace-app/linux/) in the installed desktop's browser. Select the GCC 8 version `26.04.10.1`, accept the licence agreement, and download the archive.
-2. In `~/nix-config/modules/hosts/work-laptop/default.nix`, change the existing
+2. In `/etc/nixos/nix-config/modules/hosts/work-laptop/default.nix`, change the existing
    `citrix.enable = false;` setting to `citrix.enable = true;`. Keep DisplayLink
    disabled until its archive is available.
 3. Query the enabled, overridden package and register the downloaded file:
 
    ```bash
-    archive="$(nix eval --raw ~/nix-config#nixosConfigurations.rwslaptop.config.environment.systemPackages --apply 'packages: (builtins.head (builtins.filter (p: (p.pname or "") == "citrix-workspace") packages)).src.name')"
+    archive="$(sudo nix eval --raw path:/etc/nixos/nix-config#nixosConfigurations.rwslaptop.config.environment.systemPackages --apply 'packages: (builtins.head (builtins.filter (p: (p.pname or "") == "citrix-workspace") packages)).src.name')"
     nix-prefetch-url --name "$archive" "file://$HOME/Downloads/linuxx64-gcc-8-26.04.10.1.tar.gz"
    ```
 
 4. Rebuild the system:
 
    ```bash
-    sudo nixos-rebuild switch --flake ~/nix-config#rwslaptop
+    sudo nixos-rebuild switch --flake path:/etc/nixos/nix-config#rwslaptop
    ```
 
 Adjust the downloaded file's path if necessary. Registration alone does not
 verify that the archive matches the configured hash; the rebuild does that.
 Citrix may reject command-line requests without a browser-issued download URL.
 
-## DisplayLink
+### DisplayLink
 
 After the installation preparation above, DisplayLink is also disabled.
 Open the [Synaptics Ubuntu driver page](https://www.synaptics.com/products/displaylink-graphics/downloads/ubuntu)
@@ -143,15 +156,15 @@ archive.
 Register the downloaded file, adjusting the example path to its actual filename:
 
 ```bash
-archive="$(nix eval --raw ~/nix-config#nixosConfigurations.rwslaptop.pkgs.displaylink.src.name)"
+archive="$(sudo nix eval --raw path:/etc/nixos/nix-config#nixosConfigurations.rwslaptop.pkgs.displaylink.src.name)"
 nix-prefetch-url --name "$archive" "file://$HOME/Downloads/downloaded-displaylink-6.3.zip"
 ```
 
-In `~/nix-config/modules/hosts/work-laptop/default.nix`, change the existing
+In `/etc/nixos/nix-config/modules/hosts/work-laptop/default.nix`, change the existing
 `displaylink.enable = false;` setting to `displaylink.enable = true;`, then rebuild:
 
 ```bash
-sudo nixos-rebuild switch --flake ~/nix-config#rwslaptop
+sudo nixos-rebuild switch --flake path:/etc/nixos/nix-config#rwslaptop
 ```
 
 Keep the disabled setting if you do not need DisplayLink. Do not enable either

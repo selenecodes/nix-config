@@ -1,254 +1,109 @@
 #!/usr/bin/env bash
+# Fresh install only. The default mode only evaluates and displays the plan.
 set -euo pipefail
-
-# =============================================================================
-# NixOS installer
-# =============================================================================
-
-RED='\033[0;31m'
-YELLOW='\033[1;33m'
-GREEN='\033[0;32m'
-BOLD='\033[1m'
-RESET='\033[0m'
-
-FLAKE_URL="https://github.com/selenecodes/nix-config.git"
-
-# -----------------------------------------------------------------------------
-# Helpers
-# -----------------------------------------------------------------------------
-
-info()    { echo -e "${GREEN}==>${RESET} ${BOLD}$*${RESET}"; }
-warn()    { echo -e "${YELLOW}warn:${RESET} $*"; }
-die()     { echo -e "${RED}error:${RESET} $*" >&2; exit 1; }
-
-confirm() {
-  local prompt="$1"
-  local answer
-  read -rp "$prompt [y/N] " answer
-  [[ $answer == [yY] ]]
-}
-
-# -----------------------------------------------------------------------------
-# Host selection
-# -----------------------------------------------------------------------------
-
-[[ $# -ge 1 && $# -le 2 ]] || die "usage: $0 <gayming|rwslaptop> [age-key-file]"
-[[ $EUID -eq 0 ]] || die "run this installer as root"
-
-case "$1" in
-  gayming)
-    HOST="gayming"
-    HOST_DIRECTORY="gayming"
-    ;;
-  rwslaptop)
-    HOST="rwslaptop"
-    HOST_DIRECTORY="work-laptop"
-    ;;
-  *) die "unsupported host: $1 (expected gayming or rwslaptop)" ;;
+set +x
+umask 077
+die() { echo "$*" >&2; exit 1; }
+usage="Usage: bash install.sh <gayming|rwslaptop> /dev/disk/by-id/... /path/to/host.age [--erase]"
+[[ $# == 3 || $# == 4 ]] || die "$usage"
+host=$1
+disk=$2
+identity=$3
+mode=${4:---check}
+case "$host" in
+  gayming) directory=gayming; policy="root rollback and selective home persistence";;
+  rwslaptop) directory=work-laptop; policy="persistent root and home";;
+  *) die "$usage";;
 esac
-
-# -----------------------------------------------------------------------------
-# Age identity - validate before any disk operations
-# -----------------------------------------------------------------------------
-
-AGE_KEY_SOURCE="${2:-}"
-if [[ -z "$AGE_KEY_SOURCE" ]]; then
-  read -rp "Path to the ${HOST} age private-key file (e.g. /mnt/my-usb/${HOST}.txt): " AGE_KEY_SOURCE
+[[ $mode == --check || $mode == --erase ]] || die "Unknown mode"
+[[ $EUID == 0 && -d /sys/firmware/efi ]] || die "Boot a UEFI installer as root"
+grep -Eq '^VARIANT_ID="?installer"?$' /etc/os-release || die "NixOS installation media required"
+[[ $disk =~ ^/dev/disk/by-id/(nvme|ata|wwn)-[a-zA-Z0-9._:-]+$ && -L $disk ]] || die "Select one whole disk by stable ID"
+for tool in git nix nixos-install age-keygen mkpasswd cryptsetup lsblk findmnt tar; do
+  command -v "$tool" >/dev/null || die "Missing $tool"
+done
+cd "$(dirname "$0")"
+repo=$PWD
+[[ $identity == /* && -f $identity ]] || die "Use an absolute path to the external age key"
+recipient=$(awk -v anchor="&$host" '$2==anchor {print $3}' .sops.yaml)
+[[ -n $recipient && $(age-keygen -y "$identity") == "$recipient" ]] || die "Wrong $host identity"
+serial=$(lsblk -dnro SERIAL "$disk")
+seq=$(lsblk -dnro DISK-SEQ "$disk")
+[[ -n $serial && $seq =~ ^[0-9]+$ ]] || die "Cannot identify disk"
+check_target() {
+  local types mounts label parts
+  [[ $(lsblk -dnro TYPE,DISK-SEQ "$disk") == "disk $seq" && $(lsblk -dnro SERIAL "$disk") == "$serial" ]] || die "Disk changed"
+  types=$(lsblk -nro TYPE "$disk")
+  mounts=$(lsblk -nro MOUNTPOINTS "$disk")
+  [[ -z $mounts ]] || die "Mounted device or active swap"
+  if grep -Evq '^(disk|part)$' <<<"$types"; then die "Device has active mappings"; fi
+  [[ -d /mnt && ! -L /mnt && ! -e /dev/mapper/cryptroot && -z $(ls -A /mnt) ]] || die "Use an empty /mnt and close cryptroot"
+  if mountpoint -q /mnt; then die "/mnt is mounted"; fi
+  parts=$(lsblk -nrpo PATH "$disk")
+  for label in "$host-luks" "$host-esp"; do
+    if [[ -e /dev/disk/by-partlabel/$label ]]; then
+      grep -Fxq "$(readlink -f "/dev/disk/by-partlabel/$label")" <<<"$parts" || die "$label exists on another disk"
+    fi
+  done
+}
+check_target
+lsblk -o NAME,SIZE,MODEL,SERIAL,TYPE,FSTYPE,MOUNTPOINTS "$disk"
+stage=/run/$host-reset
+[[ $(findmnt -nro FSTYPE -T /run) == tmpfs ]] || die "/run must be tmpfs"
+mkdir -m700 "$stage"
+cleanup() {
+  rm -f "$stage/luks" "$stage/age.txt" "$stage/selene.hash"
+  rmdir "$stage"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+src=$(mktemp -d "/run/$host-source.XXXXXX")
+# Copy tracked working files only. Never send the staging secrets to the store.
+git -c safe.directory="$repo" ls-files -z | tar --null -T - -cf - | tar -C "$src" -xf -
+if [[ $host == rwslaptop ]]; then
+  # Vendor archives require a browser and licence acceptance after first boot.
+  sed -i -e 's/citrix.enable = true;/citrix.enable = false;/' \
+    -e 's/displaylink.enable = true;/displaylink.enable = false;/' "$src/modules/hosts/$directory/default.nix"
 fi
-[[ -f "$AGE_KEY_SOURCE" && -r "$AGE_KEY_SOURCE" && -s "$AGE_KEY_SOURCE" ]] ||
-  die "age key must be a readable, non-empty regular file"
-grep -q '^AGE-SECRET-KEY-1[0-9A-Z]\{58\}$' "$AGE_KEY_SOURCE" ||
-  die "file does not contain an age private identity"
-
-STAGING=$(mktemp -d /run/nixos-installer.XXXXXX)
-AGE_KEY_STAGED="$STAGING/identity"
-cleanup_staging() {
-  rm -rf -- "$STAGING"
+printf 'import ../../../reset/host.nix {host = "%s"; disk = "%s";}\n' "$host" "$disk" >"$src/modules/hosts/$directory/hardware-configuration.nix"
+export NIX_CONFIG="experimental-features = nix-command flakes"
+build="path:$src#nixosConfigurations.$host.config.system.build"
+nix eval --raw "$build.toplevel.drvPath"
+echo
+formatter=$(nix build --no-link --print-out-paths "$build.destroyFormatMount")
+echo "Plan for $host: erase $disk ($serial), 2 GiB ESP, LUKS2, Btrfs, $policy."
+if [[ $mode == --check ]]; then
+  exit 0
+fi
+[[ -t 0 && -t 1 ]] || die "Run interactively from the local console"
+install -m600 "$identity" "$stage/age.txt"
+[[ $(age-keygen -y "$stage/age.txt") == "$recipient" ]] || die "Identity changed"
+secret() {
+  local first second
+  IFS= read -rsp "$1: " first; echo >&2
+  IFS= read -rsp "Repeat: " second; echo >&2
+  [[ $first == "$second" && ${#first} -ge 16 ]] || die "Mismatch or fewer than 16 characters"
+  printf %s "$first"
 }
-trap cleanup_staging EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
-
-# -----------------------------------------------------------------------------
-# Disk selection
-# -----------------------------------------------------------------------------
-
-echo
-echo -e "${BOLD}Available disks:${RESET}"
-echo
-lsblk -d -o NAME,SIZE,MODEL | grep -v "loop"
-echo
-
-read -rp "Enter the disk to install on (e.g. nvme0n1, sda): " DISK_NAME
-DISK="/dev/${DISK_NAME}"
-
-[[ "$DISK_NAME" =~ ^[[:alnum:]_-]+$ ]] || die "enter a disk name from the list"
-DISK_ID=$(lsblk -dnro TYPE,DISK-SEQ "$DISK")
-[[ "$DISK_ID" =~ ^disk[[:space:]][0-9]+$ ]] || die "$DISK must be a whole disk"
-
-check_disk() {
-  local mounts current
-  current=$(lsblk -dnro TYPE,DISK-SEQ "$DISK")
-  [[ "$current" == "$DISK_ID" ]] || die "$DISK changed during installation"
-  mounts=$(lsblk -nro MOUNTPOINTS "$DISK")
-  [[ -z "$mounts" ]] || die "$DISK or a descendant is mounted or in use as swap"
-}
-check_disk
-
-DISK_INFO=$(lsblk -d -o SIZE,MODEL "$DISK" 2>/dev/null | tail -1)
-
-# -----------------------------------------------------------------------------
-# Confirmation - shown BEFORE anything destructive
-# -----------------------------------------------------------------------------
-
-echo
-echo -e "${RED}${BOLD}WARNING: This will PERMANENTLY ERASE all data on:${RESET}"
-echo -e "  ${BOLD}${DISK}${RESET}  ${DISK_INFO}"
-echo
-echo "The following will happen:"
-echo "  1. GPT partition table written to ${DISK}"
-echo "  2. EFI partition (512MB, FAT32, label: boot)"
-echo "  3. Root partition encrypted with LUKS (remainder, ext4 label: nixos)"
-echo "  4. NixOS hardware config generated"
-echo "  5. Validated checkout copied and hardware-configuration.nix replaced"
-echo "  6. nixos-install --flake ${FLAKE_URL}#${HOST}"
-echo "  7. Age identity copied to the configured host user's sops key path"
-echo
-
-confirm "Are you absolutely sure you want to wipe ${DISK}?" || { echo "Aborted."; exit 0; }
-confirm "Last chance - wipe ${DISK} and install NixOS?" || { echo "Aborted."; exit 0; }
-
-# Keep a private copy in the live system's /run tmpfs before mounting over /mnt
-# (which may hide a USB source). The original file is never moved or deleted.
-install -m 0600 -- "$AGE_KEY_SOURCE" "$AGE_KEY_STAGED"
-
-info "Checking the repository and selected host before erasing $DISK..."
-REPO="$STAGING/nix-config"
-nix-shell -p git --run "git clone $FLAKE_URL $REPO"
-HARDWARE_FILE="modules/hosts/$HOST_DIRECTORY/hardware-configuration.nix"
-[[ -f "$REPO/$HARDWARE_FILE" ]] || die "repository is missing $HARDWARE_FILE"
-HOST_CONFIG="$REPO#nixosConfigurations.${HOST}.config"
-info "Reading the configured host user and age key path..."
-# Interpolation here belongs to Nix, not Bash.
-# shellcheck disable=SC2016
-USER_NAME=$(nix eval --raw "$HOST_CONFIG" --apply 'config: config.users.users.${config.myConfig.user.name}.name')
-# shellcheck disable=SC2016
-USER_HOME=$(nix eval --raw "$HOST_CONFIG" --apply 'config: config.users.users.${config.myConfig.user.name}.home')
-AGE_KEY_DEST=$(nix eval --raw "${HOST_CONFIG}.sops.age.keyFile")
-[[ "$USER_NAME" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]] || die "unsupported configured username"
-[[ "$USER_HOME" == /* && "$USER_HOME" != / && "$USER_HOME" != *'/../'* && "$USER_HOME" != */.. ]] ||
-  die "configured user home must be an absolute, non-root path without parent traversal"
-[[ "$AGE_KEY_DEST" == "$USER_HOME/.config/sops/age/keys.txt" ]] ||
-  die "configured age key path must be inside the primary user's .config/sops/age directory"
-
-# The download and evaluation can take time. Recheck the confirmed device.
-check_disk
-
-# -----------------------------------------------------------------------------
-# Partition
-# -----------------------------------------------------------------------------
-
-info "Partitioning ${DISK}..."
-parted "$DISK" -- mklabel gpt
-parted "$DISK" -- mkpart ESP fat32 1MB 512MB
-parted "$DISK" -- set 1 esp on
-parted "$DISK" -- mkpart primary 512MB 100%
-
-partprobe "$DISK"
-udevadm settle
-partitions=$(lsblk -nrpo PATH,TYPE,PARTN "$DISK")
-partition_path() {
-  awk -v number="$1" '$2 == "part" && $3 == number { print $1; count++ }
-    END { if (count != 1) exit 1 }' <<< "$partitions"
-}
-PART_BOOT=$(partition_path 1) || die "expected one EFI partition on $DISK"
-PART_ROOT=$(partition_path 2) || die "expected one root partition on $DISK"
-
-# -----------------------------------------------------------------------------
-# Format
-# -----------------------------------------------------------------------------
-
-info "Formatting partitions..."
-mkfs.fat -F 32 -n boot "$PART_BOOT"
-info "Encrypting root partition (you will be prompted for a LUKS passphrase)..."
-cryptsetup luksFormat --type luks2 "$PART_ROOT"
-cryptsetup open "$PART_ROOT" cryptroot
-LUKS_UUID=$(blkid -s UUID -o value "$PART_ROOT")
-mkfs.ext4 -L nixos -F /dev/mapper/cryptroot
-
-# -----------------------------------------------------------------------------
-# Mount
-# -----------------------------------------------------------------------------
-
-info "Mounting..."
-mount /dev/mapper/cryptroot /mnt
-mkdir -p /mnt/boot
-mount "$PART_BOOT" /mnt/boot
-
-# -----------------------------------------------------------------------------
-# Hardware config
-# -----------------------------------------------------------------------------
-
-info "Generating hardware configuration..."
-nixos-generate-config --root /mnt
-
-# -----------------------------------------------------------------------------
-# Install the same checkout that passed preflight.
-cp -a "$REPO" /mnt/etc/nixos/
-HARDWARE_CONFIG_DEST="/mnt/etc/nixos/nix-config/$HARDWARE_FILE"
-info "Copying generated hardware-configuration.nix into repo..."
-{
-  printf '_: {\n  nixos.configurations.%s.module = { ... }: {\n    imports = [\n      (\n' "$HOST"
-  cat /mnt/etc/nixos/hardware-configuration.nix
-  printf '      )\n    ];\n'
-  printf '    boot.initrd.luks.devices.cryptroot.device = "/dev/disk/by-uuid/%s";\n' "$LUKS_UUID"
-  printf '  };\n}\n'
-} > "$HARDWARE_CONFIG_DEST"
-
-# -----------------------------------------------------------------------------
-# Install
-# -----------------------------------------------------------------------------
-
-info "Running nixos-install without setting a root password..."
-nixos-install --flake /mnt/etc/nixos/nix-config#${HOST} --no-root-passwd
-
-# -----------------------------------------------------------------------------
-# Provision the age identity before first boot or nixos-rebuild switch
-# -----------------------------------------------------------------------------
-
-info "Provisioning the ${HOST} age identity..."
-# Resolve numeric ownership inside the installed system, not the live ISO.
-USER_UID=$(nixos-enter --root /mnt -c "id -u -- '$USER_NAME'")
-USER_GID=$(nixos-enter --root /mnt -c "id -g -- '$USER_NAME'")
-[[ "$USER_UID" =~ ^[0-9]+$ && "$USER_GID" =~ ^[0-9]+$ ]] || die "could not resolve installed user ownership"
-install -d -m 0755 -o "$USER_UID" -g "$USER_GID" -- "/mnt${USER_HOME}/.config"
-install -d -m 0700 -o "$USER_UID" -g "$USER_GID" -- "/mnt${USER_HOME}/.config/sops" "/mnt${USER_HOME}/.config/sops/age"
-install -m 0600 -o "$USER_UID" -g "$USER_GID" -- "$AGE_KEY_STAGED" "/mnt${AGE_KEY_DEST}"
-rm -f -- "$AGE_KEY_STAGED"
-
-# -----------------------------------------------------------------------------
-# User password - must be set before SDDM boots, otherwise you can't log in
-# -----------------------------------------------------------------------------
-
-info "Setting password for ${USER_NAME} (you will be prompted)..."
-nixos-enter --root /mnt -c "passwd -- '$USER_NAME'"
-
-# -----------------------------------------------------------------------------
-# Done
-# -----------------------------------------------------------------------------
-
-echo
-echo -e "${GREEN}${BOLD}Installation complete.${RESET}"
-echo
-echo "Next steps after reboot:"
-echo "  Age identity is already provisioned at ${AGE_KEY_DEST}."
-echo "  sudo mv /etc/nixos/nix-config ~/nix-config"
-# Show a literal command for the user to run after reboot.
-# shellcheck disable=SC2016
-echo '  sudo chown -R "$USER:$(id -gn)" ~/nix-config'
-echo "  sudo nixos-rebuild switch --flake ~/nix-config#${HOST}"
-echo
-warn "Remember to commit the real hardware-configuration.nix back to the repo."
-echo
-read -rp "Reboot now? [y/N] " answer
-if [[ $answer == [yY] ]]; then reboot; fi
+secret "New LUKS recovery passphrase" >"$stage/luks"
+secret "Separate selene login password" | mkpasswd -m yescrypt -s >"$stage/selene.hash"
+[[ -s $stage/selene.hash ]] || die "Missing login hash"
+echo "All partitions on $disk will be deleted. Nothing is copied from the old install."
+read -rp "To permanently discard all data, type ERASE $host $serial: " answer
+[[ $answer == "ERASE $host $serial" ]] || die "Cancelled"
+check_target
+unset IN_DISKO_TEST
+"$formatter/bin/disko-destroy-format-mount" --yes-wipe-all-disks
+rm -f "$stage/luks"
+for dir in /mnt /mnt/boot /mnt/persist /mnt/nix /mnt/var/lib /mnt/var/log; do
+  mountpoint -q "$dir" || die "Missing mount: $dir"
+done
+install -d -m700 /mnt/persist/private
+install -m600 "$stage/age.txt" "$stage/selene.hash" /mnt/persist/private/
+target=/mnt/etc/nixos
+if [[ $host == gayming ]]; then target=/mnt/persist/etc/nixos; fi
+install -d "$target"
+cp -a "$src" "$target/nix-config"
+nixos-install --root /mnt --no-root-passwd --flake "path:$src#$host"
+sync
+echo "Installed. Back up the LUKS header externally and verify the passphrase before rebooting."

@@ -1,94 +1,85 @@
 #!/usr/bin/env bash
-# Run the installer with private directories and no real disk tools on PATH.
+# Exercise the real wrapper in a private filesystem with a fake Disko executable.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
-mkdir "$tmp/bin"
-for tool in grep mktemp rm install tail awk mkdir cp cat; do
+mkdir -p "$tmp"/{bin,mnt,run,dev/disk/by-id,modules/hosts/{gayming,work-laptop}}
+for tool in bash awk grep tar sed cp install ls mkdir rm rmdir mktemp dirname cat; do
   ln -s "$(command -v "$tool")" "$tmp/bin/$tool"
 done
+cp .sops.yaml "$tmp/"
+cp modules/hosts/work-laptop/default.nix "$tmp/modules/hosts/work-laptop/"
+ln -s /dev/null "$tmp/dev/disk/by-id/nvme-test"
+ln -s /dev/null "$tmp/dev/disk/by-id/ata-test"
+printf 'VARIANT_ID=installer\n' > "$tmp/os-release"
 # shellcheck disable=SC2016
-sed -e '/^\[\[ \$EUID /d' -e "s|/run/nixos-installer|$tmp/nixos-installer|g; s|/mnt|$tmp/mnt|g" install.sh > "$tmp/install"
-printf 'AGE-SECRET-KEY-1%058d\n' 0 > "$tmp/key"
-
+sed -e 's@^cd .*@cd "$tmp"@; /^\[\[ \$EUID /d; /^\[\[ -t 0 /d' \
+  -e "s|/etc/os-release|$tmp/os-release|g; s|/dev/disk|$tmp/dev/disk|g; s|/dev/mapper|$tmp/dev/mapper|g; s|/mnt|$tmp/mnt|g; s|/run|$tmp/run|g" install.sh > "$tmp/install"
+cat > "$tmp/bin/disko-destroy-format-mount" <<'SH'
+#!/usr/bin/env bash
+[[ $1 == --yes-wipe-all-disks ]] || exit 1
+echo formatted > "$tmp/format"
+SH
+chmod +x "$tmp/bin/disko-destroy-format-mount"
+export tmp
+git() { printf '%s\0' modules; }
+age-keygen() { cat "$2"; }
+findmnt() { echo tmpfs; }
+mountpoint() { [[ -f $tmp/format ]]; }
+cryptsetup() { return 1; }
+mkpasswd() { cat; }
+sync() { :; }
+nixos-install() { echo "$*" > "$tmp/installed"; }
+nix() {
+  [[ $scenario != offline ]] || return 1
+  if [[ $1 == build ]]; then echo "$tmp"; echo built > "$tmp/built"; fi
+}
 lsblk() {
   case "$2" in
+    SERIAL) echo ABC ;;
+    DISK-SEQ) echo 1 ;;
     TYPE,DISK-SEQ)
       if [[ $scenario == partition ]]; then echo 'part 1'
-      elif [[ $scenario == replaced && -e $tmp/cloned ]]; then echo 'disk 2'
+      elif [[ $scenario == replaced && -e $tmp/built ]]; then echo 'disk 2'
       else echo 'disk 1'; fi ;;
     MOUNTPOINTS)
-      if [[ $scenario == swap ]]; then echo "[SWAP]"; fi
-      if [[ $scenario == mounted || ( $scenario == late_mount && -e $tmp/cloned ) ]]; then
-        printf '\n/boot\n'
-      fi ;;
-    PATH,TYPE,PARTN)
-      echo "/dev/$disk disk"
-      echo "/dev/${disk}${suffix}1 part 1"
-      if [[ $scenario != missing_part ]]; then echo "/dev/${disk}${suffix}2 part 2"; fi ;;
-    *) echo "test disk" ;;
+      if [[ $scenario == swap ]]; then echo '[SWAP]'; fi
+      if [[ $scenario == mounted || ( $scenario == late_mount && -e $tmp/built ) ]]; then echo /boot; fi ;;
+    TYPE) echo disk; if [[ $scenario == mapped ]]; then echo crypt; fi ;;
+    *) echo fixture ;;
   esac
 }
-nix-shell() {
-  [[ $scenario != offline ]] || return 1
-  echo cloned >> "$tmp/cloned"
-  mkdir -p "$REPO/modules/hosts/$HOST_DIRECTORY"
-  echo fixture > "$REPO/modules/hosts/$HOST_DIRECTORY/hardware-configuration.nix"
-}
-nix() {
-  [[ $scenario != bad_host ]] || return 1
-  case "${!#}" in
-    *.name) echo test ;;
-    *.home) echo /home/test ;;
-    *.keyFile) echo /home/test/.config/sops/age/keys.txt ;;
-  esac
-}
-parted() { echo "$*" >> "$tmp/partitioned"; }
-partprobe() { :; }
-udevadm() { :; }
-mkfs.fat() { echo "${!#}" > "$tmp/boot"; }
-mkfs.ext4() { echo "${!#}" > "$tmp/root"; }
-cryptsetup() { echo "$*" >> "$tmp/luks"; }
-blkid() { echo test-uuid; }
-mount() { :; }
-nixos-generate-config() {
-  mkdir -p "$tmp/mnt/etc/nixos"
-  echo '{}' > "$tmp/mnt/etc/nixos/hardware-configuration.nix"
-}
-nixos-install() { echo "$*" > "$tmp/installed"; }
-nixos-enter() { echo 1000; }
-install() {
-  # The live ISO runs as root. Skip ownership changes in the test directory.
-  if [[ $1 == -d ]]; then mkdir -p "${@:9}"
-  elif [[ $3 == -o ]]; then cp "${@:8}"
-  else command install "$@"; fi
-}
-for scenario in missing_key partition mounted swap offline bad_host late_mount replaced missing_part sata nvme; do
+for scenario in missing_key wrong_key partition mounted swap mapped offline late_mount replaced cancelled preflight sata nvme; do
   echo "installer test: $scenario"
-  rm -f "$tmp"/{cloned,partitioned,boot,root,installed,luks}
+  rm -f "$tmp"/{key,built,format,installed}
   rm -rf "${tmp:?}/mnt"
-  disk=sda suffix='' host=gayming key="$tmp/key"
-  if [[ $scenario == nvme ]]; then disk=nvme0n1 suffix=p host=rwslaptop; fi
-  if [[ $scenario == missing_key ]]; then key="$tmp/missing"; fi
+  mkdir "$tmp/mnt"
+  host=gayming id=nvme-test mode=--erase
+  if [[ $scenario == sata ]]; then host=rwslaptop id=ata-test; fi
+  if [[ $scenario == preflight ]]; then mode=''; fi
+  if [[ $scenario != missing_key ]]; then awk -v a="&$host" '$2==a {print $3}' .sops.yaml > "$tmp/key"; fi
+  if [[ $scenario == wrong_key ]]; then echo invalid > "$tmp/key"; fi
+  answer="ERASE $host ABC"
+  if [[ $scenario == cancelled ]]; then answer="ERASE ABC"; fi
   set +e
   # shellcheck disable=SC1091
-  (set -e; PATH="$tmp/bin"; source "$tmp/install" "$host" "$key") \
-    <<< "$disk"$'\ny\ny\nn' > "$tmp/log" 2>&1
+  (set -e; PATH="$tmp/bin"; source "$tmp/install" "$host" "$tmp/dev/disk/by-id/$id" "$tmp/key" ${mode:+"$mode"}) \
+    <<< $'testpassphrase16\ntestpassphrase16\nlogin-password16\nlogin-password16\n'"$answer" > "$tmp/log" 2>&1
   status=$?
   set -e
   case "$scenario" in
     sata|nvme)
-      [[ $status == 0 && -f $tmp/installed && $(<"$tmp/cloned") == cloned ]] || { cat "$tmp/log"; exit 1; }
-      [[ $(<"$tmp/boot") == "/dev/${disk}${suffix}1" ]]
-      root="/dev/${disk}${suffix}2"
-      grep -Fxq "luksFormat --type luks2 $root" "$tmp/luks"
-      grep -Fxq "open $root cryptroot" "$tmp/luks"
-      [[ $(<"$tmp/root") == /dev/mapper/cryptroot ]]
-      grep -Fq 'boot.initrd.luks.devices.cryptroot.device = "/dev/disk/by-uuid/test-uuid";' \
-        "$tmp"/mnt/etc/nixos/nix-config/modules/hosts/*/hardware-configuration.nix ;;
-    missing_part) [[ $status != 0 && -e $tmp/partitioned && ! -e $tmp/boot ]] ;;
-    *) [[ $status != 0 && ! -e $tmp/partitioned ]] ;;
+      [[ $status == 0 && -e $tmp/format ]] || { cat "$tmp/log"; exit 1; }
+      grep -Fq "#$host" "$tmp/installed"
+      if [[ $scenario == sata ]]; then
+        grep -q 'citrix.enable = false' "$tmp/mnt/etc/nixos/nix-config/modules/hosts/work-laptop/default.nix"
+      else
+        grep -q 'host = "gayming"' "$tmp/mnt/persist/etc/nixos/nix-config/modules/hosts/gayming/hardware-configuration.nix"
+      fi ;;
+    preflight) [[ $status == 0 && -e $tmp/built && ! -e $tmp/format ]] || { cat "$tmp/log"; exit 1; } ;;
+    cancelled|late_mount|replaced) [[ $status != 0 && -e $tmp/built && ! -e $tmp/format ]] ;;
+    *) [[ $status != 0 && ! -e $tmp/format ]] ;;
   esac
-  ! compgen -G "$tmp/nixos-installer.*" > /dev/null || exit 1
+  [[ ! -e $tmp/run/$host-reset ]]
 done
