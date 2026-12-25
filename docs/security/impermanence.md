@@ -51,7 +51,7 @@ environment.persistence."/persist".directories = ["/var/lib/example"];
 
 Known and accepted: `/root` (caches, SSH known hosts, trusted Nix settings) and
 `/var/lib/logrotate.status`. State folders that a service declares with `StateDirectory` are kept
-automatically. Units that come from a package are not visible to Nix, so check the report again
+automatically. That covers Basalt's models, USBGuard and the file integrity database. Units that come from a package are not visible to Nix, so check the report again
 after you add a service.
 
 ## The home folder

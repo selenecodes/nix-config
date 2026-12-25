@@ -19,9 +19,7 @@
       mode = "0700";
     };
 
-    # ====================================
-    # State that is not declared by a service
-    # ====================================
+    # State that is not declared by a service.
     baseDirectories =
       [
         # The repository, right after an installation. install.sh puts it here.
@@ -37,6 +35,9 @@
         # State of services that run under a temporary user.
         # See: https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#DynamicUser=
         (private "/var/lib/private")
+        # Secure Boot keys. Losing them means enrolling new ones in the firmware. Always kept, because
+        # the keys are made before Secure Boot is turned on.
+        (private "/var/lib/sbctl")
         # Random seed, last run of timers, crash dumps, screen brightness, clock and lingering users.
         # See: https://systemd.io/BUILDING_IMAGES/
         "/var/lib/systemd"
@@ -71,15 +72,11 @@
         mode = "0710";
       }
       # The same for Podman as root. Rootless Podman keeps them in the home folder.
-      ++ lib.optional config.virtualisation.podman.enable "/var/lib/containers"
-      # Secure Boot keys. Losing them means enrolling new ones in the firmware.
-      ++ lib.optional (options.boot ? lanzaboote && config.boot.lanzaboote.enable) (private config.boot.lanzaboote.pkiBundle);
+      ++ lib.optional config.virtualisation.podman.enable "/var/lib/containers";
 
-    # ====================================
-    # State that is declared by a service
-    # ====================================
+    # State that is declared by a service.
     # Read from the configuration, so a service that is added later keeps its state too.
-    # For example Basalt's models, NetworkManager, fwupd and USBGuard.
+    # For example Basalt's models, NetworkManager, fwupd, USBGuard and the file integrity database.
     # See: https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#RuntimeDirectory=
     serviceDirectories = lib.concatMap (service: let
       inherit (service) serviceConfig;
@@ -88,7 +85,7 @@
     in
       map (name: {
         directory = "/var/lib/${lib.head (lib.splitString ":" name)}";
-        mode = serviceConfig.StateDirectoryMode or "0755";
+        mode = toString (serviceConfig.StateDirectoryMode or "0755");
       })
       # /var/lib/private already covers DynamicUser. A name with % is only known at run time.
       (builtins.filter (name: name != "" && !(lib.hasInfix "%" name) && !(serviceConfig.DynamicUser or false)) names))
@@ -219,7 +216,11 @@ in {
     ...
   }: {
     legacyPackages = lib.optionalAttrs (system == "x86_64-linux") {
-      vm-test-impermanence = pkgs.callPackage ../../../tests/security-impermanence-vm.nix {inherit module;};
+      vm-test-impermanence = pkgs.callPackage ../../../tests/security-impermanence-vm.nix {
+        inherit module;
+        sopsModule = inputs.sops-nix.nixosModules.sops;
+        sopsTestAssets = "${inputs.sops-nix}/pkgs/sops-install-secrets/test-assets";
+      };
     };
   };
 }

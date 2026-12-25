@@ -4,6 +4,9 @@
   disko,
   lib,
   module,
+  # sops-nix, with the public test key and secrets from its own repository.
+  sopsModule,
+  sopsTestAssets,
   testers,
   writeText,
 }: let
@@ -24,7 +27,7 @@ in
       pkgs,
       ...
     }: {
-      imports = [module];
+      imports = [module sopsModule];
       options.myConfig.user.name = lib.mkOption {type = lib.types.str;};
 
       config = {
@@ -34,6 +37,17 @@ in
         };
         users.users.alice.isNormalUser = true;
         services.openssh.enable = true;
+
+        # The same key path as on the hosts, and also read during activation.
+        sops = {
+          age = {
+            keyFile = "/home/alice/.config/sops/age/keys.txt";
+            sshKeyPaths = [];
+          };
+          defaultSopsFile = "${sopsTestAssets}/secrets.yaml";
+          secrets.test_key.owner = "alice";
+        };
+        environment.systemPackages = [pkgs.mkpasswd pkgs.sshpass];
 
         # Stands for any service with state, such as Basalt.
         systemd.services.example = {
@@ -96,7 +110,8 @@ in
 
       machine.succeed(
           "install -d -m 0700 /persist/passwords",
-          "echo '$y$j9T$test$hash' > /persist/passwords/alice",
+          "mkpasswd -m yescrypt correct-password > /persist/passwords/alice",
+          "install -D -m 0600 -o alice ${sopsTestAssets}/age-keys.txt /home/alice/.config/sops/age/keys.txt",
       )
       machine.succeed(check)
 
@@ -127,7 +142,12 @@ in
               machine.fail(f"test -e {path}")
 
       with subtest("the password still works"):
-          machine.succeed("grep -qF 'alice:$y$j9T$test$hash:' /etc/shadow")
+          ssh = "ssh -o StrictHostKeyChecking=no -o PubkeyAuthentication=no alice@localhost whoami"
+          assert machine.succeed(f"sshpass -p correct-password {ssh}").strip() == "alice"
+          machine.fail(f"sshpass -p wrong-password {ssh}")
+
+      with subtest("sops finds its key"):
+          assert machine.succeed("sudo -u alice cat /run/secrets/test_key") == "test_value"
 
       with subtest("a switch that would hide existing state is refused"):
           machine.succeed(

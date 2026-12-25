@@ -85,6 +85,11 @@ in {
     expr = lib.mapAttrs (_: failures) enabled;
     expected = onHosts (_: []);
   };
+  # nixpkgs writes some modes as a number, which the persistence module refuses.
+  testEveryKeptFolderHasAValidMode = {
+    expr = lib.mapAttrs (_: config: builtins.filter (entry: builtins.match "[0-7]{3,4}" entry.mode == null) config.environment.persistence."/persist".directories) enabled;
+    expected = onHosts (_: []);
+  };
   testImportantStateIsKept = {
     expr = let
       always = [
@@ -97,6 +102,7 @@ in {
         "/var/lib/containers"
         "/var/lib/docker"
         "/var/lib/nixos"
+        "/var/lib/sbctl"
         "/var/lib/systemd"
         "/var/log"
         "/var/tmp"
