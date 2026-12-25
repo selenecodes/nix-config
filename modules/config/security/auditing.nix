@@ -33,9 +33,6 @@ _: {
             security.auditd = {
               enable = true;
               settings = {
-                # ====================================
-                # Disk space
-                # ====================================
                 # Keep at most 5 files of 20 MiB and remove the oldest.
                 # See: https://man7.org/linux/man-pages/man5/auditd.conf.5.html
                 max_log_file = 20;
@@ -72,24 +69,15 @@ _: {
                   # Load the other rules when one names a folder that does not exist yet.
                   "-i"
 
-                  # ====================================
-                  # Left out: noise from containers and VPNs
-                  # ====================================
-                  # Firewall changes.
+                  # Leave out firewall changes. Containers and VPNs make many.
                   "-a always,exclude -F msgtype=NETFILTER_CFG"
-                  # Loaded BPF programs.
+                  # Leave out loaded BPF programs, for the same reason.
                   "-a always,exclude -F msgtype=BPF"
                 ]
                 ++ lib.concatMap onBoth [
-                  # ====================================
-                  # Secrets
-                  # ====================================
                   # Programs that read or change the key that decrypts every secret in this repository.
                   "-F path=${config.sops.age.keyFile} -F perm=rwa -F key=sops-key"
 
-                  # ====================================
-                  # Who may log in and become root
-                  # ====================================
                   # Changes to the SSH keys that may log in.
                   "-F path=${user.home}/.ssh/authorized_keys -F perm=wa -F key=ssh-access"
                   "-F dir=/etc/ssh -F perm=wa -F key=ssh-access"
@@ -101,9 +89,6 @@ _: {
                   "-F path=/etc/sudoers -F perm=wa -F key=sudo-pam"
                   "-F dir=/etc/pam.d -F perm=wa -F key=sudo-pam"
 
-                  # ====================================
-                  # Actions
-                  # ====================================
                   # A normal user starts a program that runs as root, such as sudo or pkexec.
                   "-S execve,execveat -C uid!=euid -F euid=0 -F key=privilege"
                   # Kernel modules that are loaded or removed.

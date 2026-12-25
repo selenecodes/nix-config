@@ -182,7 +182,7 @@ _: {
             text = ''
               stamp=$STATE_DIRECTORY/last-success
               if [[ -n $(find "$stamp" -mtime -7 2> /dev/null) ]]; then exit 0; fi
-              if ! nix store verify --all ${lib.optionalString (!cfg.storeVerify.checkSignatures) "--no-trust"}; then
+              if ! nix store verify --all --no-trust; then
                 echo "To download a damaged path again: sudo nix store repair /nix/store/..."
                 exit 1
               fi
@@ -201,9 +201,7 @@ _: {
             '';
           };
 
-          # ====================================
-          # Limits both checks share
-          # ====================================
+          # Limits both checks share.
           sandbox = {
             Type = "oneshot";
             # Give way to games and other programs that want the processor.
@@ -251,11 +249,6 @@ _: {
               default = true;
               description = "Check once a week that the files in the Nix store match their recorded hash.";
             };
-            storeVerify.checkSignatures = lib.mkOption {
-              type = lib.types.bool;
-              default = false;
-              description = "Also report store paths that were not built here and have no signature from a trusted cache.";
-            };
           };
 
           config = lib.mkMerge [
@@ -274,6 +267,8 @@ _: {
                 # ====================================
                 # Left out: these change in normal use
                 # ====================================
+                # Bookkeeping of NixOS and systemd.
+                !/etc/\\.(clean|updated)$
                 # Clock drift.
                 !/etc/adjtime$
                 # Name servers from the current network.
