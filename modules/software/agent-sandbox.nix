@@ -95,7 +95,9 @@ in {
           policy = {
             version = 1;
             filesystem_policy = {
+              # The agent can write to its home directory in the VM, which holds the project copy.
               include_workdir = true;
+              # Everything it needs to run programs, but not to change them.
               read_only = ["/bin" "/dev/urandom" "/etc" "/lib64" "/nix" "/proc" "/usr"];
               read_write = ["/dev/null" "/tmp"];
             };
@@ -141,6 +143,7 @@ in {
                 compute_driver = "vm";
               };
               drivers.vm = {
+                # The guest's kernel, and the program that runs as its first process.
                 kernel_path = "${openshell.kernel}/bzImage";
                 sandbox_runtime_path = lib.getExe openshell.guest;
                 # Only starts the VM that unpacks the agent image. Pinned by digest.
@@ -148,6 +151,7 @@ in {
                 bootstrap_image = "docker.io/library/debian:13-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979";
                 # Host folders never appear in the VM.
                 enable_bind_mounts = false;
+                # Resources of each VM.
                 vcpus = cfg.cores;
                 mem_mib = cfg.memory;
                 # The disk file is sparse: it only takes the space the VM really uses.
@@ -230,43 +234,57 @@ in {
                 OPENSHELL_GATEWAY_CONFIG_DIR = "";
               };
               serviceConfig = {
+                # The gateway and the VM driver in one program.
                 ExecStart = "${lib.getExe openshell.gateway} --config ${toml.generate "openshell-gateway.toml" gateway}";
+                # Try again after a crash.
                 Restart = "on-failure";
                 RestartSec = 5;
 
-                # Certificates, the token database, images and VM disks.
+                # Holds certificates, the token database, images and VM disks.
                 StateDirectory = "openshell";
                 StateDirectoryMode = "0700";
-                # Client certificates for the `openshell` command.
+                # Holds the client certificate for the `openshell` command.
                 ConfigurationDirectory = "openshell";
                 ConfigurationDirectoryMode = "0700";
+                # Only the user can read new files.
                 UMask = "0077";
                 # Hide every home directory and /run/user. Only the two folders above come back.
                 # See: https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#ProtectHome=
                 ProtectHome = "tmpfs";
+                # Everything else on the disk is read-only.
+                # See: https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#ProtectSystem=
                 ProtectSystem = "strict";
+                # Its own empty /tmp, which holds the sockets to the VMs.
                 PrivateTmp = true;
-                # Decrypted secrets, and sockets that would give control over the host.
+                # Hide decrypted secrets, and sockets that would give control over the host.
+                # See: https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#ReadWritePaths=
                 InaccessiblePaths = ["-/run/secrets" "-/run/secrets.d" "-/run/docker.sock" "-/run/podman" "-/run/dbus"];
 
+                # No new rights through setuid programs, and no capabilities at all.
+                # See: https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#Security
                 NoNewPrivileges = true;
                 CapabilityBoundingSet = "";
                 RestrictSUIDSGID = true;
+                # The gateway makes no containers, so it needs no namespaces.
+                RestrictNamespaces = true;
+                # Block rarely used CPU modes and realtime scheduling.
                 LockPersonality = true;
                 RestrictRealtime = true;
-                RestrictNamespaces = true;
+                # Only the system calls of normal services, and no 32-bit ones.
+                # See: https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#SystemCallFilter=
                 SystemCallArchitectures = "native";
                 SystemCallFilter = ["@system-service"];
                 SystemCallErrorNumber = "EPERM";
-
+                # No access to kernel settings, modules, logs, cgroups, the clock or the host name.
                 # PrivateDevices stays off, because it would hide /dev/kvm.
+                # See: https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#ProtectKernelTunables=
                 ProtectKernelTunables = true;
                 ProtectKernelModules = true;
                 ProtectKernelLogs = true;
                 ProtectControlGroups = true;
                 ProtectClock = true;
                 ProtectHostname = true;
-                # The gateway reads local network details over netlink.
+                # Unix sockets to the VMs, the internet, and netlink to read local network details.
                 RestrictAddressFamilies = ["AF_UNIX" "AF_INET" "AF_INET6" "AF_NETLINK"];
               };
             };
