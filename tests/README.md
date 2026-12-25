@@ -6,7 +6,7 @@ failures. Each test runs independently and reports its own result.
 
 ```sh
 just test                  # Run evaluation tests for the current OS/architecture
-just test-python           # Run gateway runtime tests with uv.lock
+just python-test           # Run gateway runtime tests with uv.lock
 just verify                # Flake evaluation, formatting, linting, and tests
 nix flake check            # Run the sandboxed test derivation for this platform
 ```
@@ -35,6 +35,7 @@ nix-unit --flake ".#tests.$(nix eval --impure --raw --expr builtins.currentSyste
 - `displaylink.nix`: the laptop's DisplayLink service and kernel-package pairing.
 - `security.nix`: kernel hardening and open ports.
 - `security-darwin.nix`: the Mac's firewall, sudo and update settings. Also runs on Linux.
+- `security-nix.nix`: who can use the Nix daemon, signatures and build sandboxing.
 - `structure.nix`: repository layout and shared Caelestia targeting.
 
 Register new groups in `default.nix`. Name test attributes with a `test` prefix.
