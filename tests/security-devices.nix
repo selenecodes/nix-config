@@ -72,11 +72,12 @@ in {
     expr = withFile.services.usbguard.ruleFile;
     expected = "/run/secrets/usbguard-rules";
   };
-  testThunderboltApprovalIsOnTheLaptop = {
+  # It approves new devices without asking when the laptop has memory protection.
+  testThunderboltApprovalIsOptIn = {
     expr = lib.mapAttrs (_: host: host.config.services.hardware.bolt.enable) hosts;
     expected = {
       gayming = false;
-      rwslaptop = true;
+      rwslaptop = false;
     };
   };
   testFirmwareUpdatesAreListedOnBothHosts = {

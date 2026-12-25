@@ -90,26 +90,26 @@ Set `enable = false` to turn it off for good.
 
 ## Thunderbolt
 
-Thunderbolt devices can be PCIe devices, which can read and write memory directly. Two things
-protect against that:
+Some Thunderbolt devices use PCIe, which can read and write memory directly. With `user` or `secure`
+security in the firmware, Linux keeps PCIe off on a new device until something approves it. Screens and
+USB on a dock work without approval.
 
-- **Memory protection (IOMMU).** The device only reaches memory that its driver gave it. Linux turns it
-  on by itself when the firmware supports it.
-- **Approval.** PCIe on a new device stays off until you approve it. Screens and USB on a dock work
-  without approval.
-
-`rwslaptop` runs `bolt`, which handles approvals and remembers them. Check what the laptop does:
+`bolt` approves devices and remembers them. It is off. It helps when a part of the dock that uses PCIe,
+such as its network port, does not work. Check the laptop first:
 
 ```sh
-cat /sys/bus/thunderbolt/devices/domain*/iommu_dma_protection # 1 is protected
-boltctl domains # the security level that the firmware chose
+cat /sys/bus/thunderbolt/devices/domain*/{security,iommu_dma_protection}
 ```
 
-| Memory protection | Security level | New device |
-| --- | --- | --- |
-| 1 | `user` or `secure` | `bolt` approves it without asking, because it cannot reach other memory. |
-| 0 | `user` or `secure` | Waits until you run `boltctl enroll <uuid>`. After that it connects by itself, also at the login screen. |
-| any | `none` | The firmware connects everything. Choose user approval in the BIOS. |
+- `user` or `secure`, and `0`: a new device waits until you run `boltctl enroll <uuid>`. After that it
+  connects by itself.
+- `user` or `secure`, and `1`: `bolt` approves every new device **without asking**, and has no setting to
+  ask anyway. The device only reaches memory that its driver gave it, but without `bolt` its PCIe would
+  stay off.
+- `none`: the firmware already connects everything, so `bolt` does not add protection.
 
-`bolt` has no setting that keeps asking while memory protection is on. To roll back, set
-`services.hardware.bolt.enable = false`.
+To turn it on, add this to the laptop's `default.nix`:
+
+```nix
+services.hardware.bolt.enable = true;
+```

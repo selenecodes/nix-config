@@ -1,6 +1,7 @@
-# Which USB and Thunderbolt devices may connect, and firmware updates for the devices we have.
+# Which USB devices may connect, and firmware updates for the devices we have.
 #
-# See docs/usb-and-thunderbolt.md for how to turn USBGuard on, add a device and roll back.
+# See docs/usb-and-thunderbolt.md for how to turn USBGuard on, add a device and roll back,
+# and for Thunderbolt.
 _: {
   repository.features = [
     {
@@ -140,21 +141,6 @@ _: {
               };
             };
           };
-        };
-      };
-    }
-    {
-      nixos = {
-        # The laptop uses a Thunderbolt dock.
-        targets = ["rwslaptop"];
-        module = {
-          # Approve Thunderbolt devices and remember them. This only adds approvals: USB and
-          # screens on a dock already work without one, so the dock keeps working at boot and at
-          # the login screen. If the laptop limits which memory devices can reach
-          # (iommu_dma_protection is 1), new devices are approved automatically. If not, each new
-          # device waits until you run `boltctl enroll`.
-          # See: https://docs.kernel.org/admin-guide/thunderbolt.html
-          services.hardware.bolt.enable = true;
         };
       };
     }
