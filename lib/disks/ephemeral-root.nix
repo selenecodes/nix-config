@@ -28,7 +28,9 @@ assert builtins.match "/dev/.+" device != null; {
         partitions = {
           # UEFI can only start from an unencrypted partition.
           ESP = {
-            size = "1G";
+            name = "ESP";
+            label = "boot";
+            size = "2G";
             type = "EF00";
             content = {
               type = "filesystem";
@@ -40,7 +42,7 @@ assert builtins.match "/dev/.+" device != null; {
           };
           # Everything else is encrypted. disko asks for the passphrase.
           # See: https://github.com/nix-community/disko/blob/master/example/luks-btrfs-subvolumes.nix
-          root = {
+          luks = {
             size = "100%";
             content = {
               type = "luks";

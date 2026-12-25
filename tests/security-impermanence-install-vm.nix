@@ -43,8 +43,11 @@ in
         nix.settings.substituters = lib.mkForce [];
         system.extraDependencies = [nodes.installed.system.build.toplevel];
         virtualisation = {
+          # Copying the whole system from a shared folder opens too many files.
+          useNixStoreImage = true;
           emptyDiskImages = [1024];
-          rootDevice = "/dev/vdb";
+          # After the disk of the computer and the packages.
+          rootDevice = "/dev/vdc";
           fileSystems."/".autoFormat = true;
         };
       };
@@ -86,7 +89,7 @@ in
 
     testScript = {nodes, ...}: ''
       passphrase = "correct horse battery"
-      disk = "/dev/disk/by-partlabel/disk-main-root"
+      disk = "/dev/disk/by-partlabel/disk-main-luks"
       password_file = "/mnt/persist/passwords/alice"
       install = "nixos-install --system ${nodes.installed.system.build.toplevel} --no-root-passwd --no-channel-copy < /dev/null 2>&1"
       identity = "cat /etc/machine-id /etc/ssh/ssh_host_*_key.pub"
@@ -142,6 +145,8 @@ in
           assert installed.succeed("findmnt -nro FSTYPE /").strip() == "tmpfs"
           options = installed.succeed("findmnt -nro OPTIONS /").strip().split(",")
           assert "size=8388608k" in options and "mode=755" in options and "noswap" not in options, options
+          assert installed.succeed("findmnt -nro FSTYPE /boot").strip() == "vfat"
+          assert installed.succeed("lsblk -bnro SIZE /dev/disk/by-partlabel/boot").strip() == str(2 * 1024**3)
           for path in ["/home", "/nix", "/persist"]:
               assert installed.succeed(f"findmnt -nro FSTYPE {path}").strip() == "btrfs", path
           assert "allow_discards" in installed.succeed("dmsetup table cryptroot")
