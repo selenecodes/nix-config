@@ -155,9 +155,9 @@ in
               assert installed.succeed(f"findmnt -nro FSTYPE {path}").strip() == "btrfs", path
           assert "allow_discards" in installed.succeed("dmsetup table cryptroot")
           installed.succeed("fstrim -v /persist >&2")
-          installed.succeed("systemctl list-timers --all | grep btrfs-scrub-persist.timer", "systemctl start btrfs-scrub-persist.service")
-          scrub = installed.succeed("btrfs scrub status /nix")
-          assert "finished" in scrub and "no errors found" in scrub, scrub
+          installed.succeed("systemctl is-active btrfs-scrub@persist.timer", "systemctl start btrfs-scrub@persist.service")
+          installed.wait_until_succeeds("btrfs scrub status /nix | grep finished", timeout=600)
+          installed.succeed("btrfs scrub status /nix | grep 'no errors found'")
           assert installed.succeed(login("first-password")).strip() == "alice"
           assert installed.succeed("sudo -u alice cat /run/secrets/test_key") == "test_value"
 
