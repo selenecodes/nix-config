@@ -13,6 +13,8 @@
     }))
     (hyprlandCaelestia.homeManager (
       {
+        lib,
+        osConfig,
         pkgs,
         pkgsStable,
         ...
@@ -31,14 +33,25 @@
                 export SETUPTOOLS_SCM_PRETEND_VERSION=0.0.0+g6b84ee5
               '';
           });
+        yubikey = osConfig.myConfig.security.yubikey.pam;
       in {
         imports = [inputs.caelestia-shell.homeManagerModules.default];
 
         programs.caelestia = {
           enable = true;
-          package = shellPkgs.with-cli.override {
-            caelestia-cli = patchedCli;
-          };
+          package =
+            (shellPkgs.with-cli.override {
+              caelestia-cli = patchedCli;
+            }).overrideAttrs (old: {
+              # The lock screen has its own PAM file instead of one in /etc/pam.d. Put the hardware
+              # key before the password. Uses the same nixpkgs as the shell, which loads the module.
+              prePatch =
+                (old.prePatch or "")
+                + lib.optionalString (lib.elem "lockscreen" yubikey.services) ''
+                  sed -i '/^#%PAM-1.0$/a auth ${yubikey.control} ${pkgsStable.pam_u2f}/lib/security/pam_u2f.so authfile=/etc/u2f-mappings origin=pam://nix-config appid=pam://nix-config cue' assets/pam.d/passwd
+                  grep -q pam_u2f assets/pam.d/passwd
+                '';
+            });
           systemd = {
             enable = false;
             target = "graphical-session.target";
