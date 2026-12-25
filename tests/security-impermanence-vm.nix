@@ -47,7 +47,7 @@ in
           defaultSopsFile = "${sopsTestAssets}/secrets.yaml";
           secrets.test_key.owner = "alice";
         };
-        environment.systemPackages = [pkgs.mkpasswd pkgs.sshpass];
+        environment.systemPackages = [pkgs.cryptsetup pkgs.mkpasswd pkgs.sshpass];
 
         # Stands for any service with state, such as Basalt.
         systemd.services.example = {

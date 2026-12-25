@@ -34,7 +34,8 @@ mapfile -t kept <<< "$kept_list"
 # Not real files, or empty after a boot on every system.
 kept+=(/dev /proc /run /sys /tmp)
 # Written again by NixOS at every boot. The password is a special case: see the guide.
-kept+=(/etc/.clean /etc/NIXOS /etc/group /etc/passwd /etc/resolv.conf /etc/shadow /etc/subgid /etc/subuid /etc/sudoers)
+kept+=(/etc/.clean /etc/.updated /etc/NIXOS /etc/group /etc/mtab /etc/passwd /etc/resolv.conf /etc/shadow /etc/subgid /etc/subuid /etc/sudoers)
+kept+=(/var/.updated /var/lock /var/run)
 
 skip=()
 for path in "${kept[@]}"; do

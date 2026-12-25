@@ -34,6 +34,9 @@ No host declares a password. It only exists in `/etc/shadow`, which is gone afte
   nix run nixpkgs#mkpasswd -- -m yescrypt | sudo install -m 0600 /dev/stdin /persist/passwords/selene
   ```
 
+  `mkpasswd` asks only once, so a typing mistake is easy. After the rebuild, try the new password
+  with `su - selene` in a terminal before you log out.
+
 ## See what would be lost
 
 This only reads. It works today, while the option is off:
@@ -80,7 +83,7 @@ use it here.
 
    ```bash
    sudo systemctl stop docker.socket docker
-   sudo rsync -aAXH --numeric-ids --one-file-system --exclude=/nix / /mnt/backup/
+   sudo nix run nixpkgs#rsync -- -aAXH --numeric-ids --one-file-system --exclude=/nix / /mnt/backup/
    ```
 
    Check that you can read the backup, and that it has `home/selene/.config/sops/age/keys.txt`.
