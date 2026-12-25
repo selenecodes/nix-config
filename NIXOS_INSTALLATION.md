@@ -1,5 +1,9 @@
 # NixOS installation guide
 
+For a **destructive fresh gayming install** with encrypted Btrfs and selective home persistence, use the [reset workflow](reset/README.md).
+
+For an existing unencrypted gayming installation, see the [offline LUKS2 migration](migration/README.md).
+
 `install.sh` performs a clean install. It erases the selected disk and creates a
 new LUKS2-encrypted root partition on both `gayming` and `rwslaptop`. For an
 existing system, use `just build <host>` to apply configuration changes.
