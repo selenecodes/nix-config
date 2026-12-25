@@ -27,9 +27,6 @@ in {
           yaml = pkgs.formats.yaml {};
           toml = pkgs.formats.toml {};
 
-          # ====================================
-          # Agents inside the VM
-          # ====================================
           # OpenShell's name for the host's loopback address. The proxy connects from the host, so
           # Bifrost stays on 127.0.0.1.
           # See: https://github.com/ai-openshell/openshell/blob/v0.1.14/docs/how-it-works/policies/schema.mdx
@@ -80,9 +77,6 @@ in {
             agents = lib.attrValues agents;
           };
 
-          # ====================================
-          # Policy
-          # ====================================
           bifrostEndpoint = path: {
             host = bifrostHost;
             port = bifrostPort;
@@ -136,9 +130,6 @@ in {
             binaries = ["${agents.claude}/**"];
           };
 
-          # ====================================
-          # Gateway
-          # ====================================
           gatewayPort = 17670;
           gateway = {
             openshell = {
@@ -243,9 +234,6 @@ in {
                 Restart = "on-failure";
                 RestartSec = 5;
 
-                # ====================================
-                # Files
-                # ====================================
                 # Certificates, the token database, images and VM disks.
                 StateDirectory = "openshell";
                 StateDirectoryMode = "0700";
@@ -261,9 +249,6 @@ in {
                 # Decrypted secrets, and sockets that would give control over the host.
                 InaccessiblePaths = ["-/run/secrets" "-/run/secrets.d" "-/run/docker.sock" "-/run/podman" "-/run/dbus"];
 
-                # ====================================
-                # Privileges
-                # ====================================
                 NoNewPrivileges = true;
                 CapabilityBoundingSet = "";
                 RestrictSUIDSGID = true;
@@ -274,9 +259,6 @@ in {
                 SystemCallFilter = ["@system-service"];
                 SystemCallErrorNumber = "EPERM";
 
-                # ====================================
-                # Kernel and devices
-                # ====================================
                 # PrivateDevices stays off, because it would hide /dev/kvm.
                 ProtectKernelTunables = true;
                 ProtectKernelModules = true;

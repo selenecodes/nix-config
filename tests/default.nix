@@ -19,4 +19,5 @@
 // lib.optionalAttrs (evaluationSystem == null || self.nixosConfigurations.gayming.pkgs.stdenv.hostPlatform.system == evaluationSystem) {
   security = import ./security.nix {inherit lib self;};
   securityAgentSandbox = import ./security-agent-sandbox.nix {inherit lib self;};
+  securityNix = import ./security-nix.nix {inherit lib self;};
 }
