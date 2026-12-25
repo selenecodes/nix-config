@@ -13,7 +13,7 @@ installation. The build refuses the option until the new layout is in place.
 
 | Path | Filesystem | Why |
 | --- | --- | --- |
-| `/` | tmpfs with `mode=755` | Empty after a boot. Without the mode, every user can write to it. |
+| `/` | tmpfs with `mode=755` | Empty after a boot. Without the mode, every user can write to it. The layout limits it to 8 GiB. |
 | `/nix` | btrfs, ext4 or xfs | The system itself. |
 | `/persist` | the same, with `neededForBoot = true` | The kept state. |
 | `/home` | the same, with `neededForBoot = true` | sops reads `~/.config/sops/age/keys.txt` early in the boot. |
@@ -21,13 +21,21 @@ installation. The build refuses the option until the new layout is in place.
 Only a tmpfs root is supported. A btrfs root that is rolled back at boot needs a script that
 deletes data in the initrd, and a mistake there is worse than using some memory.
 
+### Memory
+
+`/` holds at most 8 GiB, including `/tmp` and `/root`. A program that needs more there gets "No space
+left on device": let it use `/var/tmp`, which is on the disk. Files that nobody reads can move to the
+[compressed swap](../../modules/config/system/zram.nix), which also lives in RAM. There is no swap on
+a disk, so nothing from `/` or from memory ends up there.
+
 ### The password
 
 No host declares a password. It only exists in `/etc/shadow`, which is gone after a reboot, so
 **nobody could log in**. The option therefore reads the hash from `/persist/passwords/selene`:
 
 - The build fails if the file is configured outside `/persist`.
-- `nixos-rebuild` and `nixos-install` stop if the file has no hash in it.
+- `nixos-rebuild` and `nixos-install` stop if the file has no complete hash in it. Setting
+  `NIXOS_NO_CHECK=1` skips that check, so do not use it here.
 - `passwd` no longer changes the password. Write a new hash to the file and rebuild:
 
   ```bash
@@ -45,7 +53,9 @@ This only reads. It works today, while the option is off:
 ./scripts/impermanence-report.sh | less
 ```
 
-It lists every file on `/` that the list for this host does not cover. Decide for each one: forget
+It lists every file on `/` that the list for this host does not cover. It skips other filesystems,
+such as a USB disk, a network share or the files of a running container. If you have a separate disk
+that you also want to erase, look at that one yourself. Decide for each one: forget
 it, declare it in Nix, or keep it:
 
 ```nix
@@ -79,15 +89,33 @@ Do one host at a time. **This erases the disk.** `install.sh` does not know this
 use it here.
 
 1. On the old system, run the report and add what you want to keep.
-2. Back up to another disk that keeps owners and permissions. Stop Docker first:
+2. Back up to another disk that keeps owners and permissions, mounted on `/mnt/backup`. Stop Docker
+   first. This copies **every** disk filesystem, also a `/home` of its own. Check the list that it
+   prints: a filesystem that is not on it is not in the backup.
 
    ```bash
    sudo systemctl stop docker.socket docker
-   sudo nix run nixpkgs#rsync -- -aAXH --numeric-ids --one-file-system --exclude=/nix / /mnt/backup/
+   sudo -i
+   nix shell nixpkgs#rsync
+   set -o pipefail
+   findmnt -rnv -o TARGET -t ext4,btrfs,xfs,vfat | sort -u | grep -vE '^/(nix|mnt|media|run)(/|$)' > /tmp/mounts
+   cat /tmp/mounts
+   while read -r mount; do
+     mkdir -p "/mnt/backup$mount"
+     rsync -aAXH --numeric-ids --one-file-system --exclude=/nix/ --exclude=/mnt/ "${mount%/}/" "/mnt/backup${mount%/}/" || echo "FAILED: $mount"
+   done < /tmp/mounts
    ```
 
-   Check that you can read the backup, and that it has `home/selene/.config/sops/age/keys.txt`.
-   Keep the recovery age key and a USB with the NixOS installer at hand.
+   Then check the backup. The first command compares the contents of all your files, which takes a
+   while, and must print nothing. Close your programs first, or it lists files that just changed:
+
+   ```bash
+   rsync -aAXHn --checksum --numeric-ids --out-format='DIFFERENT: %n' /home/ /mnt/backup/home/
+   ls -l /mnt/backup/home/selene/.config/sops/age/keys.txt /mnt/backup/etc/shadow
+   ```
+
+   Keep the recovery age key and a USB with the NixOS installer at hand. **Do not continue without a
+   backup you can read.** The next step cannot be undone.
 3. Boot the installer and find the disk with `ls -l /dev/disk/by-id`. Then, in a clone of this
    repository:
 
@@ -96,7 +124,14 @@ use it here.
      --mode destroy,format,mount --argstr device /dev/disk/by-id/<disk> lib/disks/ephemeral-root.nix
    ```
 
-   disko shows the disk, asks for confirmation and asks for a new LUKS passphrase.
+   disko shows the disk, asks for confirmation and asks for a new LUKS passphrase. Check the result:
+
+   ```bash
+   sudo cryptsetup luksDump /dev/disk/by-partlabel/disk-main-root
+   ```
+
+   It must say `aes-xts-plain64`, `512 bits` and `argon2id`. `Memory` should be `2097152`, which is
+   2 GiB. It is lower if the installer has less than 4 GiB of RAM or the computer is slow.
 4. Mount the backup on `/backup` and copy the kept state. Run this as root in the same clone, with
    the right host:
 
@@ -119,19 +154,60 @@ use it here.
    ```
 
 6. Put the clone in `/mnt/persist/etc/nixos/nix-config`. Not in `/mnt/etc`, which is a tmpfs now.
-   Replace the filesystems and LUKS device in the host's `hardware-configuration.nix` with the
-   output of `nixos-generate-config --root /mnt --show-hardware-config`. Then:
-   - give `/` the option `mode=755`
-   - set `neededForBoot = true` for `/persist` and `/home`
-   - set `myConfig.security.impermanence.enable = true` for this host
+   In the host's `hardware-configuration.nix`:
+   - remove everything under `fileSystems`, and the old LUKS device if there is one
+   - add `imports = [../../../lib/disks/ephemeral-root-mounts.nix];`, which mounts the new layout
+   - set `myConfig.security.impermanence.enable = true`
 7. Install and reboot:
 
    ```bash
    nixos-install --flake /mnt/persist/etc/nixos/nix-config#<host> --no-root-passwd
    ```
 
+   It must end with `installation finished!`. If it stops, fix the cause and run it again. Do not
+   format again.
 8. Log in, then check Wi-Fi, Bluetooth, `tailscale status`, `docker volume ls` and
    `ls /run/secrets`. Reboot and check again. Keep the backup for a few weeks.
+
+## Unlock with both YubiKeys
+
+Do this after the first good boot. The passphrase keeps working.
+
+1. Make a recovery key. Write it on paper and keep it away from the computer:
+
+   ```bash
+   disk=/dev/disk/by-partlabel/disk-main-root
+   sudo systemd-cryptenroll --recovery-key "$disk"
+   ```
+
+2. Each YubiKey needs a FIDO2 PIN. Check with `ykman fido info`, set one with
+   `ykman fido access change-pin`.
+3. Plug in **one YubiKey at a time** and run this for each of them:
+
+   ```bash
+   sudo systemd-cryptenroll --fido2-device=auto --fido2-with-client-pin=yes \
+     --fido2-with-user-presence=yes "$disk"
+   ```
+
+4. `sudo systemd-cryptenroll "$disk"` must now list `password`, `recovery` and two `fido2` lines.
+5. Add this next to the import of the layout, then rebuild with `just boot <host>`:
+
+   ```nix
+   boot.initrd.luks.devices.cryptroot.crypttabExtraOpts = ["fido2-device=auto"];
+   ```
+
+6. Test every way in: reboot with the first YubiKey, with the second one, and with none. Without a
+   YubiKey you get the normal question after 30 seconds. Try the passphrase there once and the
+   recovery key once.
+7. Save the header, because without it nothing opens the disk. Keep the file on a disk that is not in
+   this computer:
+
+   ```bash
+   sudo cryptsetup luksHeaderBackup "$disk" --header-backup-file /mnt/backup/luks-header.img
+   ```
+
+Only remove the passphrase after all of step 6 worked, if you want to remove it at all. Never put a
+PIN, passphrase or recovery key in this repository.
 
 ## Roll back
 
@@ -154,10 +230,14 @@ remote machine.
 
 ## Tests
 
-`tests/security-impermanence.nix` checks the assertions and the list, and runs with `just test`.
-This one boots a virtual machine twice. It checks what stays, what goes and what the report says,
-and formats an empty virtual disk with the layout. It needs KVM to be quick:
+`tests/security-impermanence.nix` checks the assertions, the list, TRIM and the swap, and runs with
+`just test`. Two more tests start virtual machines and need KVM to be quick:
 
 ```bash
+# Reboots a machine and checks what stays, what goes and what the report says.
 nix build -L .#legacyPackages.x86_64-linux.vm-test-impermanence
+# Formats an empty disk, installs on it, boots from it and replaces a lost password.
+nix build -L .#legacyPackages.x86_64-linux.vm-test-impermanence-install
 ```
+
+The YubiKey steps and a real move with a backup are not tested.

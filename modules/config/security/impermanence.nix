@@ -184,7 +184,8 @@
       # Nix cannot see what is on the disk, so check that before the switch.
       system.preSwitchChecks.impermanence = ''
         password_file=${lib.escapeShellArg (toString user.hashedPasswordFile)}
-        if ! grep -q '^\$' "$password_file"; then
+        # The start of a hash alone is not enough: a copy that was cut off also locks you out.
+        if ! grep -qE '^\$[0-9a-z]+\$[^:[:space:]]{20,}$' "$password_file"; then
           echo "$password_file has no password hash, so nobody could log in."
           exit 1
         fi
@@ -208,19 +209,21 @@ in {
     }
   ];
 
-  # Boots a virtual machine, so it is not in `checks`. tests/README.md has the command.
+  # These boot virtual machines, so they are not in `checks`. The guide has the commands.
   perSystem = {
     lib,
     pkgs,
     system,
     ...
   }: {
-    legacyPackages = lib.optionalAttrs (system == "x86_64-linux") {
-      vm-test-impermanence = pkgs.callPackage ../../../tests/security-impermanence-vm.nix {
+    legacyPackages = lib.optionalAttrs (system == "x86_64-linux") (lib.mapAttrs (_: file:
+      pkgs.callPackage file {
         inherit module;
         sopsModule = inputs.sops-nix.nixosModules.sops;
         sopsTestAssets = "${inputs.sops-nix}/pkgs/sops-install-secrets/test-assets";
-      };
-    };
+      }) {
+      vm-test-impermanence = ../../../tests/security-impermanence-vm.nix;
+      vm-test-impermanence-install = ../../../tests/security-impermanence-install-vm.nix;
+    });
   };
 }

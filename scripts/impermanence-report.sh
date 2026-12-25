@@ -37,6 +37,13 @@ kept+=(/dev /proc /run /sys /tmp)
 kept+=(/etc/.clean /etc/.updated /etc/NIXOS /etc/group /etc/mtab /etc/passwd /etc/resolv.conf /etc/shadow /etc/subgid /etc/subuid /etc/sudoers)
 kept+=(/var/.updated /var/lock /var/run)
 
+# Another filesystem or bind mount on top of / is not part of /, so resetting / does not touch it.
+# For example a USB disk, a network share or the filesystems of running containers.
+while read -r _ _ _ _ mounted _; do
+  mounted=$(printf '%b' "$mounted")
+  if [[ $mounted == "$root"/?* ]]; then kept+=("${mounted#"$root"}"); fi
+done < /proc/self/mountinfo
+
 skip=()
 for path in "${kept[@]}"; do
   # find reads these as patterns, so take special characters literally.

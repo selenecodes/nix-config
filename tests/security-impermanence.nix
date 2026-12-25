@@ -5,27 +5,15 @@
   hosts = lib.getAttrs ["gayming" "rwslaptop"] self.nixosConfigurations;
   onHosts = check: lib.mapAttrs (_: check) hosts;
 
-  # Example devices. They exist on no machine.
-  layout = import ../lib/disks/ephemeral-root.nix {device = "/dev/disk/by-id/example";};
-  subvolumes = layout.disko.devices.disk.main.content.partitions.root.content.content.subvolumes;
-  fileSystems =
-    {
-      "/" = {
-        device = "none";
-        fsType = "tmpfs";
-        options = layout.disko.devices.nodev."/".mountOptions;
-      };
-    }
-    // lib.mapAttrs' (name: subvolume:
-      lib.nameValuePair subvolume.mountpoint {
-        device = "/dev/mapper/example";
-        fsType = "btrfs";
-        neededForBoot = subvolume.mountpoint != "/nix";
-        options = ["subvol=${name}"] ++ subvolume.mountOptions;
-      })
-    subvolumes;
+  # What a host imports after an installation with lib/disks/ephemeral-root.nix.
+  mounts = import ../lib/disks/ephemeral-root-mounts.nix;
+  inherit (mounts) fileSystems;
   extend = host: module: (host.extendModules {modules = [module {myConfig.security.impermanence.enable = true;}];}).config;
-  enabled = onHosts (host: extend host {fileSystems = lib.mkForce fileSystems;});
+  enabled = onHosts (host:
+    extend host {
+      fileSystems = lib.mkForce fileSystems;
+      boot.initrd.luks.devices = lib.mkForce mounts.boot.initrd.luks.devices;
+    });
   currentDisks = onHosts (host: extend host {});
 
   # One laptop with every mistake, because each extra host takes seconds to evaluate.
@@ -119,6 +107,40 @@ in {
   testNewServiceStateIsKept = {
     expr = lib.subtractLists hosts.rwslaptop.config.myConfig.security.impermanence.keptPaths laptopWithNewService.myConfig.security.impermanence.keptPaths;
     expected = ["/var/lib/example-home" "/var/lib/one" "/var/lib/two"];
+  };
+  # A slow or full SSD, or a root that fills all RAM, only shows up much later.
+  testLayoutUsesTrimAndLimitsTheRoot = {
+    expr =
+      lib.mapAttrs (_: config: {
+        trim = config.boot.initrd.luks.devices.cryptroot.allowDiscards && config.services.fstrim.enable;
+        # NixOS adds x-initrd.mount itself.
+        root = lib.remove "x-initrd.mount" config.fileSystems."/".options;
+      })
+      enabled;
+    expected = onHosts (_: {
+      trim = true;
+      root = ["mode=755" "size=8G"];
+    });
+  };
+  # Swap on a disk would write files from the root, and secrets in memory, to it.
+  testSwapStaysInMemory = {
+    expr = let
+      swap = config: {
+        inherit (config.zramSwap) algorithm enable memoryPercent priority writebackDevice;
+        disks = config.swapDevices;
+      };
+    in
+      onHosts (host: swap host.config) // lib.mapAttrs' (name: config: lib.nameValuePair "${name} with an ephemeral root" (swap config)) enabled;
+    expected =
+      lib.genAttrs (lib.concatMap (name: [name "${name} with an ephemeral root"]) (lib.attrNames hosts))
+      (_: {
+        enable = true;
+        algorithm = "zstd";
+        priority = 5;
+        memoryPercent = 50;
+        writebackDevice = null;
+        disks = [];
+      });
   };
   testLayoutNeedsAnExplicitDisk = {
     expr = import ../lib/disks/ephemeral-root.nix {device = "";};
