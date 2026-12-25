@@ -11,6 +11,7 @@
   basalt = import ./basalt.nix {inherit lib;};
   featureTargeting = import ./feature-targeting.nix {inherit lib;};
   configurations = import ./configurations.nix {inherit lib self includeSystemEvaluation evaluationSystem;};
+  securityDarwin = import ./security-darwin.nix {inherit lib self;};
   structure = import ./structure.nix {inherit lib;};
 }
 // lib.optionalAttrs (evaluationSystem == null || self.nixosConfigurations.rwslaptop.pkgs.stdenv.hostPlatform.system == evaluationSystem) {
