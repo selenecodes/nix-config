@@ -110,6 +110,14 @@ _: {
           };
 
           config = lib.mkIf cfg.enable {
+            # The app sandbox mounts folders when it starts, which an enforced profile blocks.
+            assertions =
+              map (name: {
+                assertion = !(config.myConfig.security.appSandbox.${name}.enable or false);
+                message = "Use either myConfig.security.apparmor.enforce or myConfig.security.appSandbox for ${name}, not both.";
+              })
+              cfg.enforce;
+
             security.apparmor = {
               # Load AppArmor in the kernel, next to Landlock, Yama and BPF. Needs a reboot.
               # See: https://docs.kernel.org/admin-guide/LSM/apparmor.html

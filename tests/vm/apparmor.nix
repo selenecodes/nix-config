@@ -23,7 +23,11 @@ in {
     environment.systemPackages = [pkgs.obsidian pkgs.signal-desktop pkgs.slack pkgs.bubblewrap pkgs.python3];
     services.dbus.implementation = "broker";
     virtualisation = {
-      docker.enable = true;
+      # Starts on first use, so it does not slow down the boot.
+      docker = {
+        enable = true;
+        enableOnBoot = false;
+      };
       memorySize = 2048;
       diskSize = 4096;
     };
@@ -67,7 +71,7 @@ in {
         machine.fail(as_user("obsidian sh -c 'cat ~/.config/sops/key'"))
 
     with subtest("A new mount does not get around the profile"):
-        bind = "unshare --user --map-root-user --mount sh -c 'mount --bind ~/.ssh /mnt && cat /mnt/id_test'"
+        bind = "unshare --user --map-root-user --mount sh -c 'mount --bind ~/.ssh ~/notes && cat ~/notes/id_test'"
         machine.succeed(as_user(bind))
         machine.fail(as_user(f"obsidian {bind}"))
 
@@ -88,7 +92,7 @@ in {
         machine.succeed(as_user("obsidian unshare --user --map-root-user true"))
 
     with subtest("Docker containers start without a profile, as before"):
-        machine.wait_for_unit("docker.service")
+        machine.wait_until_succeeds("docker info")
         machine.succeed(f"docker load --input {image}")
         label = machine.succeed("docker run --rm --network=none busybox:test cat /proc/self/attr/current")
         assert "unconfined" in label, label
