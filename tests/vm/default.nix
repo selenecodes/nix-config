@@ -76,7 +76,10 @@
       imports = [(import (./. + "/${file}") {inherit lib pkgs hostConfig feature host;})];
       name = "vm-${name}";
       # Without KVM, finding the devices can take longer than the 5 minutes that Nixpkgs allows.
-      defaults.systemd.settings.Manager.DefaultDeviceTimeoutSec = lib.mkForce "15min";
+      defaults = {
+        boot.initrd.systemd.settings.Manager.DefaultDeviceTimeoutSec = lib.mkForce "15min";
+        systemd.settings.Manager.DefaultDeviceTimeoutSec = lib.mkForce "15min";
+      };
     })) (
     lib.filterAttrs (file: _: file != "default.nix" && lib.hasSuffix ".nix" file) (builtins.readDir ./.)
   );
