@@ -31,9 +31,6 @@ _: {
                 }
               ];
 
-              # ====================================
-              # Disk
-              # ====================================
               # Ask for an enrolled security key at boot. If there is none, or it is not plugged in
               # within 30 seconds, ask for the passphrase.
               # See: https://www.freedesktop.org/software/systemd/man/latest/crypttab.html
@@ -43,9 +40,6 @@ _: {
             })
 
             (lib.mkIf cfg.tpm2.enable {
-              # ====================================
-              # TPM
-              # ====================================
               # Let only root and the tss group talk to the TPM, and set up its libraries.
               # This does not unlock the disk with the TPM.
               # See: https://wiki.nixos.org/wiki/TPM

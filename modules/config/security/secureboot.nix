@@ -18,9 +18,6 @@
           options.myConfig.security.secureBoot.enable = lib.mkEnableOption "signed boot files for Secure Boot";
 
           config = lib.mkIf config.myConfig.security.secureBoot.enable {
-            # ====================================
-            # Boot loader
-            # ====================================
             boot = {
               # Lanzaboote installs systemd-boot itself, with signatures. The normal module would
               # replace that with unsigned files. Its other settings, such as configurationLimit,
@@ -42,9 +39,6 @@
               };
             };
 
-            # ====================================
-            # Tools
-            # ====================================
             # Makes and enrols the keys, and checks the signatures.
             # See: https://github.com/Foxboron/sbctl
             environment.systemPackages = [pkgs.sbctl];
