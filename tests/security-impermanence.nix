@@ -13,6 +13,7 @@
     extend host {
       fileSystems = lib.mkForce fileSystems;
       boot.initrd.luks.devices = lib.mkForce mounts.boot.initrd.luks.devices;
+      inherit (mounts) services;
     });
   currentDisks = onHosts (host: extend host {});
 
@@ -120,6 +121,20 @@ in {
     expected = onHosts (_: {
       trim = true;
       root = ["mode=755" "size=8G"];
+    });
+  };
+  # Scrubbing / would fail every month, because it is in memory.
+  testScrubChecksTheDisk = {
+    expr =
+      lib.mapAttrs (_: config: {
+        inherit (config.services.btrfs.autoScrub) enable interval;
+        onDisk = map (path: config.fileSystems.${path}.fsType) config.services.btrfs.autoScrub.fileSystems;
+      })
+      enabled;
+    expected = onHosts (_: {
+      enable = true;
+      interval = "monthly";
+      onDisk = ["btrfs"];
     });
   };
   # Swap on a disk would write files from the root, and secrets in memory, to it.

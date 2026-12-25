@@ -45,6 +45,8 @@ in
         virtualisation = {
           # Copying the whole system from a shared folder opens too many files.
           useNixStoreImage = true;
+          # Nix only knows which packages are there if it can write to the store.
+          writableStore = true;
           emptyDiskImages = [1024];
           # After the disk of the computer and the packages.
           rootDevice = "/dev/vdc";
@@ -65,6 +67,8 @@ in
           services.openssh.enable = true;
           environment.systemPackages = [pkgs.cryptsetup pkgs.sshpass];
           boot.loader.systemd-boot.enable = true;
+          # Tests leave this out, but nixos-install needs it. It also runs the password check.
+          system.switch.enable = true;
 
           sops = {
             age = {
@@ -89,7 +93,7 @@ in
 
     testScript = {nodes, ...}: ''
       passphrase = "correct horse battery"
-      disk = "/dev/disk/by-partlabel/disk-main-luks"
+      disk = "/dev/disk/by-partlabel/disk-main-root"
       password_file = "/mnt/persist/passwords/alice"
       install = "nixos-install --system ${nodes.installed.system.build.toplevel} --no-root-passwd --no-channel-copy < /dev/null 2>&1"
       identity = "cat /etc/machine-id /etc/ssh/ssh_host_*_key.pub"
@@ -151,6 +155,9 @@ in
               assert installed.succeed(f"findmnt -nro FSTYPE {path}").strip() == "btrfs", path
           assert "allow_discards" in installed.succeed("dmsetup table cryptroot")
           installed.succeed("fstrim -v /persist >&2")
+          installed.succeed("systemctl list-timers --all | grep btrfs-scrub-persist.timer", "systemctl start btrfs-scrub-persist.service")
+          scrub = installed.succeed("btrfs scrub status /nix")
+          assert "finished" in scrub and "no errors found" in scrub, scrub
           assert installed.succeed(login("first-password")).strip() == "alice"
           assert installed.succeed("sudo -u alice cat /run/secrets/test_key") == "test_value"
 

@@ -42,7 +42,7 @@ assert builtins.match "/dev/.+" device != null; {
           };
           # Everything else is encrypted. disko asks for the passphrase.
           # See: https://github.com/nix-community/disko/blob/master/example/luks-btrfs-subvolumes.nix
-          luks = {
+          root = {
             size = "100%";
             content = {
               type = "luks";

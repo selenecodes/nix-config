@@ -127,7 +127,7 @@ use it here.
    disko shows the disk, asks for confirmation and asks for a new LUKS passphrase. Check the result:
 
    ```bash
-   sudo cryptsetup luksDump /dev/disk/by-partlabel/disk-main-luks
+   sudo cryptsetup luksDump /dev/disk/by-partlabel/disk-main-root
    ```
 
    It must say `aes-xts-plain64`, `512 bits` and `argon2id`. `Memory` should be `2097152`, which is
@@ -176,7 +176,7 @@ Do this after the first good boot. The passphrase keeps working.
 1. Make a recovery key. Write it on paper and keep it away from the computer:
 
    ```bash
-   disk=/dev/disk/by-partlabel/disk-main-luks
+   disk=/dev/disk/by-partlabel/disk-main-root
    sudo systemd-cryptenroll --recovery-key "$disk"
    ```
 

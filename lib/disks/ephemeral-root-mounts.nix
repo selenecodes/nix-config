@@ -6,7 +6,7 @@ let
   # Only the mount options are read, so the disk does not matter here.
   inherit (import ./ephemeral-root.nix {device = "/dev/null";}) disko;
   inherit (disko.devices.disk.main.content) partitions;
-  luks = partitions.luks.content;
+  luks = partitions.root.content;
 
   # Without a label of its own, disko names a partition after its place in the layout.
   # See: https://github.com/nix-community/disko/blob/master/lib/types/gpt.nix
@@ -41,7 +41,16 @@ in {
     // subvolumes;
 
   boot.initrd.luks.devices.${luks.name} = {
-    device = partition "luks";
+    device = partition "root";
     inherit (luks.settings) allowDiscards;
+  };
+
+  # Read everything on the disk once a month, to find damaged files while there is still a good
+  # backup. One mount point covers the whole disk. / is in memory, so it cannot be checked.
+  # See: https://btrfs.readthedocs.io/en/latest/Scrub.html
+  services.btrfs.autoScrub = {
+    enable = true;
+    interval = "monthly";
+    fileSystems = ["/persist"];
   };
 }

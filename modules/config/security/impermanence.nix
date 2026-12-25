@@ -24,8 +24,6 @@
       [
         # The repository, right after an installation. install.sh puts it here.
         "/etc/nixos"
-        # Remembers who has seen the sudo warning, so it does not return after every boot.
-        (private "/var/db/sudo/lectured")
         # When each user last logged in.
         "/var/lib/lastlog"
         # Which numbers belong to which users and groups. Without it, a user can get another number
@@ -172,6 +170,10 @@
         # Do not show every kept folder as a drive in the file manager.
         hideMounts = true;
       };
+
+      # Do not show the first-use warning of sudo. It would come back after every reboot.
+      # See: https://www.sudo.ws/docs/man/sudoers.man/#lecture
+      security.sudo.extraConfig = "Defaults lecture = never";
 
       users = {
         # Passwords only come from the file below, so a wrong file is noticed at the switch and not
