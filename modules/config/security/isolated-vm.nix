@@ -112,33 +112,38 @@
       # See: https://www.sudo.ws/docs/man/sudo.man/
       sudo.enable = false;
     };
-    boot.kernelParams = [
-      # Clear memory when it is handed out, so old data does not leak.
-      # See: https://docs.kernel.org/admin-guide/kernel-parameters.html
-      "init_on_alloc=1"
-      # Keep kernel caches separate, so an overflow in one reaches fewer others.
-      # See: https://docs.kernel.org/admin-guide/kernel-parameters.html
-      "slab_nomerge"
-    ];
-    boot.kernel.sysctl = {
-      # A program can only debug the programs it started.
-      # See: https://docs.kernel.org/admin-guide/LSM/Yama.html
-      "kernel.yama.ptrace_scope" = 1;
-      # Only root can read the kernel log.
-      # See: https://docs.kernel.org/admin-guide/sysctl/kernel.html#dmesg-restrict
-      "kernel.dmesg_restrict" = 1;
-      # Hide kernel memory addresses from everyone, including root.
-      # See: https://docs.kernel.org/admin-guide/sysctl/kernel.html#kptr-restrict
-      "kernel.kptr_restrict" = 2;
-      # Only root can use io_uring, which has had many kernel bugs.
-      # See: https://docs.kernel.org/admin-guide/sysctl/kernel.html#io-uring-disabled
-      "kernel.io_uring_disabled" = 1;
-      # Only privileged programs can load BPF.
-      # See: https://docs.kernel.org/admin-guide/sysctl/kernel.html#unprivileged-bpf-disabled
-      "kernel.unprivileged_bpf_disabled" = 1;
-      # Harden compiled BPF code for all users.
-      # See: https://docs.kernel.org/admin-guide/sysctl/net.html#bpf-jit-harden
-      "net.core.bpf_jit_harden" = 2;
+    boot = {
+      # The network driver has to be there before module loading stops.
+      # See: https://docs.kernel.org/driver-api/virtio/virtio.html
+      kernelModules = ["virtio_net"];
+      kernelParams = [
+        # Clear memory when it is handed out, so old data does not leak.
+        # See: https://docs.kernel.org/admin-guide/kernel-parameters.html
+        "init_on_alloc=1"
+        # Keep kernel caches separate, so an overflow in one reaches fewer others.
+        # See: https://docs.kernel.org/admin-guide/kernel-parameters.html
+        "slab_nomerge"
+      ];
+      kernel.sysctl = {
+        # A program can only debug the programs it started.
+        # See: https://docs.kernel.org/admin-guide/LSM/Yama.html
+        "kernel.yama.ptrace_scope" = 1;
+        # Only root can read the kernel log.
+        # See: https://docs.kernel.org/admin-guide/sysctl/kernel.html#dmesg-restrict
+        "kernel.dmesg_restrict" = 1;
+        # Hide kernel memory addresses from everyone, including root.
+        # See: https://docs.kernel.org/admin-guide/sysctl/kernel.html#kptr-restrict
+        "kernel.kptr_restrict" = 2;
+        # Only root can use io_uring, which has had many kernel bugs.
+        # See: https://docs.kernel.org/admin-guide/sysctl/kernel.html#io-uring-disabled
+        "kernel.io_uring_disabled" = 1;
+        # Only privileged programs can load BPF.
+        # See: https://docs.kernel.org/admin-guide/sysctl/kernel.html#unprivileged-bpf-disabled
+        "kernel.unprivileged_bpf_disabled" = 1;
+        # Harden compiled BPF code for all users.
+        # See: https://docs.kernel.org/admin-guide/sysctl/net.html#bpf-jit-harden
+        "net.core.bpf_jit_harden" = 2;
+      };
     };
 
     users = {

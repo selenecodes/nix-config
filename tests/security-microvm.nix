@@ -113,4 +113,9 @@ in {
       wheel = [];
     };
   };
+  # Without this, locking the modules can leave the virtual machine without a network.
+  testIsolatedVmLoadsItsNetworkDriver = {
+    expr = lib.elem "virtio_net" guest.boot.kernelModules;
+    expected = true;
+  };
 }
