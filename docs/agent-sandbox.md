@@ -39,8 +39,8 @@ cores. `cores`, `memory` and `diskSize` set the size of each VM.
 
 It uses `/dev/kvm`, which systemd already opens to every local user, so no group changes.
 
-For Claude, make a token and store it once. Repeat `agent-vm login` after Claude Code updates,
-because the token is tied to the exact program:
+For Claude, make a token and store it once. The gateway keeps it encrypted in
+`~/.local/state/openshell`, next to the key, so anything that runs as you can still read it:
 
 ```sh
 claude setup-token

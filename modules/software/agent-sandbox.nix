@@ -129,7 +129,8 @@ in {
               }
             ];
             endpoints = [(bifrostEndpoint claudePath)];
-            binaries = ["${agents.claude}/**"];
+            # No version, so the stored login survives updates.
+            binaries = ["/nix/store/*-claude-code-*/**"];
           };
 
           gatewayPort = 17670;
@@ -142,13 +143,18 @@ in {
                 # Never fall back to containers.
                 compute_driver = "vm";
               };
-              drivers.vm = {
+              drivers.vm = rec {
                 # The guest's kernel, and the program that runs as its first process.
                 kernel_path = "${openshell.kernel}/bzImage";
                 sandbox_runtime_path = lib.getExe openshell.guest;
-                # Only starts the VM that unpacks the agent image. Pinned by digest.
+                # Only starts the VM that unpacks the agent image. Pinned by digest, and downloaded
+                # at the first start because the driver only accepts a registry address here.
                 # See: https://hub.docker.com/_/debian
                 bootstrap_image = "docker.io/library/debian:13-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979";
+                # For a plain `openshell sandbox create`. Upstream's default has no digest.
+                default_image = bootstrap_image;
+                # Needed to start a VM from the image that Nix built.
+                allow_driver_config = true;
                 # Host folders never appear in the VM.
                 enable_bind_mounts = false;
                 # Resources of each VM.

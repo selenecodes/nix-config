@@ -37,7 +37,7 @@ login() {
   read -rsp "Token from \`claude setup-token\`: " token
   echo
   [[ -n $token ]] || die "no token given"
-  # Replace what an earlier login stored. The profile holds store paths, so it changes with updates.
+  # Replace what an earlier login stored.
   if openshell provider get claude-subscription > /dev/null 2>&1; then
     openshell provider delete claude-subscription
   fi
@@ -92,18 +92,16 @@ patches="${XDG_STATE_HOME:-$HOME/.local/state}/agent-vm"
 patch="$patches/$name.patch"
 ref="refs/agent-vm/$name"
 created=false
-saved=false
+delete=true
 
 # shellcheck disable=SC2329 # The trap below calls it.
 cleanup() {
   rm -rf "$work"
   git -C "$repo" update-ref -d "$ref" 2> /dev/null || true
-  if $created; then
-    if $saved && ! $keep; then
-      openshell sandbox delete "$name" > /dev/null
-    else
-      echo "agent-vm: the VM is still there. Remove it with: openshell sandbox delete $name" >&2
-    fi
+  if $created && $delete; then
+    openshell sandbox delete "$name" > /dev/null
+  elif $created; then
+    echo "agent-vm: the VM is still there. Remove it with: openshell sandbox delete $name" >&2
   fi
 }
 trap cleanup EXIT
@@ -125,6 +123,8 @@ guest sh -c 'git init --quiet /sandbox/project && cd /sandbox/project \
   && git fetch --quiet ../project.bundle "$1" && git checkout --quiet -b agent FETCH_HEAD \
   && rm ../project.bundle' sh "$ref" < /dev/null
 
+# From here on the VM holds work, so only delete it once the patch is saved.
+delete=false
 status=0
 openshell sandbox exec --name "$name" --workdir /sandbox/project -- "${command[@]}" || status=$?
 
@@ -134,7 +134,7 @@ chmod 700 "$patches"
 # shellcheck disable=SC2016
 guest sh -c 'cd /sandbox/project && git add --all && git diff --cached --binary "$1"' sh "$base" \
   < /dev/null > "$patch"
-saved=true
+$keep || delete=true
 
 if [[ ! -s $patch ]]; then
   rm "$patch"

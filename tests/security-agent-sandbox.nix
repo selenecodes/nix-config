@@ -30,7 +30,7 @@ in {
       inherit (agentSandbox.gateway.openshell.gateway) bind_address compute_driver;
       drivers = builtins.attrNames agentSandbox.gateway.openshell.drivers;
       inherit (agentSandbox.gateway.openshell.drivers.vm) enable_bind_mounts;
-      pinned = lib.hasInfix "@sha256:" agentSandbox.gateway.openshell.drivers.vm.bootstrap_image;
+      pinned = map (lib.hasInfix "@sha256:") (with agentSandbox.gateway.openshell.drivers.vm; [bootstrap_image default_image]);
       startsAtLogin = unit.wantedBy;
     };
     expected = {
@@ -38,7 +38,7 @@ in {
       compute_driver = "vm";
       drivers = ["vm"];
       enable_bind_mounts = false;
-      pinned = true;
+      pinned = [true true];
       startsAtLogin = [];
     };
   };
