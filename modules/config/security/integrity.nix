@@ -6,9 +6,10 @@
 #   store-verify    Weekly. Checks that the files in the Nix store still match their recorded hash.
 #
 # A rebuild changes many of the watched files. `file-integrity` compares those with what Nix built
-# and skips the ones that match, so a normal rebuild reports nothing. AIDE watches the rest: it
-# compares them with a saved baseline. After a change you made yourself, run
-# `sudo file-integrity accept`. It shows every difference and asks before it saves a new baseline.
+# and skips the ones that match, so most rebuilds report nothing. AIDE watches the rest: it compares
+# them with a saved baseline. A rebuild that adds accounts or updates the boot loader is reported.
+# After a change you made yourself, run `sudo file-integrity accept`. It shows every difference and
+# asks before it saves a new baseline.
 #
 # This finds mistakes, damaged files and simple attacks. It cannot stop someone who is already root:
 # they can change the baseline, the store database or these checks. The baseline is also only as clean
@@ -178,11 +179,12 @@ _: {
 
           storeVerify = pkgs.writeShellApplication {
             name = "store-verify";
-            runtimeInputs = [config.nix.package pkgs.coreutils pkgs.findutils];
+            runtimeInputs = [config.nix.package pkgs.coreutils pkgs.findutils pkgs.gnused];
             text = ''
               stamp=$STATE_DIRECTORY/last-success
               if [[ -n $(find "$stamp" -mtime -7 2> /dev/null) ]]; then exit 0; fi
-              if ! nix store verify --all --no-trust; then
+              # Without the line that Nix prints for every path.
+              if ! nix store verify --all --no-trust 2>&1 | sed '/^checking /d'; then
                 echo "To download a damaged path again: sudo nix store repair /nix/store/..."
                 exit 1
               fi
@@ -195,8 +197,9 @@ _: {
             name = "integrity-alert";
             runtimeInputs = [pkgs.coreutils pkgs.libnotify];
             text = ''
-              DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
-              export DBUS_SESSION_BUS_ADDRESS
+              bus=/run/user/$(id -u)/bus
+              if [[ ! -S $bus ]]; then echo "Nobody is logged in, so there is no notification."; exit 0; fi
+              export DBUS_SESSION_BUS_ADDRESS=unix:path=$bus
               notify-send --urgency=critical --app-name="Integrity check" "$1 needs attention" "Details: journalctl -u $1"
             '';
           };

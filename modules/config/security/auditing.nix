@@ -48,7 +48,7 @@ _: {
             };
 
             # Do not store every event a second time in the journal.
-            # See: https://www.freedesktop.org/software/systemd/man/latest/systemd-journald-audit.socket.html
+            # See: https://www.freedesktop.org/software/systemd/man/latest/systemd-journald.service.html
             systemd.sockets.systemd-journald-audit.enable = false;
 
             security.audit = {
