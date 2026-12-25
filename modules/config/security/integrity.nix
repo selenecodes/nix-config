@@ -47,15 +47,18 @@ _: {
               work=$(mktemp -d -p "$state")
               trap 'rm -rf -- "$work"' EXIT
 
-              # Turn paths into AIDE patterns that match exactly those paths.
-              pattern() {
-                printf '%s\n' "$1" | sed -e 's/\\/\x01/g; s/[][.+*?(){}^$|]/\\\\&/g; s/[ @]/\\&/g; s/%/%25/g; s/\x01/\\\\\\\\/g; s/$/$/'
+              # Read paths and write AIDE rules that match exactly those paths.
+              # $1 comes before each path and $2 after it.
+              rules_for() {
+                sed -e 's/\\/\x01/g' -e 's/[].+*?(){}^$|[]/\\\\&/g' -e 's/[ @]/\\&/g' -e 's/%/%25/g' \
+                  -e 's/\x01/\\\\\\\\/g' -e "s|.*|$1&\$$2|"
               }
-              skip() { printf '!%s\n' "$(pattern "$1")"; }
-              watch() { printf '%s Full\n' "$(pattern "$1")"; }
 
-              # Skip the files below $2 that are the same as what Nix built in $1.
-              skip_built_by_nix() {
+              # The functions below print paths. The ones named after `unchanged` are left out of the
+              # check, because they match what Nix built.
+
+              # Print the files below $2 that are the same as what Nix built in $1.
+              unchanged_files() {
                 local tree=$1 root=$2 name path i
                 local -a names=() live=() built=()
                 mapfile -d "" names < <(find "$tree/" -mindepth 1 \( -type f -o -type l \) -printf '%P\0')
@@ -66,76 +69,82 @@ _: {
                   name=''${names[i]}
                   path=$root/$name
                   if [[ -L $path ]]; then
-                    if [[ ''${live[i]} == "''${built[i]}" ]]; then skip "$path"; fi
+                    if [[ ''${live[i]} == "''${built[i]}" ]]; then echo "$path"; fi
                   # NixOS copies a file instead of linking it when the file has its own mode.
                   elif [[ -f $path && -O $path && -f $tree/$name.mode ]] \
                     && [[ $(stat -c %04a "$path") == "$(< "$tree/$name.mode")" ]] \
                     && cmp -s "$path" "$tree/$name"; then
-                    skip "$path"
+                    echo "$path"
                   fi
                 done
                 # Folders that Nix made, unless someone else can write to them.
                 while IFS= read -r -d "" name; do
                   path=$root/$name
                   if [[ ! -L $path && -n $(find "$path" -maxdepth 0 -type d -user "$(stat -c %u "$root")" ! -perm /022 2> /dev/null) ]]; then
-                    skip "$path"
+                    echo "$path"
                   fi
                 done < <(find "$tree/" -mindepth 1 -type d -printf '%P\0')
               }
 
-              # Skip the kernels, initrds and boot menu entries that belong to a system generation.
-              skip_boot_files() {
+              # Print the kernels, initrds and boot menu entries that belong to a system generation.
+              unchanged_boot_files() {
                 local generation kernel initrd options file entry
                 local -A entries=()
                 on_boot() { local path=''${1#/nix/store/}; echo "/EFI/nixos/''${path/\//-}.efi"; }
                 for generation in /nix/var/nix/profiles/system-*-link; do
+                  if [[ ! -e $generation/boot.json ]]; then continue; fi
                   { read -r kernel; read -r initrd; read -r options; } < <(
                     jq -r '."org.nixos.bootspec.v1" | .kernel, .initrd, (["init=" + .init] + .kernelParams | join(" "))' "$generation/boot.json"
                   ) || continue
                   kernel=$(realpath "$kernel")
                   initrd=$(realpath "$initrd")
                   for file in "$kernel" "$initrd"; do
-                    if cmp -s "$file" "/boot$(on_boot "$file")"; then skip "/boot$(on_boot "$file")"; fi
+                    if cmp -s "$file" "/boot$(on_boot "$file")"; then echo "/boot$(on_boot "$file")"; fi
                   done
                   entries["linux $(on_boot "$kernel")"$'\n'"initrd $(on_boot "$initrd")"$'\n'"options $options"]=1
                 done
                 for entry in /boot/loader/entries/nixos-*.conf; do
                   if [[ ! -f $entry ]]; then continue; fi
                   options=$(grep -vE '^(title|version|machine-id|sort-key) ' "$entry" || true)
-                  if [[ -n $options && -v entries["$options"] ]]; then skip "$entry"; fi
+                  if [[ -n $options && -v entries["$options"] ]]; then echo "$entry"; fi
                 done
               }
 
-              skip_link() { if [[ -L $1 && $(readlink "$1") == "$2" ]]; then skip "$1"; fi; }
+              unchanged_link() { if [[ -L $1 && $(readlink "$1") == "$2" ]]; then echo "$1"; fi; }
 
               # Setuid programs run with the rights of their owner. NixOS only makes them in
               # /run/wrappers, which is emptied at every boot, so any other one deserves a look.
               # Container images are left out: only root can reach their files.
-              watch_setuid_files() {
+              setuid_files() {
                 local path
                 local -A wrappers=(${lib.concatMapStringsSep " " (name: "[${lib.escapeShellArg name}]=1") wrapperNames})
-                while IFS= read -r -d "" path; do watch "$path"; done < <(
+                while IFS= read -r -d "" path; do echo "$path"; done < <(
                   find / -xdev \( -path /nix -o -path /var/lib/docker -o -path /var/lib/containerd -o -path /var/lib/containers \) -prune \
                     -o -type f -perm /6000 -uid -1000 -print0 2> /dev/null
                 )
                 for path in ${config.security.wrapperDir}/*; do
-                  if [[ ! -v wrappers["''${path##*/}"] ]]; then watch "$(realpath "$path")"; fi
+                  if [[ ! -v wrappers["''${path##*/}"] ]]; then realpath "$path"; fi
                 done
               }
 
               {
                 echo "database_in=file:$state/aide.db"
                 echo "database_out=file:$work/aide.db"
+                # Leave the hashes of the baseline itself out of the report, and say nothing without changes.
+                echo "database_attrs=E"
+                echo "report_quiet=yes"
                 # First, because AIDE uses the first rule that matches.
-                skip_built_by_nix /run/current-system/etc /etc
-                skip_link /etc/static "$(realpath /run/current-system/etc)"
-                skip_built_by_nix ${config.home-manager.users.${user.name}.home-files} ${lib.escapeShellArg user.home}
-                skip_boot_files
-                skip_link /bin/sh ${config.environment.binsh}
-                skip_link /usr/bin/env ${config.environment.usrbinenv}
-                ${lib.optionalString (config.environment.ldso != null) "skip_link /lib64/${baseNameOf pkgs.stdenv.cc.bintools.dynamicLinker} ${config.environment.ldso}"}
+                {
+                  unchanged_files /run/current-system/etc /etc
+                  unchanged_link /etc/static "$(realpath /run/current-system/etc)"
+                  unchanged_files ${config.home-manager.users.${user.name}.home-files} ${lib.escapeShellArg user.home}
+                  unchanged_boot_files
+                  unchanged_link /bin/sh ${config.environment.binsh}
+                  unchanged_link /usr/bin/env ${config.environment.usrbinenv}
+                  ${lib.optionalString (config.environment.ldso != null) "unchanged_link /lib64/${baseNameOf pkgs.stdenv.cc.bintools.dynamicLinker} ${config.environment.ldso}"}
+                } | rules_for "!" ""
                 cat ${config.environment.etc."aide.conf".source}
-                watch_setuid_files
+                setuid_files | rules_for "" " Full"
               } > "$work/aide.conf"
 
               if [[ ! -e $state/aide.db ]]; then
@@ -146,12 +155,15 @@ _: {
                 exit 1
               fi
 
-              # The new baseline comes from the same scan as the report, so it holds nothing unseen.
+              # For `accept`, the new baseline comes from the same scan as the report, so nothing in it
+              # is unseen.
+              mode=--check
+              if [[ $action == accept ]]; then mode=--update; fi
               status=0
-              aide --config "$work/aide.conf" --update || status=$?
+              aide --config "$work/aide.conf" "$mode" || status=$?
               # AIDE adds up 1 for new, 2 for removed and 4 for changed files. Higher is an error.
               if ((status > 7)); then exit "$status"; fi
-              if ((status == 0)); then exit 0; fi
+              if ((status == 0)); then echo "No unexpected changes."; exit 0; fi
 
               if [[ $action == check ]]; then
                 echo "If you made these changes yourself, run: sudo file-integrity accept"
