@@ -85,13 +85,13 @@ after a reboot:
 
 ## Install from scratch
 
-To wipe a computer and start clean, follow [the short guide](../install-ephemeral.md). The steps below
+To wipe a computer and start clean, follow the [installation guide](../../NIXOS_INSTALLATION.md). The steps below
 are for keeping your files and settings.
 
 ## Move a host
 
-Do one host at a time. **This erases the disk.** `install.sh` does not know this layout, so do not
-use it here.
+Do one host at a time. **This erases the disk.** `install.sh` is for a clean install and does not
+restore a backup, so do not use it here.
 
 1. On the old system, run the report and add what you want to keep.
 2. Back up to another disk that keeps owners and permissions, mounted on `/mnt/backup`. Stop Docker
@@ -223,7 +223,7 @@ PIN, passphrase or recovery key in this repository.
 - **Cannot log in:** boot the installer, unlock the disk with `cryptsetup open`, mount the
   `@persist` subvolume and write a new hash to `passwords/selene`. It is read at every boot.
 - **Stop using it:** the option cannot simply be turned off, because `/` stays a tmpfs until the disk
-  has a normal root. Reinstall with `install.sh` and restore the backup.
+  has a normal root. That means a new installation with another layout.
 
 ## NixOS-Anywhere
 

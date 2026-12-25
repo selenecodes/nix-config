@@ -22,7 +22,7 @@
     # State that is not declared by a service.
     baseDirectories =
       [
-        # The repository, right after an installation. install.sh puts it here.
+        # Where NixOS looks for a configuration by default.
         "/etc/nixos"
         # When each user last logged in.
         "/var/lib/lastlog"
@@ -191,6 +191,9 @@
           echo "$password_file has no password hash, so nobody could log in."
           exit 1
         fi
+        # During an installation, / only holds files that NixOS just made and makes again at the first
+        # boot. nixos-install sets this variable.
+        [[ "''${NIXOS_INSTALL_BOOTLOADER:-}" != 1 ]] || exit 0
         has_files() { [[ -n "$(find "$1" -type f -print -quit 2> /dev/null)" ]]; }
         for path in ${lib.escapeShellArgs (lib.remove "/var/tmp" (map pathOf directories) ++ files)}; do
           if has_files "$path" && ! has_files "${storage}$path"; then
