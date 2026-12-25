@@ -184,7 +184,7 @@ _: {
               stamp=$STATE_DIRECTORY/last-success
               if [[ -n $(find "$stamp" -mtime -7 2> /dev/null) ]]; then exit 0; fi
               # Without the line that Nix prints for every path.
-              if ! nix store verify --all --no-trust 2>&1 | sed '/^checking /d'; then
+              if ! nix --offline store verify --all --no-trust 2>&1 | sed '/^checking /d'; then
                 echo "To download a damaged path again: sudo nix store repair /nix/store/..."
                 exit 1
               fi
