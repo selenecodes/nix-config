@@ -55,6 +55,13 @@
     sweet-theme.url = "github:EliverLara/Sweet/nova";
     sweet-theme.flake = false;
     catppuccin.url = "github:catppuccin/nix/d2b653be78294630715f2a638485fceb24e392a6";
+    microvm = {
+      url = "github:microvm-nix/microvm.nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+      # Only the graphics overlay reads this source tree, and this flake does not use that overlay.
+      # Following nixpkgs avoids fetching it from a slow Git server.
+      inputs.spectrum.follows = "nixpkgs";
+    };
     sops-nix = {
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
