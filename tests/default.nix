@@ -18,5 +18,6 @@
 }
 // lib.optionalAttrs (evaluationSystem == null || self.nixosConfigurations.gayming.pkgs.stdenv.hostPlatform.system == evaluationSystem) {
   security = import ./security.nix {inherit lib self;};
+  securityFirewall = import ./security-firewall.nix {inherit lib self;};
   securityNix = import ./security-nix.nix {inherit lib self;};
 }
