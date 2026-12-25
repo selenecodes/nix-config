@@ -1,93 +1,131 @@
 # NixOS installation guide
 
-`install.sh` performs a clean install. It erases the selected disk and creates a
-new LUKS2-encrypted root partition on both `gayming` and `rwslaptop`. For an
-existing system, use `just build <host>` to apply configuration changes.
+How to wipe `gayming` or `rwslaptop` and install it again. `install.sh` asks for everything it needs,
+encrypts the disk with LUKS2, and sets up a `/` that is [empty after every boot](docs/security/impermanence.md).
+Your home folder, the system and the state on `/persist` stay.
 
-## Prerequisites
+**This erases the whole disk.** For a computer that already runs, use `just build <host>` instead.
 
-1. Back up the target disk.
-2. Download the [NixOS minimal ISO](https://nixos.org/download) and flash it to a USB.
-3. Bring the matching host's age private identity on separate media. See
-   [Bifrost key provisioning](docker/stacks/bifrost/README.md#provision-keys-before-rebuilding).
+## 1. Before you start
 
-## Install
+**Save what you want to keep** on another disk or computer, and open the copies to check them:
 
-Boot the NixOS installer, then run:
+- Documents, the Obsidian vault, and game saves that are not in the cloud.
+- Repositories with changes that you did not push, including `~/nix-config`.
+- SSH and GPG keys that are not in 1Password or on a YubiKey.
+- Browser profiles that do not sync, and Signal. Without a transfer, its history is gone.
 
-```bash
-sudo -i
-nix-shell -p git nano
-git clone https://github.com/selenecodes/nix-config.git
-```
+**Have these at hand:**
 
-### Prepare `rwslaptop` without vendor downloads
+| What | Where to find it |
+| --- | --- |
+| Two USB sticks | One for the installer (4 GB or more), one for your keys. Both get erased. |
+| Age key of this computer | `~/.config/sops/age/keys.txt` on this computer, or 1Password. Not the recovery key. |
+| GitLab certificate | `~/certs/gitlab-at-rws-nl/git-rws-nl-mtls.pem`. Without it, GitLab at work and Bifrost do not work. |
+| 1Password account | Your password **and** the Emergency Kit, on paper or on your phone. |
+| Two-factor codes | Your phone or both YubiKeys, for GitHub, Azure and Tailscale. |
+| Another computer or phone | To read this guide during the installation. |
+| A disk passphrase and a login password | Choose them now, and save the passphrase in 1Password. |
+| Only on `rwslaptop` | A browser download of [Citrix](#citrix-workspace) and [DisplayLink](#displaylink), after the installation. |
 
-The checked-in laptop configuration enables Citrix and DisplayLink. Their
-archives require accepting vendor licence agreements, but the minimal installer
-has no browser. Disable both features for the initial installation and obtain
-the archives after booting into the desktop.
+Remove this computer from the Tailscale admin console, or it comes back under another name.
 
-**The installer does not disable these features automatically or check for
-missing archives before erasing the disk.** Editing the initial clone's host
-configuration is not enough: `install.sh` stages a fresh clone in `/run` and copies it
-to `/mnt/etc/nixos/nix-config` after formatting.
+## 2. Make the USB sticks
 
-Before running it for `rwslaptop`, open `nix-config/install.sh` with `nano`.
-Immediately before the line
-`info "Running nixos-install without setting a root password..."`, insert:
+### The installer
 
-```bash
-if [[ "$HOST" == "rwslaptop" ]]; then
-  sed -i \
-    -e 's/citrix.enable = true;/citrix.enable = false;/' \
-    -e 's/displaylink.enable = true;/displaylink.enable = false;/' \
-    /mnt/etc/nixos/nix-config/modules/hosts/work-laptop/default.nix
-fi
-```
+Download the [NixOS minimal ISO](https://nixos.org/download) for x86_64 and compare its checksum with
+the one on that page (`sha256sum <file>`, or `shasum -a 256 <file>` on the Mac). Then write it to the
+first stick. **This erases the stick**, so check its name and size first.
 
-This changes only the installation copy. The installed system keeps both
-features disabled until you enable them after first boot. No vendor downloads
-or browser are needed during installation. Skip this preparation for `gayming`.
-
-### Run the installer
+On Linux:
 
 ```bash
-bash nix-config/install.sh <host> /path/to/host-age-key.txt
+lsblk -o NAME,SIZE,MODEL,TRAN
+sudo umount /dev/sdX*    # Only if it is mounted
+sudo dd if=nixos-minimal.iso of=/dev/sdX bs=4M conv=fsync status=progress
 ```
 
-Replace `<host>` with `gayming` or `rwslaptop`.
-
-Select a whole disk by name, such as `sda` or `nvme0n1`. The installer rejects
-partitions and disks with mounted filesystems or active swap. After two
-confirmations it stages the repository, evaluates the selected host's user and
-age key path, and checks the disk again before erasing it. Keep the network
-connected. The final installation may still need to download packages.
-
-On both hosts, the installer prompts for a
-disk-unlock passphrase. Store this passphrase safely: it is required at every
-boot. If every configured LUKS passphrase is lost, the encrypted data cannot be
-recovered. The EFI `/boot` partition remains unencrypted as required by UEFI.
-
-After `nixos-install` completes, the script prompts you to set the password for
-the `selene` user. Complete this prompt before rebooting. If installation was
-interrupted after `nixos-install`, set it from the mounted installer environment:
+On the Mac:
 
 ```bash
-nixos-enter --root /mnt -c "passwd selene"
+diskutil list external
+diskutil unmountDisk /dev/diskN
+sudo dd if=nixos-minimal.iso of=/dev/rdiskN bs=4m
 ```
 
-## After first boot
+### Your keys
+
+Format the second stick as exFAT or FAT32. Put these files on it, not in a folder:
+
+| File on the stick | Copy of |
+| --- | --- |
+| `gayming.txt` or `rwslaptop.txt` | The age key of that computer |
+| `git-rws-nl-mtls.pem` | The GitLab certificate, with its private key |
+
+These files are not encrypted, so keep the stick with you and erase it afterwards.
+
+## 3. Start the installer
+
+1. In the firmware settings, turn off **Secure Boot** and **Fast Boot**. The stick must start in UEFI mode.
+2. Unplug external disks. Plug in the installer stick and choose it in the boot menu.
+3. Connect the network cable, or run `nmtui` for Wi-Fi.
+4. Plug in the stick with your keys, and run:
+
+   ```bash
+   nix-shell -p git --run "git clone https://github.com/selenecodes/nix-config.git"
+   sudo bash nix-config/install.sh
+   ```
+
+## 4. Follow the steps
+
+| Step | What you do |
+| --- | --- |
+| 1. Computer | Type `gayming` or `rwslaptop`. |
+| 2. Keys | Choose the partition of the stick with your keys, such as `sdb1`. |
+| 3. Password | Choose the password for logging in and `sudo`. |
+| 4. Check | Wait. It detects the hardware and checks the complete configuration. |
+| 5. Disk | Choose the disk, type its name again to **erase it**, and choose the disk passphrase. |
+| 6. Install | Wait. If the network fails, it can try again without erasing the disk. |
+
+**Nothing is erased before step 5**, so until then you can stop with `Ctrl+C`. You type the disk
+passphrase at every boot. If you lose it, nobody can get your files back.
+
+On `rwslaptop`, the script leaves Citrix and DisplayLink off, because their downloads need a browser.
+
+## 5. After the first login
 
 ```bash
-sudo mv /etc/nixos/nix-config ~/nix-config
-sudo chown -R "$USER:$(id -gn)" ~/nix-config
-sudo nixos-rebuild switch --flake ~/nix-config#<host>
+findmnt -no FSTYPE /    # tmpfs
+systemctl --failed      # Nothing
+ls /run/secrets         # Your secrets
 ```
 
-Replace `<host>` with the host that you installed. Commit the generated `hardware-configuration.nix` file after you move the repository.
-For `rwslaptop`, leave Citrix and DisplayLink disabled for this first rebuild.
-Then follow the sections below using the installed desktop's browser.
+1. **Commit and push the new configuration**, because the old one describes a disk that is gone:
+
+   ```bash
+   cd ~/nix-config
+   git add -A modules/hosts
+   git commit -m "feat(hosts): Install with an encrypted ephemeral root"
+   ```
+
+2. Log in again: 1Password, GitHub, Signal, `az login` for Bifrost, and `sudo tailscale up` on `gayming`.
+3. Put your own files back.
+4. Reboot once more, and check that you can log in and that your files are still there.
+5. Erase the stick with your keys.
+6. [Add both YubiKeys and a recovery key](docs/security/impermanence.md#unlock-with-both-yubikeys) for
+   the disk.
+7. On `rwslaptop`, turn on [Citrix](#citrix-workspace) and [DisplayLink](#displaylink).
+8. On `gayming`, Basalt downloads its model again. Follow it with `journalctl -fu basalt-prepare`. Its SSH
+   key is new too, so on your other computers run `ssh-keygen -R gayming` and `ssh-keygen -R 10.10.50.10`.
+
+`passwd` does not change your password on this layout. See [The password](docs/security/impermanence.md#the-password).
+
+## If something goes wrong
+
+- **The script stops before step 5:** nothing was erased. Fix what it says and start it again.
+- **It stops after step 5:** run `sudo umount -R /mnt` and start the script again. It erases the disk again.
+- **You cannot log in, or it does not start:** see [Roll back](docs/security/impermanence.md#roll-back).
 
 ## Physical security
 
@@ -103,8 +141,7 @@ enabled here so corporate administrators retain their existing firmware access.
 
 ## Citrix Workspace
 
-After following the installation preparation above, Citrix Workspace is
-disabled. Enable it after first boot and register its source before rebuilding.
+After the installation, Citrix Workspace is disabled. Enable it after first boot and register its source before rebuilding.
 The configured package in `modules/software/citrix.nix` is a GCC 8 override:
 it requires `linuxx64-gcc-8-26.04.10.1.tar.gz`, not the GCC 11 archive or the
 source returned by `pkgs.citrix-workspace.src`.
@@ -132,7 +169,7 @@ Citrix may reject command-line requests without a browser-issued download URL.
 
 ## DisplayLink
 
-After the installation preparation above, DisplayLink is also disabled.
+After the installation, DisplayLink is also disabled.
 Open the [Synaptics Ubuntu driver page](https://www.synaptics.com/products/displaylink-graphics/downloads/ubuntu)
 in the installed desktop's browser, accept the licence agreement, and download
 the 6.3 release. The required source name is `displaylink-630.zip`, not the 6.2
