@@ -6,3 +6,7 @@ keys:
 creation_rules:
   - path_regex: secrets/bifrost\.json$
     age: [*studio, *rwslaptop, *gayming, *recovery]
+  - path_regex: secrets/usbguard-gayming\.json$
+    age: [*gayming, *recovery]
+  - path_regex: secrets/usbguard-rwslaptop\.json$
+    age: [*rwslaptop, *recovery]
