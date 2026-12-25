@@ -14,8 +14,10 @@ _: {
           ...
         }: let
           cfg = config.myConfig.security;
-          # The installer always gives the encrypted root disk this name.
-          rootIsEncrypted = config.fileSystems."/".device == "/dev/mapper/cryptroot";
+          # The installer always gives the encrypted disk this name. Look at the disk with the system
+          # on it, because / itself can also be in memory.
+          systemDisk = config.fileSystems."/nix" or config.fileSystems."/";
+          rootIsEncrypted = systemDisk.device == "/dev/mapper/cryptroot";
         in {
           options.myConfig.security = {
             fido2Unlock.enable = lib.mkEnableOption "unlocking the root disk with a FIDO2 security key";

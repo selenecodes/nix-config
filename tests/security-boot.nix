@@ -72,6 +72,38 @@ in {
       failures = [];
     };
   };
+  # / can be a tmpfs, with the system on an encrypted disk below it.
+  testYubikeyUnlocksADiskWithRootInMemory = {
+    expr = let
+      inherit
+        ((laptop.extendModules {
+          modules = [
+            {
+              myConfig.security.fido2Unlock.enable = true;
+              fileSystems = lib.mkForce {
+                "/" = {
+                  device = "none";
+                  fsType = "tmpfs";
+                };
+                "/nix" = {
+                  device = "/dev/mapper/cryptroot";
+                  fsType = "btrfs";
+                };
+              };
+            }
+          ];
+        }))
+        config
+        ;
+    in {
+      options = unlockOptions config;
+      failures = failures config;
+    };
+    expected = {
+      options = ["fido2-device=auto"];
+      failures = [];
+    };
+  };
   testYubikeyUnlockNeedsAnEncryptedDisk = {
     expr = map (lib.hasInfix "needs an encrypted root disk") (failures (enable desktop {fido2Unlock.enable = true;}));
     expected = [true];
