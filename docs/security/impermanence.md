@@ -83,6 +83,11 @@ after a reboot:
 
 `just security-report` lists the startup files that Nix does not manage.
 
+## Install from scratch
+
+To wipe a computer and start clean, follow [the short guide](../install-ephemeral.md). The steps below
+are for keeping your files and settings.
+
 ## Move a host
 
 Do one host at a time. **This erases the disk.** `install.sh` does not know this layout, so do not

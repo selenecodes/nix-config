@@ -4,6 +4,9 @@
 new LUKS2-encrypted root partition on both `gayming` and `rwslaptop`. For an
 existing system, use `just build <host>` to apply configuration changes.
 
+For a `/` that is empty after every boot, use [this guide](docs/install-ephemeral.md) instead.
+`install.sh` does not know that layout.
+
 ## Prerequisites
 
 1. Back up the target disk.
