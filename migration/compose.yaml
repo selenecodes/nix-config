@@ -1,0 +1,15 @@
+services:
+  tang:
+    image: gayming-tang:local
+    restart: unless-stopped
+    ports:
+      - "${TANG_LAN_IP:?Set the private Unraid IPv4 address}:7654:7654"
+    volumes:
+      - type: bind
+        source: ${TANG_KEYS:?Set an absolute persistent private directory}
+        target: /keys
+        bind:
+          create_host_path: false
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
