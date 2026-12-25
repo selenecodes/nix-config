@@ -350,8 +350,7 @@
     "quickshell": {
       "inputs": {
         "nixpkgs": [
-          "caelestia-shell",
-          "nixpkgs"
+          "nixpkgs-stable"
         ]
       },
       "locked": {

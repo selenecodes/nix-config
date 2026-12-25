@@ -44,7 +44,11 @@
       inputs.nixpkgs.follows = "nixpkgs-stable";
       # Quickshell's official GitHub mirror. Its own server, git.outfoxxed.me, started asking for a login.
       # See: https://github.com/quickshell-mirror/quickshell#readme
-      inputs.quickshell.url = "github:quickshell-mirror/quickshell";
+      inputs.quickshell = {
+        url = "github:quickshell-mirror/quickshell";
+        # Caelestia sets this too, but Nix ignores that when the URL is replaced here.
+        inputs.nixpkgs.follows = "nixpkgs-stable";
+      };
     };
     caelestia-dots.url = "github:caelestia-dots/caelestia";
     caelestia-dots.flake = false;
