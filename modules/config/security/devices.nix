@@ -105,6 +105,11 @@ _: {
             };
 
             systemd.services.usbguard = {
+              # Give up after five failed starts in a minute, so `systemctl --failed` shows the problem.
+              # With the default of ten seconds, a slow start retries forever.
+              # See: https://github.com/systemd/systemd/blob/main/man/systemd.unit.xml
+              startLimitIntervalSec = 60;
+              startLimitBurst = 5;
               preStart = lib.mkBefore ''
                 # Do not start with missing or broken rules. USB then works as if USBGuard was off.
                 if ! grep -q '^[[:space:]]*allow[[:space:]]' ${lib.escapeShellArg ruleFile} \

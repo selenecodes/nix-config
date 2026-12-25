@@ -3,7 +3,7 @@
   self,
 }: let
   hosts = lib.getAttrs ["gayming" "rwslaptop"] self.nixosConfigurations;
-  inherit (hosts) gayming rwslaptop;
+  inherit (hosts) gayming;
   # The hash of no real device.
   rules = ''allow hash "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="'';
   configure = usbguard: (gayming.extendModules {modules = [{myConfig.security = {inherit usbguard;};}];}).config;
