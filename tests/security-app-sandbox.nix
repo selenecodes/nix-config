@@ -73,8 +73,15 @@ in {
     };
   };
   testPortalFilesAreReadyAtLogin = {
-    expr = enabled.config.systemd.user.services.xdg-document-portal.wantedBy;
-    expected = ["graphical-session.target"];
+    expr = {
+      started = lib.elem "xdg-document-portal.service" enabled.config.systemd.user.targets.graphical-session.wants;
+      # A service set here would lose the PATH it needs to share files.
+      unchanged = !(enabled.config.systemd.user.services ? xdg-document-portal);
+    };
+    expected = {
+      started = true;
+      unchanged = true;
+    };
   };
   testObsidianNeedsSafeVaults = {
     expr = map (vaults:
