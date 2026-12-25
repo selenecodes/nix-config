@@ -95,12 +95,9 @@ step "Step 3 of 6: choose your login password"
 
 export NIX_CONFIG="experimental-features = nix-command flakes"
 echo "Downloading the tools for the installation..."
-while read -r package; do PATH="$package/bin:$PATH"; done < <(
-  nix build --no-link --print-out-paths --inputs-from "$REPO" nixpkgs#{age,alejandra,deadnix,disko,git,mkpasswd}
-)
-for tool in age-keygen alejandra deadnix disko git mkpasswd; do
-  command -v "$tool" > /dev/null || die "could not download the tools. Is the network connected?"
-done
+packages=$(nix build --no-link --print-out-paths --inputs-from "$REPO" nixpkgs#{age,alejandra,deadnix,disko,git,mkpasswd}) ||
+  die "could not download the tools. Is the network connected?"
+while read -r package; do PATH="$package/bin:$PATH"; done <<< "$packages"
 
 [[ $(age-keygen -y "$STAGING/age.txt") == "$(awk -v host="&$HOST" '$2 == host { print $3 }' "$REPO/.sops.yaml")" ]] ||
   die "this age key does not belong to $HOST according to .sops.yaml"

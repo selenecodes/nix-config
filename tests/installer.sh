@@ -16,7 +16,7 @@ lsblk() {
       if [[ $scenario == partition ]]; then echo 'part 1'
       elif [[ $scenario == replaced && -e $tmp/checked ]]; then echo 'disk 2'
       else echo 'disk 1'; fi
-      # The first question comes before the confirmation, the second one after it.
+      # Only the first answer is the disk that was chosen.
       : > "$tmp/checked" ;;
     *'-nro MOUNTPOINTS'*) if [[ $scenario == mounted ]]; then echo /iso; fi ;;
     *PKNAME,PARTLABEL*)
