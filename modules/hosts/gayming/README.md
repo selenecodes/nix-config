@@ -14,6 +14,8 @@ See the [NixOS installation guide](../../../NIXOS_INSTALLATION.md). Disable Secu
 
 ## Local inference
 
+The [encrypted install profile](disk-config.nix) disables Docker, Bifrost and Basalt. This section applies when those services are enabled.
+
 The Nix-managed Bifrost gateway serves `basalt/muse-glimmer-1.5:30b` (Muse Glimmer 1.5, a dense 30B
 model) through its existing
 API. Bifrost sends Basalt requests to `http://gayming:8000`. On this desktop the gateway's

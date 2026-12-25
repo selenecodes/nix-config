@@ -7,8 +7,12 @@
       system = "x86_64-linux";
       modules = [
         disko.nixosModules.disko
-        (import ./layout.nix {
+        ({lib, ...}: {
+          disko.devices.disk.main.content.partitions.luks.content.passwordFile = lib.mkForce "/run/${host}-reset/luks";
+        })
+        (import ../lib/encrypted-disk.nix {
           inherit host;
+          rollback = gaming;
           disk = "/dev/vdb";
         })
       ];
@@ -29,7 +33,9 @@ in
       boot.loader.timeout = 1;
       environment.systemPackages = [layout.system.build.destroyFormatMount pkgs.cryptsetup pkgs.btrfs-progs pkgs.mkpasswd];
       specialisation.encrypted.configuration = {
-        imports = lib.optionals gaming [impermanence.nixosModules.impermanence ./rollback.nix ./home.nix];
+        imports =
+          [(builtins.head (import ../modules/config/system/memory.nix {}).repository.features).nixos.module]
+          ++ lib.optionals gaming [impermanence.nixosModules.impermanence ../modules/hosts/gayming/_rollback.nix ../modules/hosts/gayming/_home.nix];
         users.users.selene = {
           isNormalUser = true;
           hashedPasswordFile = "/persist/private/selene.hash";
@@ -61,7 +67,7 @@ in
           machine.send_console("disposabletestkey\n")
           machine.wait_for_unit("multi-user.target", timeout=80)
           machine.succeed("test \"$(getent shadow selene | cut -d: -f2)\" = \"$(cat /persist/private/selene.hash)\"")
-          machine.succeed("test -e /persist/kept", "test -e /var/lib/kept", "findmnt -t btrfs /")
+          machine.succeed("test -e /persist/kept", "test -e /var/lib/kept", "findmnt -t btrfs /", "findmnt -t tmpfs /tmp", "grep -q zram0 /proc/swaps")
           if "${host}" == "rwslaptop":
               machine.succeed("test -e /gone")
               if attempt == 0:
@@ -69,7 +75,7 @@ in
               else:
                   machine.succeed("test -e /home/selene/loose")
               continue
-          machine.succeed("test ! -e /gone", "findmnt -t tmpfs /tmp")
+          machine.succeed("test ! -e /gone")
           if attempt == 0:
               machine.succeed("su -s /bin/sh selene -c 'touch ~/Downloads/kept ~/Documents/kept ~/trash'", "touch /gone /etc/nixos/kept", "btrfs subvolume create /nested", "sync")
               machine.succeed("su -s /bin/sh selene -c 'cd ~/.local/share/Steam && mkdir -p steamapps/common/game steamapps/compatdata/123/pfx userdata && touch steamapps/common/game/save.sav steamapps/compatdata/123/pfx/kept userdata/kept && sync'")

@@ -28,7 +28,6 @@
       btrfs subvolume snapshot "$top/root-blank" "$top/root"
     '';
   };
-  boot.tmp.useTmpfs = true;
   services.btrfs.autoScrub = {
     enable = true;
     interval = "weekly";

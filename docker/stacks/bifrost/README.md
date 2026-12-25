@@ -38,9 +38,8 @@ The Linux identities were initially staged on Studio at
 describe the initial setup, not a guarantee that the files are still present.
 Never add private identities to Git or the Nix store.
 
-For a [fresh NixOS installation](../../../NIXOS_INSTALLATION.md), pass
-the matching identity as the third argument to `install.sh`. The installer
-checks its public recipient against `.sops.yaml` and stores the private
+For a [fresh NixOS installation](../../../NIXOS_INSTALLATION.md), verify
+the public recipient against `.sops.yaml` and provision the matching
 identity at `/persist/private/age.txt` on the encrypted volume. Existing
 hosts retain their configured key paths until reinstalled.
 

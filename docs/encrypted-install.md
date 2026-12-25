@@ -6,7 +6,7 @@ The laptop keeps root and home across reboots.
 
 ## What survives reboots on gayming
 
-[home.nix](home.nix) keeps the XDG personal folders, Projects, nix-config,
+[home.nix](../modules/hosts/gayming/_home.nix) keeps the XDG personal folders, Projects, nix-config,
 certs, SSH, GnuPG, GNOME keyrings, Steam, Unity game data, Lutris, the Zen
 personal profile, Chrome and Firefox. Other home paths are disposable.
 
@@ -22,14 +22,14 @@ personal profile, Chrome and Firefox. Other home paths are disposable.
 Run these on a Linux KVM host from the repository root.
 
 ```sh
-nix build --impure --no-link -L -f reset/test.nix --argstr host gayming
-nix build --impure --no-link -L -f reset/test.nix --argstr host rwslaptop
+nix build --impure --no-link -L -f tests/encrypted-install.nix --argstr host gayming
+nix build --impure --no-link -L -f tests/encrypted-install.nix --argstr host rwslaptop
 ```
 
 Each test formats a disposable virtual disk and unlocks a minimal guest
 twice. They check the login hash and each host's persistence policy.
-Run `bash tests/installer.sh` for the wrapper tests with simulated disk
-tools. Neither test installs a full graphical system on physical hardware.
+Both verify tmpfs and active zram. The VMs use a disposable key file for
+formatting. On hardware, Disko prompts for the passphrase interactively.
 
 ## Guide alignment and deliberate exceptions for gayming
 
@@ -43,7 +43,7 @@ tools. Neither test installs a full graphical system on physical hardware.
   the requested allowlist instead of the guide's whole-home subvolume.
   Retain zram, disable hibernation, use tmpfs for /tmp and scrub weekly.
 - [Host hardening](https://saylesss88.github.io/nix/hardening_NixOS.html).
-  [hardening.nix](hardening.nix) augments the existing kernel restrictions,
+  [hardening.nix](../modules/hosts/gayming/_hardening.nix) augments the existing kernel restrictions,
   enables AppArmor and auditd, suppresses stored crash dumps, requires sudo
   authentication each time, and limits SSH to declared keys over Tailscale.
   Docker, Bifrost and Basalt are disabled. Restore them together only after

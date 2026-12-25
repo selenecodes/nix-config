@@ -26,11 +26,6 @@ in {
     # Firmware updates (BIOS, Thunderbolt, dock) via `just firmware`; nothing installs automatically.
     services.fwupd.enable = true;
 
-    zramSwap = {
-      enable = true;
-      algorithm = "zstd";
-    };
-
     security.sudo.wheelNeedsPassword = true;
     home-manager = {
       users.${username} = {

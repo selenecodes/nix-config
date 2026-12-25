@@ -95,8 +95,10 @@ python-lint:
 python-typecheck:
   uv run --locked pyrefly check
 
+# Evaluate both VM tests without requiring KVM on CI or macOS.
 installer-test:
-  bash tests/installer.sh
+  nix eval --impure --raw -f tests/encrypted-install.nix --argstr host gayming drvPath
+  nix eval --impure --raw -f tests/encrypted-install.nix --argstr host rwslaptop drvPath
 
 # Run linting, formatting, and all test suites
 verify: check format-check lint test python-lint python-typecheck python-test installer-test

@@ -5,7 +5,7 @@
 existing Docker server and NixOS early-boot design without introducing a
 key escrow service. If post-quantum protection is required now, keep the
 independent console passphrase and defer unattended enrollment until the
-hybrid path passes the tests below. This is a research note. The [fresh install](../reset/README.md)
+hybrid path passes the tests below. This is a research note. The [fresh install](../NIXOS_INSTALLATION.md)
 uses manual unlock only.
 
 ## What changed upstream

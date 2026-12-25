@@ -19,21 +19,9 @@ _: {
             initrd = {
               availableKernelModules = ["xhci_pci" "thunderbolt" "nvme" "usb_storage" "sd_mod" "rtsx_pci_sdmmc"];
               kernelModules = [];
-              luks.devices."cryptroot".device = "/dev/disk/by-uuid/b59fcce9-a0f4-4ed0-8ef1-96bff52f9dba";
             };
             kernelModules = ["kvm-intel"];
             extraModulePackages = [];
-          };
-
-          fileSystems."/" = {
-            device = "/dev/mapper/cryptroot";
-            fsType = "ext4";
-          };
-
-          fileSystems."/boot" = {
-            device = "/dev/disk/by-uuid/38E5-4019";
-            fsType = "vfat";
-            options = ["fmask=0077" "dmask=0077"];
           };
 
           swapDevices = [];
@@ -43,6 +31,5 @@ _: {
         }
       )
     ];
-    boot.initrd.luks.devices.cryptroot.device = "/dev/disk/by-uuid/b59fcce9-a0f4-4ed0-8ef1-96bff52f9dba";
   };
 }
