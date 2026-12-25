@@ -55,7 +55,7 @@ in {
   testProfileCoversInstalledObsidian = {
     expr = let
       inherit (gayming.config) home-manager myConfig security;
-      installed = home-manager.users.${myConfig.user.name}.programs.obsidian.package;
+      installed = builtins.unsafeDiscardStringContext home-manager.users.${myConfig.user.name}.programs.obsidian.package.outPath;
     in
       lib.hasInfix "profile obsidian ${installed}/bin/obsidian " security.apparmor.policies.obsidian.profile;
     expected = true;
