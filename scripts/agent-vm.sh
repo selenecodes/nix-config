@@ -86,7 +86,8 @@ if [[ $agent == claude ]]; then
   extra=(--provider claude-subscription)
 fi
 
-name="agent-$(date +%m%d-%H%M%S)-$$"
+# OpenShell allows at most 19 characters.
+name="agent-$(date +%m%d%H%M%S)"
 work=$(mktemp -d)
 patches="${XDG_STATE_HOME:-$HOME/.local/state}/agent-vm"
 patch="$patches/$name.patch"
