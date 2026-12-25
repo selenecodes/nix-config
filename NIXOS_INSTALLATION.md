@@ -85,7 +85,7 @@ These files are not encrypted, so keep the stick with you and erase it afterward
 | 2. Keys | Choose the partition of the stick with your keys, such as `sdb1`. |
 | 3. Password | Choose the password for logging in and `sudo`. |
 | 4. Check | Wait. It detects the hardware and checks the complete configuration. |
-| 5. Disk | Choose the disk, type its name again to **erase it**, and choose the disk passphrase. |
+| 5. Disk | Choose the disk, type its name again to **erase it**, and choose the disk passphrase. If you type it differently the second time, it asks to try again. |
 | 6. Install | Wait. If the network fails, it can try again without erasing the disk. |
 
 **Nothing is erased before step 5**, so until then you can stop with `Ctrl+C`. You type the disk
