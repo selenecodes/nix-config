@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 # Usage: firewall-rules.sh <host>-<default|reachable|off> <ruleset> <address of gayming>
 # Runs as root of a new user, network and mount namespace. See firewall-rules.nix.
 set -euo pipefail
