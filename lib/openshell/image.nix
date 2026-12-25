@@ -78,7 +78,7 @@ in
     unsafeDiscardReferences.out = true;
   } ''
     # Real directories: the guest's Landlock rules don't follow links in the root.
-    mkdir -p root/{bin,etc/ssl/certs,lib64,opt,proc,run,sandbox,srv,sys,dev,usr/bin,var/log}
+    mkdir -p root/{bin,etc/ssl/certs,lib64,nix/store,opt,proc,run,sandbox,srv,sys,dev,usr/bin,var/log}
     mkdir -m 1777 root/tmp
     ln -s ${tools}/bin/* root/usr/bin/
     ln -s ${bashInteractive}/bin/bash root/bin/bash
