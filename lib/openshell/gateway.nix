@@ -13,6 +13,7 @@
   protobuf,
   pkgsStatic,
   runCommand,
+  sqlite,
   z3,
   zstd,
 }: let
@@ -35,7 +36,7 @@ in
     cargoHash = "sha256-wnPgu6u3M/ZZ1FKPdy7LbJ+Da09qswzCry1QDd4IET4=";
 
     nativeBuildInputs = [cmake perl pkg-config protobuf rustPlatform.bindgenHook];
-    buildInputs = [aws-lc z3];
+    buildInputs = [aws-lc sqlite z3];
     dontUseCmakeConfigure = true;
 
     # No Docker or Podman driver, and no telemetry code at all.
