@@ -1,14 +1,21 @@
 #!/usr/bin/env bash
 # Print the security state of this host. Only reads. Run it with `just security-report`.
+# `--kernel-config FILE` only checks the build options in a kernel config file, such as the
+# `configfile` of a kernel package.
 # Also has to work with the Bash 3.2 that macOS ships.
 set -uo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
 full=false
+kernel_config=
 case "${1:-}" in
   "") ;;
   --full) full=true ;;
-  *) echo "usage: security-report [--full]" >&2; exit 2 ;;
+  --kernel-config)
+    kernel_config=${2:-}
+    if [[ ! -r $kernel_config ]]; then echo "cannot read kernel config: $kernel_config" >&2; exit 2; fi
+    ;;
+  *) echo "usage: security-report [--full | --kernel-config FILE]" >&2; exit 2 ;;
 esac
 
 section() { printf '\n== %s\n' "$*"; }
@@ -21,24 +28,72 @@ tool() { nix run --inputs-from "$repo" "nixpkgs#$1" -- "${@:2}" 2> /dev/null; }
 
 # Kernel settings that kernel-hardening-checker wants and we leave as they are.
 accepted=(
-  # Needs a feature we do not use, or breaks normal use.
+  # Needs a feature we do not use, or breaks normal use. debugfs, init_on_free and lockdown can
+  # be turned on in modules/config/security/kernel-optional.nix.
   cfi debugfs efi ia32_emulation init_on_free lockdown mitigations module.sig_enforce nosmt
   bdev_allow_write_mounted proc_mem.force_override kernel.modules_disabled user.max_user_namespaces
   # The kernel already picks the right value for this CPU. The CPU section shows the result.
   gather_data_sampling indirect_target_selection l1tf mds mmio_stale_data pti
   reg_file_data_sampling retbleed spec_rstack_overflow spec_store_bypass_disable spectre_bhi
   spectre_v2 spectre_v2_user srbds tsa tsx tsx_async_abort vmscape
-  # Covered by iommu.strict=1 and the default of translated DMA.
+  # Covered by iommu.strict=1 and iommu.passthrough=0. The IOMMU section shows the result.
   intel_iommu iommu
   # Covered by kernel.kptr_restrict=2.
   hash_pointers
   # Different value chosen on purpose.
-  fs.suid_dumpable kernel.io_uring_disabled kernel.perf_event_paranoid kernel.sysrq kernel.yama.ptrace_scope
+  kernel.io_uring_disabled kernel.sysrq kernel.yama.ptrace_scope
+  # The checker wants 3, which only patched kernels have. 2 is the strictest level here.
+  kernel.perf_event_paranoid
+  # The checker wants 0. We use -1, which is stricter.
+  net.ipv6.conf.all.accept_source_route net.ipv6.conf.default.accept_source_route
   # A single kernel error should not take the desktop down.
   kernel.oops_limit kernel.warn_limit
   # Home networks announce their IPv6 routes this way.
   net.ipv6.conf.all.accept_ra net.ipv6.conf.default.accept_ra
 )
+
+# Security options that have to be built into the kernel.
+kernel_options=(
+  SECURITY_LOCKDOWN_LSM SECURITY_YAMA SECURITY_LANDLOCK SECURITY_APPARMOR SECCOMP SECCOMP_FILTER
+  HARDENED_USERCOPY FORTIFY_SOURCE STACKPROTECTOR_STRONG RANDOMIZE_BASE
+  RANDOMIZE_KSTACK_OFFSET_DEFAULT SLAB_FREELIST_RANDOM SLAB_FREELIST_HARDENED STRICT_KERNEL_RWX
+  STRICT_MODULE_RWX MODULE_SIG MODULE_SIG_FORCE IOMMU_DEFAULT_DMA_STRICT
+)
+
+report_kernel_build() {
+  section "Kernel build options"
+  local config option complete=true
+  # Reads compressed and plain files.
+  if ! config=$(gzip -cdf "$1" 2> /dev/null) || [[ $config != *CONFIG_* ]]; then
+    skip "cannot read $1"
+    return
+  fi
+  for option in "${kernel_options[@]}"; do
+    if grep -qx "CONFIG_$option=y" <<< "$config"; then continue; fi
+    case $option in
+      IOMMU_DEFAULT_DMA_STRICT) echo "  off   $option (we set iommu.strict=1 at boot instead)" ;;
+      MODULE_SIG_FORCE) echo "  off   $option (lockdown does this at boot, see kernel-optional.nix)" ;;
+      *) warn "$option is off"; complete=false ;;
+    esac
+  done
+  if $complete; then ok "nothing else is missing"; fi
+}
+
+report_iommu() {
+  section "IOMMU (limits the memory that devices can reach)"
+  local types
+  types=$(cat /sys/kernel/iommu_groups/*/type 2> /dev/null | sort | uniq -c | sed 's/^ *//')
+  if [[ -z $types ]]; then
+    warn "it is off, so a device can read all memory"
+  elif grep -q identity <<< "$types"; then
+    warn "some devices are not limited (identity); for an Intel CPU, see kernel-optional.nix:"
+  else
+    ok "every device is limited"
+  fi
+  if [[ -n $types ]]; then
+    while IFS= read -r line; do echo "        $line"; done <<< "$types"
+  fi
+}
 
 report_kernel() {
   section "Kernel"
@@ -167,7 +222,15 @@ report_full() {
   if nix store verify --all --no-trust 2>&1 | sed '/^checking /d'; then ok "no damaged files"; else warn "damaged files, see above"; fi
 }
 
-if [[ $OSTYPE != darwin* ]]; then report_kernel; fi
+if [[ -n $kernel_config ]]; then
+  report_kernel_build "$kernel_config"
+  exit
+fi
+if [[ $OSTYPE != darwin* ]]; then
+  report_kernel
+  report_kernel_build /proc/config.gz
+  report_iommu
+fi
 report_ports
 if has systemd-analyze; then report_services; fi
 report_startup
