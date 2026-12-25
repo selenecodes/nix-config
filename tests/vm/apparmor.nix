@@ -43,6 +43,9 @@ in {
       copyToRoot = pkgs.pkgsStatic.busybox;
     }}"
 
+    def connect(socket):
+        return f"python3 -c 'import socket; socket.socket(socket.AF_UNIX).connect(\"{socket}\")'"
+
     def as_user(command):
         return f"su - ${username} -c {shlex.quote(command)}"
 
@@ -96,8 +99,13 @@ in {
         machine.succeed(f"docker load --input {image}")
         label = machine.succeed("docker run --rm --network=none busybox:test cat /proc/self/attr/current")
         assert "unconfined" in label, label
-        socket = "python3 -c 'import socket; socket.socket(socket.AF_UNIX).connect(\"/run/docker.sock\")'"
-        machine.succeed(as_user(socket))
-        machine.fail(as_user(f"obsidian {socket}"))
+        machine.succeed(as_user(connect("/run/docker.sock")))
+        machine.fail(as_user(f"obsidian {connect('/run/docker.sock')}"))
+        machine.succeed(as_user(f"slack {connect('/run/docker.sock')}"))
+
+    with subtest("Name lookups through nscd still work"):
+        machine.wait_for_unit("nscd.service")
+        machine.succeed(as_user(f"obsidian {connect('/run/nscd/socket')}"))
+        machine.succeed(as_user(f"slack {connect('/run/nscd/socket')}"))
   '';
 }

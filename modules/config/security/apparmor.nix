@@ -73,10 +73,13 @@ _: {
               then "enforce"
               else "complain";
             profile = ''
-              abi <abi/4.0>,
+              # Older versions do not check connections to sockets.
+              abi <abi/5.0>,
               include <tunables/global>
 
-              profile ${name} ${command} {
+              # Sockets of services with their own view of the filesystem, such as nscd, have an
+              # incomplete path. Without this flag AppArmor blocks them, also in complain mode.
+              profile ${name} ${command} flags=(attach_disconnected) {
                 allow all,
 
                 ${lib.concatMapStringsSep "\n  " (path: "${limit} ${path} rwkl,") privatePaths}
