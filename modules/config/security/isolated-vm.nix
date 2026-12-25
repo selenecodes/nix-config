@@ -40,9 +40,6 @@
     ...
   }: {
     microvm = {
-      # ====================================
-      # Virtual hardware
-      # ====================================
       # A small hypervisor with few emulated devices, so there is less code to attack than in QEMU.
       # See: https://github.com/cloud-hypervisor/cloud-hypervisor
       hypervisor = lib.mkDefault "cloud-hypervisor";
@@ -60,9 +57,6 @@
         }
       ];
 
-      # ====================================
-      # Storage
-      # ====================================
       # The root filesystem is in memory, so everything outside these disks is gone after a restart.
       volumes = [
         # Home folder of the guest. The only thing that survives a restart.
@@ -104,9 +98,6 @@
       options = ["nodev" "nosuid"];
     };
 
-    # ====================================
-    # Kernel
-    # ====================================
     # This is the default NixOS kernel. It comes from the binary cache with its security updates.
     # A smaller kernel of our own would need a long local build for every update.
 
@@ -150,9 +141,6 @@
       "net.core.bpf_jit_harden" = 2;
     };
 
-    # ====================================
-    # Access
-    # ====================================
     users = {
       # Accounts come only from this file. Nobody has a password.
       # See: https://nixos.org/manual/nixos/stable/#sec-user-management
@@ -188,9 +176,6 @@
       };
     };
 
-    # ====================================
-    # Network
-    # ====================================
     networking = {
       # IPv4 only. The host does not route IPv6 for the guest.
       enableIPv6 = false;
@@ -203,9 +188,6 @@
       gateway = [hostAddress];
     };
 
-    # ====================================
-    # Tools
-    # ====================================
     environment.systemPackages = [pkgs.git];
     nix.settings = {
       # Lets a project bring its own tools with `nix develop`.
@@ -278,9 +260,6 @@ in {
                 }
               ];
 
-              # ====================================
-              # Virtual machine
-              # ====================================
               microvm = {
                 # The command creates virtual machines outside this configuration.
                 # See: https://microvm-nix.github.io/microvm.nix/microvm-command.html
@@ -367,17 +346,15 @@ in {
                   requires = ["nftables.service"];
                   after = ["nftables.service"];
                   serviceConfig.ExecStartPost = [
-                    # Nothing on this interface uses IPv6.
+                    # Nothing on this interface uses IPv6. The firewall drops it too, so carry on if this
+                    # fails.
                     # See: https://docs.kernel.org/networking/ip-sysctl.html
-                    "${lib.getExe' pkgs.procps "sysctl"} -w net.ipv6.conf.${name}.disable_ipv6=1"
+                    "-${lib.getExe' pkgs.procps "sysctl"} -w net.ipv6.conf.${name}.disable_ipv6=1"
                     "${ip} address add ${hostAddress}/${toString prefixLength} dev ${name}"
                   ];
                 };
               };
 
-              # ====================================
-              # Network
-              # ====================================
               # The interface gets its address from the service above.
               # See: https://networkmanager.dev/docs/api/latest/NetworkManager.conf.html
               networking.networkmanager.unmanaged = ["interface-name:${name}"];
