@@ -36,6 +36,7 @@ nix-unit --flake ".#tests.$(nix eval --impure --raw --expr builtins.currentSyste
 - `security.nix`: kernel hardening and open ports.
 - `security-impermanence.nix`: the ephemeral root option, its assertions and the kept state. `security-impermanence-vm.nix` and `security-impermanence-install-vm.nix` start virtual machines and are not part of `just test`; [the guide](../docs/security/impermanence.md#tests) has the commands.
 - `security-nix.nix`: who can use the Nix daemon, signatures and build sandboxing.
+- `security-services.nix`: service sandboxes and the offline Basalt container.
 - `structure.nix`: repository layout and shared Caelestia targeting.
 
 Register new groups in `default.nix`. Name test attributes with a `test` prefix.

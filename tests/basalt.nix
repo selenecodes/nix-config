@@ -137,7 +137,7 @@ in {
     };
     expected = {
       ExecStart = "/pkgs/systemd/lib/systemd/systemd-socket-proxyd --exit-idle-time=15min 127.0.0.1:8001";
-      ExecStopPost = "/pkgs/systemd/bin/systemctl stop --no-block docker-basalt.service";
+      ExecStopPost = "+/pkgs/systemd/bin/systemctl stop --no-block docker-basalt.service";
     };
   };
   testManualStartUsesIdleProxyAndStopDisablesListener = {
