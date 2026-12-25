@@ -98,16 +98,9 @@ python-typecheck:
 installer-test:
   bash tests/installer.sh
 
-# Boot small virtual machines to test security; add a name to run one test (slow, x86_64 Linux only)
-test-vm name="all":
-  #!/usr/bin/env bash
-  set -euo pipefail
-  options=()
-  # Without KVM, let Nix run them anyway. QEMU then emulates the CPU, which takes minutes per test.
-  if [[ ! -e /dev/kvm ]]; then
-    options+=(--option system-features "nixos-test benchmark big-parallel uid-range kvm")
-  fi
-  nix build --no-link --print-build-logs "${options[@]}" "{{flake_dir}}#legacyPackages.x86_64-linux.vm-tests.$1"
+# Boot small virtual machines to test security; add a name to run one test (needs x86_64 Linux with KVM)
+vm-test name="all":
+  nix build --no-link --print-build-logs "{{flake_dir}}#legacyPackages.x86_64-linux.vm-tests.$1"
 
 # Run linting, formatting, and all test suites
 verify: check format-check lint test python-lint python-typecheck python-test installer-test

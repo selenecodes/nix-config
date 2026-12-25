@@ -8,8 +8,8 @@ failures. Each test runs independently and reports its own result.
 just test                  # Run evaluation tests for the current OS/architecture
 just python-test           # Run gateway runtime tests with uv.lock
 just verify                # Flake evaluation, formatting, linting, and tests
-just test-vm               # Boot virtual machines to test security (x86_64 Linux only)
-just test-vm ssh           # Run one of those tests
+just vm-test               # Boot virtual machines to test security (x86_64 Linux only)
+just vm-test ssh           # Run one of those tests
 nix flake check            # Run the sandboxed test derivation for this platform
 ```
 
@@ -96,12 +96,13 @@ boot it, using `pkgs.testers.runNixOSTest`, and check what a running system does
 - `kernel.nix`: kernel parameters, sysctls, blocked modules, BPF and user namespaces.
 - `system.nix`: listening ports, file permissions and `sudo`.
 
-They are not part of `just verify` or the flake checks, because they are slow.
-With KVM, Nix runs them at full speed. Without `/dev/kvm`, `just test-vm` lets QEMU emulate the
-CPU, which takes several minutes per test. Your user must then be a trusted Nix user.
+They are not part of `just verify`, the flake checks or CI, because they are slow.
+Nix needs `/dev/kvm` for them. A trusted Nix user can also run them without it, by adding
+`--option system-features "nixos-test benchmark big-parallel uid-range kvm"` to `nix build`.
+QEMU then emulates the CPU, which takes 5 to 20 minutes per test.
 
 To add a test, put a file in `tests/vm/`. Every `.nix` file there is registered
-under its own name, so `tests/vm/apparmor.nix` runs with `just test-vm apparmor`.
+under its own name, so `tests/vm/apparmor.nix` runs with `just vm-test apparmor`.
 New files must be added to Git first. A file returns the test itself, without
 calling `runNixOSTest`:
 

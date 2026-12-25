@@ -89,7 +89,7 @@ in {
           '';
       };
     # Tests that boot virtual machines. They are not in `checks`, because they are too
-    # slow for `just verify`. Run them with `just test-vm`.
+    # slow for `just verify`. Run them with `just vm-test`.
     legacyPackages = lib.optionalAttrs (system == "x86_64-linux") {
       vm-tests = import ../../tests/vm {
         inherit lib pkgs;

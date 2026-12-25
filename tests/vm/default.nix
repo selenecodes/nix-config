@@ -1,6 +1,6 @@
 # Security tests that boot a small virtual machine with the real modules of a host.
 # Every other .nix file in this directory is one test, named after the file.
-# Run them with `just test-vm [name]`. See ../README.md for how to add one.
+# Run them with `just vm-test [name]`. See ../README.md for how to add one.
 {
   lib,
   pkgs,

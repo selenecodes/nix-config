@@ -233,21 +233,11 @@ _: {
               # The same for new interfaces.
               # See: https://docs.kernel.org/networking/ip-sysctl.html
               "net.ipv6.conf.default.accept_redirects" = 0;
-              # The same for interfaces that already exist when these settings are applied. For IPv6
-              # the kernel only looks at the interface's own value, never at `all`.
-              # See: https://www.freedesktop.org/software/systemd/man/latest/sysctl.d.html
-              "net.ipv6.conf.*.accept_redirects" = 0;
             };
 
             # Stops editing the kernel command line from the boot menu.
             loader.systemd-boot.editor = false;
           };
-
-          # Forget which modules ksmbd wants loaded first, because modprobe ignores the `install`
-          # line of a module that has such a list. This needs its own file: modprobe uses the first
-          # list it finds, and the kernel's own modules.softdep sorts before nixos.conf.
-          # See: https://github.com/kmod-project/kmod/blob/v31/libkmod/libkmod-module.c#L1206
-          environment.etc."modprobe.d/ksmbd.conf".text = "softdep ksmbd pre:\n";
 
           # Blocks kexec and hibernation. This host only suspends.
           security.protectKernelImage = true;
