@@ -4,8 +4,8 @@
 [OpenShell](https://github.com/ai-openshell/openshell) manages. It is off by default. The normal
 `claude`, `codex` and `opencode` commands stay as they are.
 
-No VM has been started with this setup yet: the machine that built it has no KVM. Do the
-[first test](#first-test) before you rely on it.
+No agent has run in it yet: the machine that built it has no KVM, and with slow emulation the VM
+crashed while starting. Do the [first test](#first-test) before you rely on it.
 
 ## What it protects
 
@@ -34,8 +34,8 @@ Add this to the host's configuration and rebuild:
 myConfig.agentSandbox.enable = true;
 ```
 
-The first build compiles the gateway and a guest kernel. That took about 40 minutes on four slow
-cores. `cores`, `memory` and `diskSize` set the size of each VM.
+The first build compiles the gateway and a guest kernel. The gateway alone took 23 minutes on four
+slow cores. `cores`, `memory` and `diskSize` set the size of each VM.
 
 It uses `/dev/kvm`, which systemd already opens to every local user, so no group changes.
 
