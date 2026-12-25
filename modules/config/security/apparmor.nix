@@ -28,18 +28,14 @@ _: {
           };
 
           privatePaths = [
-            # ====================================
             # Keys and password stores
-            # ====================================
             "@{HOME}/.ssh/{,**}"
             "@{HOME}/.gnupg/{,**}"
             "@{HOME}/.config/sops/{,**}"
             "@{HOME}/.local/share/keyrings/{,**}"
             "@{run}/secrets{,.d}/{,**}"
 
-            # ====================================
             # Sign-ins of command-line tools
-            # ====================================
             "@{HOME}/.aws/{,**}"
             "@{HOME}/.azure/{,**}"
             "@{HOME}/.claude/.credentials.json"
@@ -53,9 +49,7 @@ _: {
             "@{HOME}/.terraform.d/{,**}"
             "@{run}/user/*/containers/auth.json"
 
-            # ====================================
             # Sockets that use keys or start containers
-            # ====================================
             "@{HOME}/.1password/agent.sock"
             "@{run}/user/*/gcr/ssh"
             "@{run}/user/*/gnupg/{,**}"
