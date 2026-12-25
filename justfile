@@ -2,14 +2,14 @@ flake_dir := justfile_directory()
 set positional-arguments
 
 # Switch darwin configuration (shows the diff and asks before activating)
-build-darwin device:
+darwin-build device:
   #!/usr/bin/env bash
   set -euo pipefail
   [[ "$1" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "invalid device name" >&2; exit 2; }
   nh darwin switch "{{flake_dir}}" --hostname "$1" --ask
 
 # Switch nixos configuration (shows the diff and asks before activating)
-build-nixos device:
+nixos-build device:
   #!/usr/bin/env bash
   set -euo pipefail
   [[ "$1" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "invalid device name" >&2; exit 2; }
@@ -20,9 +20,9 @@ build device:
   #!/usr/bin/env bash
   set -euo pipefail
   if [[ "$OSTYPE" == "darwin"* ]]; then
-    just build-darwin "$1"
+    just darwin-build "$1"
   else
-    just build-nixos "$1"
+    just nixos-build "$1"
   fi
 
 # Build and show the diff without activating
@@ -80,33 +80,33 @@ format-check:
 # Lint Nix files (structural + dead code)
 lint:
   statix check {{flake_dir}}
-  deadnix {{flake_dir}}
+  deadnix --fail {{flake_dir}}
 
 # Run runtime tests with the locked development dependencies
-test-python:
+python-test:
   uv run --locked pytest
 
 # Check Python formatting, lint and source security with the locked Ruff
-lint-python:
+python-lint:
   uv run --locked ruff check docker/stacks/bifrost tests/python
   uv run --locked ruff format --check docker/stacks/bifrost tests/python
 
 # Type-check the Python scripts and tests
-typecheck-python:
+python-typecheck:
   uv run --locked pyrefly check
 
-test-installer:
+installer-test:
   bash tests/installer.sh
 
 # Run linting, formatting, and all test suites
-verify: check format-check lint test lint-python typecheck-python test-python test-installer
+verify: check format-check lint test python-lint python-typecheck python-test installer-test
 
 # Print the security state of this host; add --full for vulnerabilities and store damage (slow)
 security-report *flags:
   bash scripts/security-report.sh "$@"
 
 # Install the Git hooks
-install-hooks:
+hooks-install:
   git -C {{flake_dir}} config core.hooksPath .githooks
 
 # Clean up old generations (same policy as the weekly timer; asks first)
