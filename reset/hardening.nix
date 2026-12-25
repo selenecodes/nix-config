@@ -89,7 +89,7 @@
   virtualisation.oci-containers.containers = lib.mkForce {};
   networking.firewall.extraInputRules = lib.mkForce "";
   virtualisation.docker.enable = lib.mkForce false;
-  environment.systemPackages = [pkgs.lynis pkgs.kernel-hardening-checker pkgs.restic pkgs.mkpasswd];
+  environment.systemPackages = [pkgs.lynis pkgs.kernel-hardening-checker pkgs.mkpasswd];
   home-manager.users.selene.programs.zen-browser.profiles.personal.settings = {
     "privacy.trackingprotection.enabled" = true;
     "privacy.trackingprotection.fingerprinting.enabled" = true;

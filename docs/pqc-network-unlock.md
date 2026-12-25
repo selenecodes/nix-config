@@ -5,8 +5,8 @@
 existing Docker server and NixOS early-boot design without introducing a
 key escrow service. If post-quantum protection is required now, keep the
 independent console passphrase and defer unattended enrollment until the
-hybrid path passes the tests below. This is a research note. The current
-[migration](../migration/README.md) still uses classical Tang.
+hybrid path passes the tests below. This is a research note. The [fresh install](../reset/README.md)
+uses manual unlock only.
 
 ## What changed upstream
 
@@ -17,7 +17,7 @@ combines ECMR and ML-KEM-768 by default and uses a separate KEM recovery
 channel. This is a hybrid key exchange. The [server design](https://github.com/latchset/tang/pull/165)
 still signs advertisements with its signing key. Do not assume post-quantum
 authentication, client identity checks or protection from someone who can
-reach Tang with the disk. Retain the [LAN restrictions](../migration/README.md#stage-tang-on-unraid).
+reach Tang with the disk. Restrict Tang to trusted LAN clients.
 
 | Component | gayming lock | Release to evaluate |
 | --- | --- | --- |
@@ -37,8 +37,8 @@ nix eval --offline --impure --json --expr '
 
 ## Acceptance tests before deployment
 
-1. Build the [Docker image](../migration/tang-image.nix), recovery media and
-   [initrd](../migration/unlock.nix) against a consistent package set.
+1. Build the Tang Docker image, recovery media and
+   NixOS initrd against a consistent package set.
    The [pinned askpass module](https://github.com/NixOS/nixpkgs/blob/478c8314389ef60a6286b825d8ab363ab62f73bd/nixos/modules/system/boot/clevis-luks-askpass.nix)
    includes the configured Clevis package and separately includes
    `pkgs.jose`. Its `useTang` flag orders startup after networking. It does
@@ -48,7 +48,7 @@ nix eval --offline --impure --json --expr '
    hybrid recovery. [Tang can build without KEM support](https://github.com/latchset/tang/pull/165)
    and still serve classical requests. Verify persistence of the EC and KEM
    keys across container recreation and an Unraid restart.
-3. Extend the [two-VM rehearsal](../migration/test.nix) on disposable LUKS2
+3. Run a two-VM rehearsal on disposable LUKS2
    media. Verify the trusted server identity out of band and require an
    incorrect identity to fail enrollment. Confirm the token names
    `tang-pqc`. Boot with only that automatic slot plus a tested manual

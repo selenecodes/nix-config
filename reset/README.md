@@ -1,69 +1,23 @@
 # Fresh encrypted install for gayming
 
 **This reset permanently removes every partition on the selected NVMe.**
-It does not preserve the previous home, restore backups automatically or
-sanitize remapped SSD cells. For an in-place ext4 conversion, use the
-[separate migration](../migration/README.md). The normal flake still
-describes the existing machine. Only the installer's staged copy replaces
+Keep the gayming SOPS age identity on separate media before erasing the
+drive. The reset discards the old home and does not sanitize remapped SSD
+cells. Only the installer's staged copy replaces
 `modules/hosts/gayming/hardware-configuration.nix`.
 
-## Decide what to keep before erasing anything
+## What survives reboots after installation
 
-[home.nix](home.nix) defines the reboot allowlist and the default backup.
-It includes the XDG personal folders, Projects, nix-config, certs, SSH,
-GnuPG, GNOME keyrings, Steam, Unity game data, Lutris, the Zen personal
-profile, Chrome and Firefox. Other home paths are disposable.
+[home.nix](home.nix) keeps the XDG personal folders, Projects, nix-config,
+certs, SSH, GnuPG, GNOME keyrings, Steam, Unity game data, Lutris, the Zen
+personal profile, Chrome and Firefox. Other home paths are disposable.
 
-**Close Steam, games, browsers, editors, Signal and AI clients before
-backing up.** Use a text console after logging out of the graphical session
-if possible. The backup contains sensitive session tokens, history, keys
-and potentially private conversations. Keep both the encrypted repository
-and any plaintext test restores private. Use an encrypted filesystem for
-the restore target.
-
-- Steam's native library includes manifests, userdata, Workshop, game
-  installs and complete Proton prefixes. HoYoPlay lives inside a prefix.
-  The shader cache persists but is excluded from Restic. Check for other
-  libraries and game-specific save locations before wiping. The helper
-  also archives ~/.steam/registry.vdf in pre-wipe mode. Steam recreates
-  the runtime links and pipes.
-- Browser profiles contain far more than tabs. Restore the profiles and
-  keyrings together with all browsers and the desktop keyring stopped.
-  The old keyring password may still be needed after changing your login
-  password. Home Manager recreates Zen's profiles.ini and user.js. Session
-  recovery and site authentication can expire independently. Test MFA and
-  account recovery without relying on existing browser logins.
-- `--before-wipe` additionally archives selected Signal, editor, AI chat,
-  skills and peripheral data listed in [backup-home.sh](backup-home.sh).
-  This is a recovery archive. It does not promise a supported Signal
-  transfer or make these apps persistent. Review before restoring.
-- Check 1Password recovery material, MFA codes, custom model weights,
-  local container volumes, unlisted projects and client certificates.
-  Model caches, cloud credentials, shell history and 1Password's database
-  are outside the helper. Review SSH and GPG config before restoring.
-
-If you need anything from the old installation, verify a restore first. Always keep an offline
-copy of the gayming age identity (currently ~/.config/sops/age/keys.txt).
-The following **additional** selective backup runs as selene. Mount an
-external drive at /media/backup first and check the device with findmnt.
-Store the repository password somewhere independent.
-
-```sh
-nix shell nixpkgs#restic
-mountpoint /media/backup
-# Once for a new repository only
-restic -r /media/backup/gayming init
-bash reset/backup-home.sh /media/backup/gayming --before-wipe
-restic -r /media/backup/gayming restore latest --target /media/backup/restore-test
-```
-
-A full test restore can require hundreds of GiB beyond the repository
-itself. For a smaller rehearsal, use Restic's --include to select sample
-files from the snapshot. Check representative files against the originals. The helper verifies
-repository data, not the physical independence of the drive or completeness
-of the selection. It skips absent directories and excludes the age identity,
-system credentials and all unlisted paths. No recurring backup is scheduled.
-Disconnect backup disks before partitioning. Carry the age file separately.
+- Steam's default library keeps installed games, Workshop content, userdata,
+  shader caches and Proton prefixes. Games that save outside these paths
+  need their own entry in the list.
+- Browser profiles and keyrings keep cookies, site storage and session
+  history. Sign in again after the fresh install. Sites can expire logins
+  independently of browser session recovery.
 
 ## Rehearse and install
 
@@ -122,11 +76,7 @@ mountpoint /media/recovery && cryptsetup luksHeaderBackup /dev/disk/by-partlabel
 Verify console login, sudo, `nvidia-smi`, `findmnt /`, `findmnt /tmp`,
 `systemctl --failed`, `aa-status`, `chronyc authdata`, `resolvectl status`
 and `sudo auditctl -l`. Confirm a test file in Documents survives and
-a loose test file under home vanishes on the next reboot. Restore personal
-data from a staging directory into the selected paths as selene. Copy
-the contents into the mounted directories without replacing the mountpoints.
-Do not restore a whole old home or overwrite Home Manager symlinks. Keep the backup
-until all unique data is accounted for.
+a loose test file under home vanishes on the next reboot.
 
 The authoritative installed copy is /etc/nixos/nix-config (root-owned).
 Use `sudo nixos-rebuild boot --flake path:/etc/nixos/nix-config#gayming`.
