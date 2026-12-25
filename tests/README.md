@@ -34,11 +34,8 @@ nix-unit --flake ".#tests.$(nix eval --impure --raw --expr builtins.currentSyste
 - `configurations.nix`: output-name uniqueness, host evaluation, Docker, and Zsh.
 - `displaylink.nix`: the laptop's DisplayLink service and kernel-package pairing.
 - `security.nix`: kernel hardening and open ports.
-<<<<<<< HEAD
 - `security-integrity.nix`: file and store checks, and optional auditing.
-=======
 - `security-nix.nix`: who can use the Nix daemon, signatures and build sandboxing.
->>>>>>> origin/main
 - `structure.nix`: repository layout and shared Caelestia targeting.
 
 Register new groups in `default.nix`. Name test attributes with a `test` prefix.
