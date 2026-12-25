@@ -347,6 +347,23 @@
         "type": "github"
       }
     },
+    "openshell-kernels": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797269044,
+        "narHash": "sha256-2dcdqVxS3NMDZhGd4P6mdhXwM9rSQfzG3yMJtnpb3c4=",
+        "owner": "ai-openshell",
+        "repo": "sandbox-kernels",
+        "rev": "181f28ef80712ecf1a4da8a69314ae5852a758f8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ai-openshell",
+        "repo": "sandbox-kernels",
+        "rev": "181f28ef80712ecf1a4da8a69314ae5852a758f8",
+        "type": "github"
+      }
+    },
     "quickshell": {
       "inputs": {
         "nixpkgs": [
@@ -382,6 +399,7 @@
         "nixpkgs": "nixpkgs_2",
         "nixpkgs-stable": "nixpkgs-stable",
         "opencode": "opencode",
+        "openshell-kernels": "openshell-kernels",
         "skillshare": "skillshare",
         "sops-nix": "sops-nix",
         "sweet-theme": "sweet-theme",

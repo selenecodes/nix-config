@@ -59,6 +59,9 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Guest kernel for the agent sandbox, at the commit that its OpenShell version locks.
+    openshell-kernels.url = "github:ai-openshell/sandbox-kernels/181f28ef80712ecf1a4da8a69314ae5852a758f8";
+    openshell-kernels.flake = false;
     nix-index-database = {
       url = "github:nix-community/nix-index-database";
       inputs.nixpkgs.follows = "nixpkgs";
