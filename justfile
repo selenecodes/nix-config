@@ -106,8 +106,8 @@ security-report *flags:
   bash scripts/security-report.sh "$@"
 
 # Print USBGuard rules for the connected USB devices; add --hash-only for rules without serial numbers
-usb-rules *flags:
-  bash scripts/usb-rules.sh "$@"
+usbguard-rules *flags:
+  bash scripts/usbguard-rules.sh "$@"
 
 # Install the Git hooks
 hooks-install:

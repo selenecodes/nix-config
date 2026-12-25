@@ -43,7 +43,7 @@ _: {
               default = "";
               example = ''allow hash "jEP/6WzviqdJ5VSeTUY8PatCNBKeaREvo2OqdplND/o="'';
               description = ''
-                The allowed devices, from `just usb-rules --hash-only`. This repository is public, so
+                The allowed devices, from `just usbguard-rules --hash-only`. This repository is public, so
                 never put serial numbers here. Use `rulesFile` for the full rules.
               '';
             };
@@ -60,7 +60,7 @@ _: {
               {
                 # Without rules every device that is plugged in later would be blocked, keyboards too.
                 assertion = cfg.rulesFile != null || lib.any (line: builtins.match "[[:space:]]*allow[[:space:]].*" line != null) (lib.splitString "\n" cfg.rules);
-                message = "myConfig.security.usbguard needs the devices of this host in `rules` or `rulesFile`. Create them with `just usb-rules`.";
+                message = "myConfig.security.usbguard needs the devices of this host in `rules` or `rulesFile`. Create them with `just usbguard-rules`.";
               }
               {
                 assertion = cfg.rulesFile == null || cfg.rules == "";
@@ -68,16 +68,13 @@ _: {
               }
               {
                 assertion = lib.length (builtins.split ''serial ("[^"]|[a-z-]* ?[{])'' cfg.rules) == 1;
-                message = "myConfig.security.usbguard.rules contains a serial number, and this repository is public. Use `just usb-rules --hash-only`, or `rulesFile`.";
+                message = "myConfig.security.usbguard.rules contains a serial number, and this repository is public. Use `just usbguard-rules --hash-only`, or `rulesFile`.";
               }
             ];
 
             services.usbguard = {
               enable = true;
 
-              # ====================================
-              # Policy
-              # ====================================
               # The only list of allowed devices. The daemon cannot change it: it is in the Nix
               # store, or a secret that the service sees as read-only.
               # See: https://github.com/USBGuard/usbguard/blob/main/doc/man/usbguard-rules.conf.5.adoc
@@ -95,9 +92,6 @@ _: {
               # See: https://github.com/USBGuard/usbguard/blob/main/doc/man/usbguard-daemon.conf.5.adoc
               presentDevicePolicy = "keep";
 
-              # ====================================
-              # Who can control the daemon
-              # ====================================
               # Only root can allow a device. Otherwise any program that runs as the desktop user
               # could do it. The user can still see devices, see preStart below.
               # See: https://github.com/USBGuard/usbguard/blob/main/doc/man/usbguard-daemon.conf.5.adoc

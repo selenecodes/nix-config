@@ -62,7 +62,7 @@ def _run(
     )
     fake.chmod(0o700)
     return subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true]
-        [BASH, str(ROOT / "scripts/usb-rules.sh"), *flags],
+        [BASH, str(ROOT / "scripts/usbguard-rules.sh"), *flags],
         env={"PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"},
         capture_output=True,
         check=False,

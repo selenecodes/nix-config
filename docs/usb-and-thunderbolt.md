@@ -10,23 +10,23 @@ because the list has to come from the real devices.
 1. Connect every USB device you use on that host: keyboard, mouse, receivers, Bluetooth adapter,
    docks with everything on them, and both YubiKeys. One run only sees what is connected then, so run
    it again for the rest and add the new lines.
-2. Run `just usb-rules` and read the result. Remove what you do not recognise.
+2. Run `just usbguard-rules` and read the result. Remove what you do not recognise.
 3. Store the rules. This repository is public, and the full rules contain serial numbers.
 
    **In sops (recommended).** `.sops.yaml` already has a rule for these files:
 
    ```sh
-   host=rwslaptop # or gayming
-   just usb-rules | nix run nixpkgs#sops -- encrypt --filename-override "secrets/usbguard-$host.rules" /dev/stdin > "secrets/usbguard-$host.rules"
-   nix run nixpkgs#sops -- "secrets/usbguard-$host.rules" # read or change it
-   git add "secrets/usbguard-$host.rules"
+   file=secrets/usbguard-rwslaptop.json # or usbguard-gayming.json
+   just usbguard-rules | nix run nixpkgs#sops -- encrypt --input-type binary --output-type json --filename-override "$file" /dev/stdin > "$file"
+   nix run nixpkgs#sops -- edit --input-type binary --output-type binary "$file" # read or change it
+   git add "$file"
    ```
 
    Then in the host's `default.nix` (add `config` to its arguments):
 
    ```nix
    sops.secrets.usbguard-rules = {
-     sopsFile = ../../../secrets/usbguard-rwslaptop.rules;
+     sopsFile = ../../../secrets/usbguard-rwslaptop.json;
      format = "binary";
      restartUnits = ["usbguard.service"];
    };
@@ -36,7 +36,7 @@ because the list has to come from the real devices.
    };
    ```
 
-   **In the repository, as hashes.** `just usb-rules --hash-only` prints rules without names or serial
+   **In the repository, as hashes.** `just usbguard-rules --hash-only` prints rules without names or serial
    numbers. Put them in `myConfig.security.usbguard.rules`. The hash is made from the serial number
    too, without a secret key. Someone who knows the model and how its serial numbers look could try
    them all. A hash also shows whether two hosts use the same device.

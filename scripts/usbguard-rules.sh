@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Print USBGuard rules for the USB devices that are connected now. Only reads.
-# Run it with `just usb-rules`. Rules go to stdout, everything else to stderr.
+# Run it with `just usbguard-rules`. Rules go to stdout, everything else to stderr.
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -8,7 +8,7 @@ hash_only=false
 case "${1:-}" in
   "") ;;
   --hash-only) hash_only=true ;;
-  *) echo "usage: usb-rules [--hash-only]" >&2; exit 2 ;;
+  *) echo "usage: usbguard-rules [--hash-only]" >&2; exit 2 ;;
 esac
 [[ $OSTYPE == linux* ]] || { echo "USBGuard only runs on Linux" >&2; exit 2; }
 
@@ -29,7 +29,7 @@ NOTE
 else
   cat >&2 << 'NOTE'
 WARNING: these rules contain serial numbers, and this repository is PUBLIC. Do not commit them.
-Encrypt them with sops, or use `just usb-rules --hash-only`. See docs/usb-and-thunderbolt.md.
+Encrypt them with sops, or use `just usbguard-rules --hash-only`. See docs/usb-and-thunderbolt.md.
 
 NOTE
 fi
