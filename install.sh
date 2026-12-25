@@ -30,7 +30,12 @@ SOURCE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 # Everything private stays in memory and is removed at the end.
 STAGING=$(mktemp -d /run/nixos-installer.XXXXXX)
-trap 'rm -rf -- "$STAGING"' EXIT
+KEYS_MOUNT=/run/nixos-installer-keys
+cleanup() {
+  rm -rf -- "$STAGING"
+  if mountpoint -q "$KEYS_MOUNT"; then umount "$KEYS_MOUNT"; fi
+}
+trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
@@ -67,9 +72,9 @@ fi
 if [[ $KEYS != /* ]]; then
   [[ $KEYS =~ ^[[:alnum:]_-]+$ ]] || die "enter a partition from the list or a folder that starts with /"
   # Read-only, so nothing on it can change.
-  mkdir -p /run/nixos-installer-keys
-  mount -o ro "/dev/$KEYS" /run/nixos-installer-keys
-  KEYS=/run/nixos-installer-keys
+  mkdir -p "$KEYS_MOUNT"
+  mount -o ro "/dev/$KEYS" "$KEYS_MOUNT"
+  KEYS=$KEYS_MOUNT
 fi
 
 AGE_KEY="$KEYS/$HOST.txt"
@@ -192,7 +197,11 @@ check_disk
 
 echo "Now choose the passphrase for the disk. You type it at every boot."
 echo "If you lose it, nobody can get your files back."
-disko --mode destroy,format,mount --yes-wipe-all-disks --argstr device "$DISK" "$REPO/lib/disks/ephemeral-root.nix"
+# disko stops without a message when the two passphrases are different.
+until disko --mode destroy,format,mount --yes-wipe-all-disks --argstr device "$DISK" "$REPO/lib/disks/ephemeral-root.nix"; do
+  warn "the disk is not ready. Usually the two passphrases were not the same. Otherwise, the error is above."
+  confirm "Try again?" || die "not finished. The disk is erased, so start this script again"
+done
 for path in /mnt /mnt/boot /mnt/home /mnt/nix /mnt/persist; do
   mountpoint -q "$path" || die "$path is not mounted. The disk was erased, so start this script again"
 done
