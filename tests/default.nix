@@ -15,6 +15,7 @@
 }
 // lib.optionalAttrs (evaluationSystem == null || self.nixosConfigurations.rwslaptop.pkgs.stdenv.hostPlatform.system == evaluationSystem) {
   displaylink = import ./displaylink.nix {inherit self;};
+  securityAppSandbox = import ./security-app-sandbox.nix {inherit lib self;};
 }
 // lib.optionalAttrs (evaluationSystem == null || self.nixosConfigurations.gayming.pkgs.stdenv.hostPlatform.system == evaluationSystem) {
   security = import ./security.nix {inherit lib self;};
