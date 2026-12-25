@@ -68,7 +68,7 @@
     ProtectHostname = true;
 
     # ====================================
-    # System calls
+    # System calls and sockets
     # ====================================
     # Do not ask for realtime scheduling, which can freeze the system.
     # See: https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#RestrictRealtime=
@@ -86,9 +86,6 @@
     # See: https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#SystemCallErrorNumber=
     SystemCallErrorNumber = "EPERM";
 
-    # ====================================
-    # Network
-    # ====================================
     # Only local sockets. Services that use the network name the types they need.
     # See: https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#RestrictAddressFamilies=
     RestrictAddressFamilies = ["AF_UNIX"];
@@ -188,9 +185,6 @@ in {
               };
           };
 
-          # ====================================
-          # Basalt container
-          # ====================================
           # Upstream recommends the first four settings.
           # See: https://github.com/jesdga95/basalt/blob/c76e53e79a4825f6ff9373613e1b87b1bb42e6e5/docs/platforms.md#container-image
           virtualisation.oci-containers.containers.basalt = {

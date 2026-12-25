@@ -1,0 +1,134 @@
+# The same checks as `just verify` and the Git hooks, for every pull request and main.
+#
+# Tools come from the nixpkgs pinned in flake.lock, so the only third-party code outside
+# that pin is the two actions below. They are pinned by commit and Renovate updates them.
+# Known vulnerabilities are not scanned here: that needs the built hosts, which are too
+# large for a runner, and the result would be public. Use `just security-report --full`.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its older run. A run on main is not cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  nix-lint:
+    name: Nix · Quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Alejandra, statix and deadnix
+        run: |
+          nix shell --inputs-from . nixpkgs#{just,alejandra,statix,deadnix} \
+            --command just format-check lint
+
+  # Each system evaluates its own hosts, because the themes are built during evaluation.
+  # macOS runners are scarce, so both recipes share one there. `test` goes first: it builds
+  # studio's themes, which `check` needs but cannot build itself because of --no-build.
+  nix:
+    name: Nix · ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            recipes: check
+            label: Check (Linux)
+          - os: ubuntu-latest
+            recipes: test
+            label: Tests (Linux)
+          - os: macos-15
+            recipes: test check
+            label: Tests & Check (macOS)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Run just ${{ matrix.recipes }}
+        env:
+          RECIPES: ${{ matrix.recipes }}
+        run: |
+          read -ra recipes <<< "$RECIPES"
+          nix shell --inputs-from . nixpkgs#just --command just "${recipes[@]}"
+
+  python:
+    name: Python · ${{ matrix.tool }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - tool: Ruff
+            recipe: python-lint
+          - tool: Pyrefly
+            recipe: python-typecheck
+          - tool: Pytest
+            recipe: python-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Run ${{ matrix.tool }}
+        env:
+          RECIPE: ${{ matrix.recipe }}
+        run: |
+          nix shell --inputs-from . nixpkgs#{just,uv} \
+            --command just "$RECIPE"
+
+  scripts:
+    name: Shell & CI
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: ShellCheck
+        run: |
+          git ls-files -z '*.sh' .githooks |
+            nix shell --inputs-from . nixpkgs#shellcheck --command xargs -0 shellcheck
+      - name: Check the workflows with actionlint and zizmor
+        run: |
+          nix shell --inputs-from . nixpkgs#{actionlint,shellcheck} --command actionlint
+          nix run --inputs-from . nixpkgs#zizmor -- --offline .github/workflows
+      - name: Installer test
+        run: nix shell --inputs-from . nixpkgs#just --command just installer-test
+
+  secrets:
+    name: Security · Secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Gitleaks reads every commit.
+          fetch-depth: 0
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Every file in secrets/ is encrypted
+        run: bash scripts/check-secrets.sh
+      # Known old findings are listed in .gitleaksignore.
+      - name: No secrets in the Git history
+        run: nix run --inputs-from . nixpkgs#gitleaks -- git --redact --no-banner
