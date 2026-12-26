@@ -77,7 +77,8 @@ testers.runNixOSTest {
   };
 
   testScript = ''
-    check = "/etc/test/check /run/current-system test 2>&1"
+    # Without PATH, because nh starts the check without the usual programs.
+    check = "env -i /etc/test/check /run/current-system test 2>&1"
     kept = [
         "/home/alice/file",
         "/persist/file",

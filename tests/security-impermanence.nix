@@ -9,13 +9,16 @@
   mounts = import ../lib/disks/ephemeral-root-mounts.nix;
   inherit (mounts) fileSystems;
   extend = host: module: (host.extendModules {modules = [module {myConfig.security.impermanence.enable = true;}];}).config;
-  enabled = onHosts (host:
-    extend host {
+  enabled = {
+    # Already installed with this layout, so its real configuration is tested.
+    gayming = hosts.gayming.config;
+    # Still has one ext4 root, so this is what it would be after the move.
+    rwslaptop = extend hosts.rwslaptop {
       fileSystems = lib.mkForce fileSystems;
       boot.initrd.luks.devices = lib.mkForce mounts.boot.initrd.luks.devices;
       inherit (mounts) services;
-    });
-  currentDisks = onHosts (host: extend host {});
+    };
+  };
 
   # One laptop with every mistake, because each extra host takes seconds to evaluate.
   brokenLaptop = extend hosts.rwslaptop {
@@ -49,22 +52,29 @@
   in
     builtins.filter (start: lib.any (lib.hasPrefix "impermanence: ${start}") messages) ["/ must" "/home must" "/nix must" "/persist must" "the password"];
 in {
-  testImpermanenceIsOffByDefault = {
+  testOnlyInstalledHostsUseImpermanence = {
     expr = onHosts (host: {
       inherit (host.config.myConfig.security.impermanence) enable;
-      persisted = host.config.environment.persistence;
+      persisted = lib.attrNames host.config.environment.persistence;
       root = host.config.fileSystems."/".fsType;
     });
-    expected = onHosts (_: {
-      enable = false;
-      persisted = {};
-      root = "ext4";
-    });
+    expected = {
+      gayming = {
+        enable = true;
+        persisted = ["/persist"];
+        root = "tmpfs";
+      };
+      rwslaptop = {
+        enable = false;
+        persisted = [];
+        root = "ext4";
+      };
+    };
   };
-  # The most important test: the option alone must never build on the disks of today.
-  testCurrentDisksRefuseImpermanence = {
-    expr = lib.mapAttrs (_: ownFailures) currentDisks;
-    expected = onHosts (_: ["/ must" "/home must" "/nix must" "/persist must"]);
+  # The most important test: the option alone must never build on a normal root.
+  testNormalRootRefusesImpermanence = {
+    expr = ownFailures (extend hosts.rwslaptop {});
+    expected = ["/ must" "/home must" "/nix must" "/persist must"];
   };
   testMistakesAreRefused = {
     expr = ownFailures brokenLaptop;

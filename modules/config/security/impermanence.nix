@@ -9,6 +9,7 @@
     config,
     lib,
     options,
+    pkgs,
     ...
   }: let
     cfg = config.myConfig.security.impermanence;
@@ -185,6 +186,8 @@
 
       # Nix cannot see what is on the disk, so check that before the switch.
       system.preSwitchChecks.impermanence = ''
+        # nh runs this without grep and find in PATH. A missing find would hide missing files.
+        PATH=${lib.makeBinPath [pkgs.gnugrep pkgs.findutils]}
         password_file=${lib.escapeShellArg (toString user.hashedPasswordFile)}
         # The start of a hash alone is not enough: a copy that was cut off also locks you out.
         if ! grep -qE '^\$[0-9a-z]+\$[^:[:space:]]{20,}$' "$password_file"; then

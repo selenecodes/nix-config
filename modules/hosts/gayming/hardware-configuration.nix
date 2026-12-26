@@ -30,5 +30,6 @@ _: {
     ];
     # / is empty after every boot. See docs/security/impermanence.md.
     myConfig.security.impermanence.enable = true;
+    boot.initrd.luks.devices.cryptroot.crypttabExtraOpts = ["fido2-device=auto"];
   };
 }
