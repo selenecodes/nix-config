@@ -1,22 +1,30 @@
-# Laptop essentials
+# Check the laptop after installation
 
-Add these after the first NixOS boot. Check the installed hardware before enabling hardware-specific services.
+1. Test the brightness, media, battery, lock, and power profile controls in Caelestia.
+2. Check that `fwupd` is enabled.
+3. Run `fwupdmgr get-updates`. Repeat this check before each firmware change.
+4. Run `hyprctl monitors` before you configure the internal display, external displays, or dock.
 
-## Start here
+## Select hardware services
 
-- Verify Caelestia's brightness, media, battery, lock, and power-profile controls on the installed hardware.
-- Enable `fwupd`. Run `fwupdmgr get-updates` after installation and before changing firmware.
+| Condition | Action |
+| --- | --- |
+| You use Thunderbolt devices. | Enable `bolt`. |
+| The fingerprint reader passes the `fprintd-enroll` test. | Keep `fprintd` enabled. |
+| The Intel hardware supports `thermald`. | Enable `thermald`. |
+| The generated configuration or a test shows a hardware problem. | Apply the necessary GPU, Wi-Fi, webcam, audio, or suspend correction. |
 
-## Add after hardware checks
+## Set up work software
 
-- Enable `bolt` only when the laptop uses Thunderbolt devices.
-- Enable `fprintd` only after the fingerprint reader works with `fprintd-enroll`.
-- Enable `thermald` on supported Intel hardware. Do not enable it on an AMD laptop without a reason.
-- Configure the internal display, external displays, and dock after running `hyprctl monitors`.
-- Add GPU, Wi-Fi, webcam, audio codec, and suspend fixes only when the generated hardware configuration or test results require them.
+Register each vendor archive in the Nix store before you rebuild with that feature enabled.
+Use the applicable procedure to change [the laptop configuration](default.nix).
 
-## Proprietary work software
+| Procedure | Setting |
+| --- | --- |
+| [Citrix Workspace](../../../NIXOS_INSTALLATION.md#citrix-workspace) | `myConfig.citrix.enable` |
+| [DisplayLink](../../../NIXOS_INSTALLATION.md#displaylink) | `myConfig.displaylink.enable` |
 
-`rwslaptop` enables Citrix Workspace and DisplayLink (`myConfig.citrix.enable` and `myConfig.displaylink.enable` in [`default.nix`](default.nix)). Their Linux packages require vendor archives, so the build fails until you register each archive as described in [`NIXOS_INSTALLATION.md`](../../../NIXOS_INSTALLATION.md).
-
-Test DisplayLink with the actual dock after enabling it. `rwslaptop` then starts `dlm` at boot, loads the `evdi` module through the NixOS DisplayLink module, and enables the `displaylink` and `modesetting` drivers. Add render-device overrides only when testing shows they are necessary.
+Test DisplayLink with your dock.
+At boot, the laptop starts `dlm` and loads the `evdi` kernel module.
+The configuration enables the `displaylink` and `modesetting` drivers.
+Use a render device override only if the dock test shows a need.

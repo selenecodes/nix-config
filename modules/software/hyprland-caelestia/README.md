@@ -1,19 +1,44 @@
-# Hyprland and Caelestia
+# Configure Hyprland and Caelestia
 
-This stack targets the NixOS outputs `gayming` and `rwslaptop`. Every stack unit must use the `hyprlandCaelestia` helper from `default.nix`; do not add a separate target list to a child module.
+Use the `hyprlandCaelestia` helper from `default.nix` in each child module.
+This helper selects `gayming` and `rwslaptop` for all modules in this directory.
 
-`hyprland.nix` enables Hyprland and UWSM. `greetd.nix` owns the tuigreet session and its Gnome Keyring PAM hook. `portals.nix` selects the Hyprland and GTK portal backends. `caelestia.nix` owns the shell, desktop applications, and session services. `theme.nix` owns generated-color settings, the upstream dots, the cursor, wallpaper seed, and the initialization service.
+| File | Settings |
+| --- | --- |
+| `hyprland.nix` | Hyprland and UWSM |
+| `greetd.nix` | The tuigreet session and the GNOME Keyring PAM hook |
+| `portals.nix` | Hyprland and GTK desktop portals |
+| `caelestia.nix` | Shell, desktop applications, and session services |
+| `theme.nix` | Generated colours, upstream dotfiles, cursor, initial wallpaper, and setup service |
 
-The integrations require the final enable option from their base feature. `integrations/neovim.nix` requires `programs.neovim.enable`, and `integrations/zsh.nix` requires `programs.zsh.enable`. Caelestia launches Zed via `zeditor`, but does not manage its theme.
+## Check the dependencies
 
-The stack depends on the `caelestia-shell`, `caelestia-dots`, and `sweet-theme` flake inputs. `desktop/base.nix` provides generic desktop services, so it is not a dependency of this stack. Caelestia writes generated colors below `~/.config/hypr/scheme/` and application theme files; Home Manager does not own those generated files.
+The Neovim integration requires `programs.neovim.enable`.
+The Zsh integration requires `programs.zsh.enable`.
+Each integration checks the final value of its option.
+Caelestia starts Zed with `zeditor`. Configure the Zed theme separately.
 
-## Recursive import dependency
+The required flake inputs are `caelestia-shell`, `caelestia-dots`, and `sweet-theme`.
+The file `desktop/base.nix` supplies general desktop services independently.
+Caelestia writes the application theme files and generates colours under `~/.config/hypr/scheme/`.
 
-`flake.nix` uses `import-tree` to import every Nix module below `modules/`. This behavior imports `default.nix` beside the stack units. `default.nix` adds `hyprlandCaelestia` to `_module.args`, and each stack unit consumes that argument.
+## Change how the modules load
 
-The `.interconnected` marker records that these files form one module boundary. Moving one stack unit outside this directory does not preserve that boundary, even though `import-tree` can still discover the file.
+In `flake.nix`, `import-tree` finds each Nix module under `modules/`.
+This includes `default.nix` and each child module.
+The file `default.nix` adds the shared helper to `_module.args`.
 
-To remove the recursive import dependency, replace this directory with one aggregate module. The aggregate module must import every stack unit explicitly and supply their shared targets. Update the root importer so that only the aggregate module enters the module graph. Otherwise, `import-tree` will continue to discover each child independently. Keep the aggregate module and all stack units in one removal boundary.
+To replace recursive imports with one module, use these steps.
 
-Remove this directory only after removing the Caelestia inputs and all host-specific `caelestia/hypr-user.lua` additions. Existing VS Code extension data remains untouched by this configuration.
+1. Create a parent module that imports each child module explicitly.
+2. Specify the shared targets in the parent module.
+3. Configure the root importer to load only the parent module from this directory.
+4. Keep the parent, the children, and the `.interconnected` marker together.
+
+## Remove the desktop configuration
+
+1. Remove the Caelestia flake inputs.
+2. Remove the `caelestia/hypr-user.lua` additions for each host.
+3. Remove this directory.
+
+The procedure preserves existing VS Code extension data.

@@ -1,40 +1,52 @@
 # nix-config
 
-NixOS, nix-darwin and Home Manager configuration for three hosts, built from one
-flake. Each file under `modules/` adds features to hosts by name; see
-[`modules/framework`](modules/framework/README.md).
+Use this repository to install, update, or test the configuration of three computers.
+One Nix flake supplies all three configurations.
 
-| Host | System | Notes |
+| Host name | Computer | Setup guide |
 | --- | --- | --- |
-| `gayming` | NixOS desktop | [README](modules/hosts/gayming/README.md) |
-| `rwslaptop` | NixOS work laptop | [README](modules/hosts/work-laptop/README.md) |
-| `studio` | nix-darwin (Mac Studio) | |
+| `gayming` | NixOS gaming desktop | [Desktop](modules/hosts/gayming/README.md) |
+| `rwslaptop` | NixOS work laptop | [Laptop](modules/hosts/work-laptop/README.md) |
+| `studio` | Mac Studio with nix-darwin | [Mac Studio](#install-nix-darwin-on-studio) |
 
-## Install
+## Install NixOS
 
-- NixOS hosts: follow the [NixOS installation guide](NIXOS_INSTALLATION.md).
-- `studio`: install [Nix](https://nixos.org/download/), clone this repository to
-  `~/nix-config`, then bootstrap nix-darwin once:
+**WARNING. A new installation erases the target disk.**
+For `gayming` or `rwslaptop`, follow the [NixOS installation guide](NIXOS_INSTALLATION.md).
+For an existing installation, use the [update commands](#update-a-host).
 
-  ```bash
-  sudo nix run nix-darwin --extra-experimental-features "nix-command flakes" -- switch --flake ~/nix-config#studio
-  ```
+## Install nix-darwin on studio
 
-Secrets are sops-encrypted in `secrets/`; see the
-[Bifrost stack README](docker/stacks/bifrost/README.md) for the age keys.
+1. Install [Nix](https://nixos.org/download/).
+2. Clone this repository to `~/nix-config`.
+3. [Install the private age key](docker/stacks/bifrost/README.md#provision-keys-before-rebuilding). SOPS uses this key to decrypt files in `secrets/`.
+4. Run this command to install nix-darwin.
 
-## Daily use
+```bash
+sudo nix run nix-darwin --extra-experimental-features "nix-command flakes" -- switch --flake ~/nix-config#studio
+```
 
-Run `just` recipes from the repository root (`just --list` shows all of them):
+## Update a host
 
-- `just build <host>`: switch the current system; shows the diff and asks first.
-- `just preview <host>`: build and show the diff without activating.
-- `just upgrade <host>`: update flake inputs, then switch.
-- `just clean`, `just versions`, `just rollback`: manage generations.
+Run these commands from the repository root.
+Replace `<host>` with the host name from the table above.
 
-## Testing
+| Command | Function |
+| --- | --- |
+| `just preview <host>` | Builds the configuration and shows the proposed changes. |
+| `just build <host>` | Shows the changes and asks for confirmation before activation. |
+| `just upgrade <host>` | Updates the flake inputs and applies the configuration. |
+| `just versions` | Lists saved system versions (generations). |
+| `just rollback` | Activates the previous generation. |
+| `just clean` | Removes old generations after confirmation. |
+| `just --list` | Lists all available commands. |
 
-Run `just test` for the nix-unit evaluation suite, or `just verify` for all
-commit checks. Tests live in [`tests/`](tests/README.md) and also run through
-`nix flake check`. `just hooks-install` installs a pre-commit secret scan
-and runs `just verify` before each push. GitHub Actions runs the same checks on every pull request.
+## Change the configuration
+
+Use the [module guide](modules/framework/README.md) to select the hosts for each feature.
+Run `just test` to evaluate the configuration.
+Run `just verify` for the complete set of [repository checks](tests/README.md).
+
+To install the Git hooks, run `just hooks-install`.
+The hooks check for secrets before each commit and run `just verify` before each push.
+GitHub Actions checks each pull request.

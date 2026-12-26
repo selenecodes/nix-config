@@ -1,9 +1,11 @@
-# Dotfiles
+# Configure files in the home directory
 
-Plain configuration files managed through Home Manager.
+Use the table to find the Home Manager module for each file.
 
-- `editorconfig.nix`: the global `~/.editorconfig` for every host.
-- `work/`: `~/.config/pip/pip.conf` with the RWS GitLab client certificate on `rwslaptop`
-  and `studio`.
+| File | Module | Hosts |
+| --- | --- | --- |
+| `~/.editorconfig` | `editorconfig.nix` | All hosts |
+| `~/.config/pip/pip.conf` | `work/` | `rwslaptop` and `studio` |
 
-Agent skills are managed by [skillshare](../../software/skillshare.nix).
+The pip configuration specifies the RWS GitLab client certificate.
+To change agent skills, use the [Skillshare module](../../software/skillshare.nix).
