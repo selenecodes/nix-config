@@ -1,8 +1,6 @@
-# Repository tests
+# Run the repository tests
 
-Run these commands from the repository root. The Nix tests evaluate the
-configuration. The Python tests check the gateway code without starting
-containers or contacting external services.
+Run these commands from the repository root.
 
 ```sh
 just test                  # Run evaluation tests for the current OS/architecture
@@ -11,42 +9,58 @@ just verify                # Flake evaluation, formatting, linting, and tests
 nix flake check            # Run the sandboxed test derivation for this platform
 ```
 
+Use `just check` for evaluation only. This command runs `nix flake check --no-build`.
+The pre-push hook runs `just verify`. This command also runs Ruff, Pyrefly, the Nix and Python tests, and the installer test.
+
 ## Run one Nix test group
 
-Use this command to run the DisplayLink group on a supported platform:
+On x86_64-linux, run this command for the DisplayLink tests.
 
 ```sh
 nix run .#nix-unit -- --flake ".#tests.$(nix eval --impure --raw --expr builtins.currentSystem).displaylink"
 ```
 
-Alternatively, `nix develop` provides the `nix-unit` executable. Select the
-current platform's suite to include full native host evaluation:
+## Run all applicable Nix tests
+
+Run `nix develop` to get `nix-unit`. In the development shell, run this command.
 
 ```sh
 nix-unit --flake ".#tests.$(nix eval --impure --raw --expr builtins.currentSystem)"
 ```
 
-## Find the right test group
+Like `just test`, this command selects `tests.<current-system>`.
+Each platform runs the common tests and evaluates the full configuration for its own hosts.
 
-- `ai-model.nix`: model validation, optional fields, and defaults.
-- `ai-provider.nix`: provider validation and local/active-model rules.
-- `ai-catalog.nix`: local models and the authoritative Azure JSON configuration.
-- `basalt.nix`: model provisioning, serving settings, socket activation, and gateway routing.
-- `feature-targeting.nix`: target selection and invalid target declarations.
-- `configurations.nix`: output-name uniqueness, host evaluation, Docker, and Zsh.
-- `displaylink.nix`: the laptop's DisplayLink service and kernel-package pairing.
-- `security.nix`: kernel hardening and open ports.
-- `security-impermanence.nix`: the ephemeral root option, its assertions and the kept state. `security-impermanence-vm.nix` and `security-impermanence-install-vm.nix` start virtual machines and are not part of `just test`; [the guide](../docs/security/impermanence.md#tests) has the commands.
-- `security-nix.nix`: who can use the Nix daemon, signatures and build sandboxing.
-- `structure.nix`: repository layout and shared Caelestia targeting.
+| Platform | Hosts | DisplayLink tests |
+| --- | --- | --- |
+| `x86_64-linux` | `gayming` and `rwslaptop` | Yes |
+| `aarch64-darwin` | `studio` | No |
+
+## Find a test group
+
+| File | Checks |
+| --- | --- |
+| `ai-model.nix` | Model definitions, optional fields, and defaults |
+| `ai-provider.nix` | Provider definitions and rules for local and active models |
+| `ai-catalog.nix` | Local models and Azure configuration in JSON |
+| `basalt.nix` | Model installation, server settings, socket activation, and gateway routes |
+| `feature-targeting.nix` | Host selection and invalid targets |
+| `configurations.nix` | Unique output names, host evaluation, Docker, and Zsh |
+| `displaylink.nix` | Laptop service and compatibility with the kernel package |
+| `security.nix` | Kernel protection and open ports |
+| `security-impermanence.nix` | Temporary root, configuration checks, and files that survive a restart |
+| `security-nix.nix` | Nix daemon access, signatures, and build isolation |
+| `structure.nix` | Repository layout and shared Caelestia targets |
 
 ## Add a Nix test
 
-Register new groups in `default.nix`. The
-[nix-unit](https://nix-community.github.io/nix-unit/) runner reports each test
-separately. Start each test name with `test`. Set `expr` to the expression
-you want to evaluate and use `expected` for the result, or `expectedError`
-for a validation failure. Use derivation paths or strings for comparisons.
+1. Register each new group in `default.nix`.
+2. Start each test name with `test`.
+3. Set `expr` to the expression for the test.
+4. Set `expected` to the correct result. For a validation failure, use `expectedError` instead.
+5. Use paths or strings to compare derivations.
+
+The [nix-unit runner](https://nix-community.github.io/nix-unit/) reports each result separately.
 
 ```nix
 testEvdiModuleLoaded = {
@@ -55,44 +69,38 @@ testEvdiModuleLoaded = {
 };
 ```
 
-## What the Nix checks run
-
-`modules/framework/testing.nix` exposes `tests.unit`, adds the nix-unit runner
-and development shell, and creates `checks.<system>.nix-unit` through the
-upstream flake-parts module. Inputs are supplied explicitly to the sandbox;
-tests do not fetch dependencies during their execution.
-
-`just test` selects `tests.<current-system>`, running all platform-independent
-tests and only host-specific tests matching the current OS and architecture,
-including full system evaluation. On x86_64-linux it tests `gayming` and
-`rwslaptop`; on aarch64-darwin it tests `studio` and skips the laptop's
-DisplayLink tests. The original unfiltered suite remains at `tests.unit`.
-The sandboxed suite excludes full host evaluation, which is also covered by
-native `eval-nixos-*` and `eval-darwin-*` flake checks. Those evaluate
-in the outer Nix evaluator because the host configurations import generated
-theme files. Such import-from-derivation cannot build in nix-unit's isolated
-evaluation store on macOS, or build Darwin theme generators on Linux. Native
-host evaluation checks also run with `nix flake check --no-build`.
-
-Use `just check` to evaluate the configuration and check derivations with
-`nix flake check --no-build`. Use `just verify` to also run Ruff, Pyrefly, and
-both test suites. The pre-push hook runs `just verify`.
-
 ## Run the gateway tests
 
-`tests/python/` tests the launcher, default-deny egress policy, and GitLab MCP
-bridge. The tests use made-up credentials and stand-ins for Docker, HTTP, and
-standard input and output. The bridge tests pass real MCP messages through
-AnyIO memory streams.
+Run `uv run --locked pytest` to use the versions in `uv.lock`.
+The tests in `tests/python/` check the launcher, the outgoing traffic policy, and the GitLab MCP bridge.
+The policy blocks traffic by default.
 
-`uv run --locked pytest` uses `uv.lock` and reports branch-aware coverage for
-all Python scripts under `docker/stacks/bifrost`, with a 95% minimum. It writes
-`coverage.xml` and `htmlcov/` locally; these outputs are ignored by Git.
-`checks.<system>.python-runtime` runs the same suite offline using the pinned
-Nixpkgs Python packages and stores its XML report. The Docker sidecar's runtime
-versions are pinned separately, with hashes, in its `requirements.txt` (compiled
-from `requirements.in`) and `package-lock.json`.
+The tests simulate credentials, Docker calls, HTTP, and standard input and output.
+The bridge tests use real MCP messages and AnyIO memory streams.
+The tests start no containers and contact no external services.
 
-The Nix tests are evaluation tests. They do not build the host systems, boot VMs, or
-validate physical DisplayLink hardware. Runtime integration tests can later
-use `pkgs.testers.runNixOSTest` on a Linux builder.
+The coverage check includes branches in all Python scripts under `docker/stacks/bifrost`.
+The minimum coverage is 95%. Git ignores the local reports in `coverage.xml` and `htmlcov/`.
+The offline check `checks.<system>.python-runtime` uses fixed Nixpkgs versions and saves the XML report.
+
+The sidecar uses separate runtime versions and hashes in `requirements.txt` and `package-lock.json`.
+The source for `requirements.txt` is `requirements.in`.
+
+## How the Nix sandbox works
+
+The file `modules/framework/testing.nix` provides the complete suite at `tests.unit`, the runner, and the development shell.
+The flake-parts module creates `checks.<system>.nix-unit`.
+The sandbox receives all inputs before the tests start.
+
+The sandbox excludes full host evaluation. Host configurations import generated theme files.
+The isolated nix-unit store on macOS cannot build these files.
+Linux cannot build the Darwin theme generators.
+The native `eval-nixos-*` and `eval-darwin-*` checks use the outer Nix evaluator instead.
+These checks also run with `nix flake check --no-build`.
+
+## Test a running system
+
+Nix evaluation does not build host systems, start virtual machines, or test physical DisplayLink hardware.
+Run the [virtual machine tests](../docs/security/impermanence.md#tests) separately from `just test`.
+The files are `security-impermanence-vm.nix` and `security-impermanence-install-vm.nix`.
+For additional integration tests, use `pkgs.testers.runNixOSTest` on a Linux builder.

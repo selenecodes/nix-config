@@ -1,68 +1,75 @@
 # Set up the gayming desktop
 
-Turn off Secure Boot and Fast Boot in the firmware settings, then follow
-the [NixOS installation guide](../../../NIXOS_INSTALLATION.md).
+1. Disable Secure Boot and Fast Boot in the firmware settings.
+2. Follow the [NixOS installation guide](../../../NIXOS_INSTALLATION.md).
 
-This desktop uses an NVIDIA RTX 5090 and the Zen kernel. It runs Hyprland and
-Caelestia with UWSM and uses greetd with tuigreet for login.
+The desktop uses an NVIDIA RTX 5090 and the Zen kernel.
+UWSM manages the Hyprland session with Caelestia. The login service uses greetd with tuigreet.
 
-## Checks after installation
+## Check the desktop
 
-- Check the Hyprland and Caelestia session with `systemctl --user status caelestia`.
-- Confirm that the ASUS PA279 runs at 3840x2160 near 60 Hz and that Caelestia can change brightness over DDC or CI.
-- Verify that browser screen sharing and file selection use the Hyprland and GTK portals.
-- Run `nvidia-smi`. If it fails, check that Secure Boot is disabled.
-- Start and unlock the 1Password SSH agent before Git signing.
+1. Check the session with `systemctl --user status caelestia`.
+2. Check the ASUS PA279 display. The resolution must be 3840 × 2160 at approximately 60 Hz.
+3. Adjust the brightness in Caelestia to test DDC/CI.
+4. Test screen sharing and file selection in the browser. These functions use the Hyprland and GTK portals.
+5. Run `nvidia-smi`. If the command fails, check that Secure Boot is off.
+6. Start the 1Password SSH agent.
+7. Unlock the agent before you sign Git commits.
+
+## Prepare Basalt
+
+The first build requires internet access. It creates a container image and downloads an 18 GiB model pack.
+Allow additional disk space for the CUDA build image and the runtime image.
+Subsequent starts use the local image and model pack.
+
+1. After the system rebuild, monitor progress with `journalctl -fu basalt-prepare`.
+2. If all download attempts fail, run `sudo systemctl restart basalt-prepare`.
+3. Check the service on the desktop with `curl --fail http://gayming:8000/health`.
+
+The connection timeout is 30 seconds. A download also stops if the rate stays below 1 KiB/s for two minutes.
+The preparation service checks access to the configuration and model files. It does not load the weights into GPU memory.
 
 ## Run the local model
 
-Use the Bifrost API to access `basalt/muse-glimmer-1.5:30b`, a dense
-30-billion-parameter model. Bifrost sends requests to `http://gayming:8000`.
-On the desktop, the Bifrost proxy uses Docker's host gateway to find
-`gayming`, even away from home. The laptop and Mac use the desktop's home
-address (`10.10.50.10`).
+Select `basalt/muse-glimmer-1.5:30b` in the Bifrost API.
+The first connection starts Basalt. To load the model before the first request, run `basalt-start`.
+Wait for the command to report that the model is ready.
 
-The first connection starts Basalt. To load the model ahead of time, run
-`basalt-start` and wait for it to report readiness.
+Bifrost sends requests to `http://gayming:8000`.
+On the desktop, the proxy uses the Docker host gateway, even outside the home network.
+The laptop and Mac use the home address `10.10.50.10`.
 
-After 15 minutes without connections, the proxy stops the container and keeps
-listening for the next request. Logging in to the desktop or running
-`basalt-stop` stops both the container and the listener.
+After 15 minutes without a connection, the proxy stops the container.
+The listener stays active for the next request.
+A desktop login or the `basalt-stop` command stops both the listener and the container.
 
-### Context and GPU memory
+### Model limits and GPU memory
 
-The serving context is 1,048,576 tokens (the model's maximum), with int8 KV
-cache and up to 16 concurrent requests. On the RTX 5090 the NVFP4 weights and the
-DFlash 2 drafter take about 16.3 GiB and one full-length conversation about 6.9 GiB;
-`--vram-reserve-mib 4608` keeps 4.5 GiB of the card free, and extra concurrent
-requests share the KV pool within that limit. To go back to Qwen4-35B-A3B, set
-`activeModel = qwen` in `lib/ai/basalt/default.nix`.
+| Item | Value |
+| --- | --- |
+| Muse Glimmer 1.5 | Dense model with 30 billion parameters |
+| Maximum context | 1,048,576 tokens |
+| Maximum concurrent requests | 16 |
+| Shared key and value cache | int8 |
+| NVFP4 weights and DFlash 2 drafter | Approximately 16.3 GiB |
+| One conversation at maximum context | Approximately 6.9 GiB |
+| Memory reserve | 4.5 GiB with `--vram-reserve-mib 4608` |
 
-### First download and readiness
+Concurrent requests share the available cache.
+To use Qwen4-35B-A3B again, set `activeModel = qwen` in `lib/ai/basalt/default.nix`.
 
-After rebuilding, watch the setup logs with `journalctl -fu basalt-prepare`.
-The first run builds the upstream container and downloads an 18 GiB model pack.
-Allow additional disk space for the CUDA build image and runtime image.
-Provisioning requires internet access; later starts reuse the image and pack.
-Downloads time out after 30 seconds trying to connect or two minutes below
-1 KiB/s. If retries run out, run `sudo systemctl restart basalt-prepare` to
-resume. Preparation checks that the container can read the config and model
-without loading GPU weights.
-Check readiness on the desktop with `curl --fail http://gayming:8000/health`.
+### Source and storage
 
-### Source, model, and storage
+The image uses [Basalt](https://github.com/jesdga95/basalt) commit `c76e53e79a4825f6ff9373613e1b87b1bb42e6e5`.
+Jesus Gulfo maintains Basalt under the MIT licence.
+The upstream Dockerfile uses CUDA 13.0.2 for the `museglimmer` architecture.
+System and Python dependency versions can change between image builds.
+This development environment has no vulnerability scan results for the container.
 
-The build uses Basalt commit `c76e53e79a4825f6ff9373613e1b87b1bb42e6e5`
-from [jesdga95/basalt](https://github.com/jesdga95/basalt) (MIT, maintained by Jesus
-Gulfo). Its upstream Dockerfile is built for the active model's architecture (`museglimmer`) with CUDA 13.0.2, matching
-the documented release runtime. Upstream system and Python dependencies are
-resolved during the image build, so the build can pick up different dependency versions.
-No container vulnerability scan has been run in this development environment.
+The [Muse Glimmer 1.5 pack](https://huggingface.co/jesdga/Muse-Glimmer-1.5-Basalt) uses revision `cc9927ff66a17699b784c3840ca2537e61a841d3`.
+Under the Apache-2.0 licence, `jesdga` repackaged the Meta NVFP4 release without changes to the weights.
+The installer checks the SHA-256 hash before installation.
 
-The [Muse Glimmer 1.5 pack](https://huggingface.co/jesdga/Muse-Glimmer-1.5-Basalt)
-(Apache-2.0, Meta's NVFP4 release repacked bit for bit by `jesdga`) is pinned to
-revision `cc9927ff66a17699b784c3840ca2537e61a841d3` and SHA-256 verified before installation.
-Model packs and runtime state remain under `/var/lib/basalt`, not in Git or the
-Nix store. New revisions use separate model directories; the host owner must
-remove obsolete revisions when no longer needed. The old `vllm_cache` Docker
-volume is left intact for manual cleanup or rollback.
+Basalt stores runtime data and model packs in `/var/lib/basalt` outside Git and the Nix store.
+Each revision has a separate directory. Remove obsolete revisions manually when you no longer need them.
+The old `vllm_cache` Docker volume remains available for rollback or manual removal.

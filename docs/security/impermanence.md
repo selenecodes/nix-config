@@ -1,107 +1,104 @@
 # Ephemeral root
 
-An ephemeral root starts with an empty root filesystem (`/`) at every boot.
-NixOS recreates its configuration from Nix. Your home, the Nix store, and
-files saved under `/persist` stay on disk. The
-[persistence module](../../modules/config/security/impermanence.nix) controls
-which files from places such as `/etc` and `/var` to keep. A reboot clears
-files outside these locations, including malware stored only on the root.
+An ephemeral root is a temporary root filesystem (`/`). Each boot starts with an empty root.
+NixOS creates the system configuration again. The Nix store, home directories, and files in `/persist` stay on disk.
 
-The option is `myConfig.security.impermanence.enable`. The checked-in
-`gayming` hardware configuration enables it. The installer sets up the new
-layout on either NixOS host. If your computer still uses the old disk layout,
-back up your files and reinstall. The build checks the layout before it lets
-you enable the option.
+For a new installation, follow the [installation guide](../../NIXOS_INSTALLATION.md).
+To keep existing data and settings, [move the host](#move-a-host-and-restore-its-state).
+
+The installer sets up this layout on both NixOS hosts.
+The `gayming` configuration already enables `myConfig.security.impermanence.enable`.
+The build rejects this option on the old disk layout.
 
 ## Required filesystems
 
-| Path | Filesystem | Why |
+| Path | Filesystem | Function |
 | --- | --- | --- |
-| `/` | tmpfs with `mode=755` | Starts empty at boot. The mode restricts who can write to it. The layout caps it at 8 GiB. |
-| `/nix` | btrfs, ext4 or xfs | Stores the system and packages. |
-| `/persist` | the same, with `neededForBoot = true` | Stores files you choose to keep. |
-| `/home` | the same, with `neededForBoot = true` | sops reads `~/.config/sops/age/keys.txt` early in the boot. |
+| `/` | tmpfs with `mode=755` | The mode limits write access. The root can hold up to 8 GiB. |
+| `/nix` | btrfs, ext4, or xfs | Stores the system and packages. |
+| `/persist` | btrfs, ext4, or xfs with `neededForBoot = true` | Keeps the files in the [persistence module](../../modules/config/security/impermanence.nix). |
+| `/home` | btrfs, ext4, or xfs with `neededForBoot = true` | Gives SOPS access to `~/.config/sops/age/keys.txt` during startup. |
 
-Use tmpfs for the root. This clears it at boot without an early startup script
-that deletes data from a Btrfs root.
+Use tmpfs for the root. With tmpfs, the initial RAM disk needs no script to delete data at startup.
 
 ### Memory
 
-`/` holds at most 8 GiB, including `/tmp` and `/root`. A program that needs more there gets "No space
-left on device": let it use `/var/tmp`, which is on the disk. Files that nobody reads can move to the
-[compressed swap](../../modules/config/system/zram.nix), which also lives in RAM. There is no swap on
-a disk, so nothing from `/` or from memory ends up there.
+The 8 GiB limit includes `/tmp` and `/root`.
+If a program reports “No space left on device”, use `/var/tmp` for large temporary files.
+This directory uses disk space. The system uses [compressed swap](../../modules/config/system/zram.nix) in RAM.
+The system has no swap on disk.
 
 ### The password
 
-NixOS needs to recreate `/etc/shadow` at boot so you can log in.
-It reads the password hash for `selene` from `/persist/passwords/selene`.
+At each boot, NixOS creates `/etc/shadow` from the password configuration.
+NixOS reads the hash for `selene` from `/persist/passwords/selene`.
+The build rejects a path outside `/persist`.
+If the hash is incomplete, `nixos-rebuild` and `nixos-install` stop.
+Do not set `NIXOS_NO_CHECK=1`. This setting bypasses the check.
 
-- The build fails if the file is configured outside `/persist`.
-- `nixos-rebuild` and `nixos-install` stop if the file has no complete hash in it. Setting
-  `NIXOS_NO_CHECK=1` skips that check, so do not use it here.
-- `passwd` no longer changes the password. Write a new hash to the file and rebuild:
+A change with `passwd` lasts only until the next boot.
+Use this procedure to change the password permanently.
 
-  ```bash
-  nix run nixpkgs#mkpasswd -- -m yescrypt | sudo install -m 0600 /dev/stdin /persist/passwords/selene
-  ```
+1. Run the command below. Enter the new password carefully. `mkpasswd` asks for the password only once.
 
-  `mkpasswd` asks only once, so a typing mistake is easy. After the rebuild, try the new password
-  with `su - selene` in a terminal before you log out.
+   ```bash
+   nix run nixpkgs#mkpasswd -- -m yescrypt | sudo install -m 0600 /dev/stdin /persist/passwords/selene
+   ```
 
-## See what a reboot would remove
+2. Rebuild the system.
+3. Before you log out, test the new password with `su - selene`.
 
-Run this read-only report to check which files you would lose. You can run
-it before you enable the option:
+## Identify files that a restart removes
+
+Run this report before you enable the option. The report makes no changes.
 
 ```bash
 ./scripts/impermanence-report.sh | less
 ```
 
-It lists every file on `/` that the list for this host does not cover. It skips other filesystems,
-such as a USB disk, a network share or the files of a running container. Check separate disks yourself before erasing them. For each file in the
-report, decide whether to discard it, recreate it through Nix, or save it
-under `/persist`. To keep a directory, add an entry like this:
+The report lists files on `/` that the host configuration does not keep.
+It skips other filesystems, including USB drives, network shares, and container mounts.
+Check each additional disk before you erase it.
+
+For each file, decide whether to discard it, create it again with Nix, or keep it in `/persist`.
+To keep a directory, add an entry like this one.
 
 ```nix
 environment.persistence."/persist".directories = ["/var/lib/example"];
 ```
 
-The current setup discards `/root`, including its caches, SSH known hosts,
-and trusted Nix settings, and `/var/lib/logrotate.status`. State folders that a service declares with `StateDirectory` are kept
-automatically. That covers Basalt's models, USBGuard and the file integrity database. Units that come from a package are not visible to Nix, so check the report again
-after you add a service.
+The system discards `/var/lib/logrotate.status` and the contents of `/root`.
+These contents include caches, SSH host records, and trusted Nix settings.
 
-## The home folder
+Nix keeps directories that services declare with `StateDirectory`.
+These directories include Basalt models, USBGuard data, and the file integrity database.
+Nix cannot identify all units that packages supply. Run the report again after you add a service.
 
-The layout keeps the whole home directory on its own filesystem. This
-preserves data from browsers, Steam, 1Password, keyrings, and rootless
-Podman without having to list each location.
+## Check startup files in the home directory
 
-Because the home directory survives a reboot, software can start again from
-any of these locations, including unwanted software:
+The separate home filesystem keeps data for browsers, Steam, 1Password, keyrings, and rootless Podman.
+A restart removes malware that exists only on the temporary root.
+Malware in the home directory can start again.
 
-- shell files, such as `~/.zshrc` and `~/.profile`
-- user services in `~/.config/systemd/user` and programs in `~/.config/autostart`
-- Git hooks and `core.hooksPath`, also inside each repository
-- `~/.ssh/config`, `~/.ssh/authorized_keys` and programs in `~/.local/bin`
+Run `just security-report` to list startup files outside Nix control.
+Check these locations.
 
-`just security-report` lists the startup files that Nix does not manage.
-
-## Install from scratch
-
-To wipe a computer and start clean, follow the [installation guide](../../NIXOS_INSTALLATION.md). The steps below
-are for keeping your files and settings.
+- Shell files such as `~/.zshrc` and `~/.profile`
+- User services in `~/.config/systemd/user` and programs in `~/.config/autostart`
+- Git hooks and `core.hooksPath` in each repository
+- `~/.ssh/config`, `~/.ssh/authorized_keys`, and programs in `~/.local/bin`
 
 ## Move a host and restore its state
 
-**This procedure erases the disk.** Move one host at a time. Use the steps
-below to restore the backup as part of the move.
+**WARNING. This procedure erases the target disk.** Move one host at a time.
+Do not use `install.sh` for this procedure. The installer does not restore backups.
 
-1. On the old system, run the report and add what you want to keep.
-2. Back up to another disk that keeps owners and permissions, mounted on `/mnt/backup`. Stop Docker
-   first. This copies **every** disk filesystem, also a `/home` of its own. Check the list that it
-   prints: a filesystem that is not on it is not in the backup.
+### Back up the old system
+
+1. Run the report on the old system.
+2. Add the paths that you want to keep to the persistence configuration.
+3. Mount a separate disk at `/mnt/backup`. The filesystem must preserve file ownership and permissions.
+4. Run these commands to stop Docker and copy the filesystems in `/tmp/mounts`.
 
    ```bash
    sudo systemctl stop docker.socket docker
@@ -116,34 +113,52 @@ below to restore the backup as part of the move.
    done < /tmp/mounts
    ```
 
-   Then check the backup. The first command compares the contents of all your files, which takes a
-   while, and must print nothing. Close your programs first, or it lists files that just changed:
+5. Check the list for missing filesystems, including a separate `/home`.
+6. Correct each error that starts with `FAILED:`.
+7. Close all applications that can change files in your home directory.
+8. Compare the home directories and check the key and password files.
 
    ```bash
    rsync -aAXHn --checksum --numeric-ids --out-format='DIFFERENT: %n' /home/ /mnt/backup/home/
    ls -l /mnt/backup/home/selene/.config/sops/age/keys.txt /mnt/backup/etc/shadow
    ```
 
-   Keep the recovery age key and a USB with the NixOS installer at hand. **Do not continue without a
-   backup you can read.** The next step cannot be undone.
-3. Boot the installer and find the disk with `ls -l /dev/disk/by-id`. Then, in a clone of this
-   repository:
+The first command must give no output. The second must show both files.
+**Stop if you cannot read the backup or if files differ.**
+
+### Prepare the new disk
+
+1. Have the age recovery key available.
+2. Boot from the NixOS installer USB drive.
+3. Identify the target disk with `ls -l /dev/disk/by-id`.
+4. Open a clone of this repository.
+5. Replace `<disk>` with the disk identifier.
+
+   **WARNING. The next command erases the disk after confirmation.**
+
+6. Run disko. Check the disk identifier before you confirm. Enter a new LUKS passphrase when disko asks for it.
 
    ```bash
    sudo nix --extra-experimental-features 'nix-command flakes' run nixpkgs#disko -- \
      --mode destroy,format,mount --argstr device /dev/disk/by-id/<disk> lib/disks/ephemeral-root.nix
    ```
 
-   disko shows the disk, asks for confirmation and asks for a new LUKS passphrase. Check the result:
+7. Check the encryption settings.
 
    ```bash
    sudo cryptsetup luksDump /dev/disk/by-partlabel/disk-main-root
    ```
 
-   It must say `aes-xts-plain64`, `512 bits` and `argon2id`. `Memory` should be `2097152`, which is
-   2 GiB. It is lower if the installer has less than 4 GiB of RAM or the computer is slow.
-4. Mount the backup on `/backup` and copy the kept state. Run this as root in the same clone, with
-   the right host:
+The output must include `aes-xts-plain64`, `512 bits`, and `argon2id`.
+The usual `Memory` value is `2097152` (2 GiB).
+A slow computer or an installer with less than 4 GiB of RAM can give a lower value.
+
+### Restore the files and install NixOS
+
+1. Mount the backup at `/backup`.
+2. Open a root shell in the same clone.
+3. Replace `<host>` with `gayming` or `rwslaptop` in the commands below.
+4. Restore the home directories and the files in the host persistence list.
 
    ```bash
    rsync -aAXH --numeric-ids /backup/home/ /mnt/home/
@@ -156,93 +171,132 @@ below to restore the backup as part of the move.
    done
    ```
 
-5. Keep the current password:
+5. Restore the password hash.
 
    ```bash
    install -d -m 0700 /mnt/persist/passwords
    grep '^selene:' /backup/etc/shadow | cut -d: -f2 | install -m 0600 /dev/stdin /mnt/persist/passwords/selene
    ```
 
-6. Put the clone in `/mnt/persist/etc/nixos/nix-config`. Not in `/mnt/etc`, which is a tmpfs now.
-   In the host's `hardware-configuration.nix`:
-   - remove everything under `fileSystems`, and the old LUKS device if there is one
-   - add `imports = [../../../lib/disks/ephemeral-root-mounts.nix];`, which mounts the new layout
-   - set `myConfig.security.impermanence.enable = true`
-7. Install and reboot:
+6. Copy the repository to `/mnt/persist/etc/nixos/nix-config`. During installation, `/mnt/etc` is on the temporary root.
+7. Open the host file `hardware-configuration.nix` in the copy.
+8. Remove the old `fileSystems` entries.
+9. If the configuration specifies an old LUKS device, remove that entry.
+10. Add `../../../lib/disks/ephemeral-root-mounts.nix` to `imports`.
+11. Set `myConfig.security.impermanence.enable = true`.
+12. Install NixOS.
 
-   ```bash
-   nixos-install --flake /mnt/persist/etc/nixos/nix-config#<host> --no-root-passwd
-   ```
+    ```bash
+    nixos-install --flake /mnt/persist/etc/nixos/nix-config#<host> --no-root-passwd
+    ```
 
-   Wait for `installation finished!` before you reboot. If it stops early, fix
-   the cause and rerun the install command without formatting again.
-8. Log in, then check Wi-Fi, Bluetooth, `tailscale status`, `docker volume ls` and
-   `ls /run/secrets`. Reboot and check again. Keep the backup for a few weeks.
+13. Wait for `installation finished!`. If installation fails, correct the error. Repeat the installation command without formatting the disk.
+14. Restart the computer.
+15. Log in.
+16. Check Wi-Fi and Bluetooth.
+17. Check the results of `tailscale status`, `docker volume ls`, and `ls /run/secrets`.
+18. Restart the computer again.
+19. Repeat the login and service checks.
+20. Keep the backup for several weeks.
 
 ## Unlock with both YubiKeys
 
-After you boot successfully, set up each YubiKey as a separate way to unlock
-the disk. Keep your passphrase available while you test.
+Start after the first successful boot. Keep the disk passphrase available until all tests succeed.
+Keep PINs, passphrases, and recovery keys out of this repository.
 
-1. Make a recovery key. Write it on paper and keep it away from the computer:
+### Register the keys
+
+1. Create a disk recovery key.
 
    ```bash
    disk=/dev/disk/by-partlabel/disk-main-root
    sudo systemd-cryptenroll --recovery-key "$disk"
    ```
 
-2. Each YubiKey needs a FIDO2 PIN. Check with `ykman fido info`, set one with
-   `ykman fido access change-pin`.
-3. Plug in **one YubiKey at a time** and run this for each of them:
+2. Write the recovery key on paper.
+3. Store the paper away from the computer.
+4. Connect one YubiKey.
+5. Check the FIDO2 PIN status with `ykman fido info`.
+6. If necessary, set a PIN with `ykman fido access change-pin`.
+7. Register the connected YubiKey.
 
    ```bash
    sudo systemd-cryptenroll --fido2-device=auto --fido2-with-client-pin=yes \
      --fido2-with-user-presence=yes "$disk"
    ```
 
-4. `sudo systemd-cryptenroll "$disk"` must now list `password`, `recovery` and two `fido2` lines.
-5. Add this next to the import of the layout, then rebuild with `just boot <host>`:
+8. Disconnect the first YubiKey.
+9. Repeat steps 4 through 7 with the second YubiKey.
+10. Run `sudo systemd-cryptenroll "$disk"`. Check for one `password` entry, one `recovery` entry, and two `fido2` entries.
+11. Add this setting next to the disk layout import.
 
-   ```nix
-   boot.initrd.luks.devices.cryptroot.crypttabExtraOpts = ["fido2-device=auto"];
-   ```
+    ```nix
+    boot.initrd.luks.devices.cryptroot.crypttabExtraOpts = ["fido2-device=auto"];
+    ```
 
-6. Test every way in: reboot with the first YubiKey, with the second one, and with none. Without a
-   YubiKey you get the normal question after 30 seconds. Try the passphrase there once and the
-   recovery key once.
-7. Save the header, because without it nothing opens the disk. Keep the file on a disk that is not in
-   this computer:
+12. Run `just boot <host>` with the name of this host.
 
-   ```bash
-   sudo cryptsetup luksHeaderBackup "$disk" --header-backup-file /mnt/backup/luks-header.img
-   ```
+### Test each method
 
-Only remove the passphrase after all of step 6 worked, if you want to remove it at all. Never put a
-PIN, passphrase or recovery key in this repository.
+1. Restart with only the first YubiKey connected.
+2. Restart with only the second YubiKey connected.
+3. Disconnect both YubiKeys.
+4. Restart the computer. Wait 30 seconds for the prompt.
+5. Unlock the disk with the passphrase.
+6. Restart without a YubiKey.
+7. Unlock the disk with the recovery key.
+
+### Back up the LUKS header
+
+The disk requires its LUKS header for access.
+Mount a separate backup disk at `/mnt/backup`.
+After the restart, set `disk=/dev/disk/by-partlabel/disk-main-root` again.
+Save the header on the backup disk.
+
+```bash
+sudo cryptsetup luksHeaderBackup "$disk" --header-backup-file /mnt/backup/luks-header.img
+```
+
+Remove the passphrase only if all four methods work and you no longer need the passphrase.
 
 ## Roll back
 
-- **Something is missing after a reboot:** add its path to the list, copy it to `/persist` and
-  rebuild. Files that were only on `/` are gone; take them from the backup.
-- **The new system does not boot:** choose an older generation in the boot menu. Each one with this
-  option has the same disks. Generations from before the move are not on the new disk.
-- **Cannot log in:** boot the installer, unlock the disk with `cryptsetup open`, mount the
-  `@persist` subvolume and write a new hash to `passwords/selene`. It is read at every boot.
-- **Stop using it:** the option cannot simply be turned off, because `/` stays a tmpfs until the disk
-  has a normal root. That means a new installation with another layout.
+### Files are missing after a restart
+
+1. Add each missing path to the persistence configuration.
+2. Restore the files from the backup to the corresponding paths under `/persist`.
+3. Rebuild the system.
+
+### The system does not start
+
+Select an earlier generation in the boot menu.
+Only generations that use the new disk layout are available after the move.
+
+### Login fails
+
+1. Boot from the installer drive.
+2. Unlock the disk with `cryptsetup open`.
+3. Mount the `@persist` subvolume.
+4. Write a new password hash to `passwords/selene` on that subvolume.
+5. Restart the computer.
+
+### Return to a permanent root
+
+Install NixOS with a different disk layout.
+If you only disable the option, the root filesystem still uses tmpfs.
 
 ## NixOS-Anywhere
 
-[NixOS-Anywhere](https://github.com/nix-community/nixos-anywhere) installs over SSH and can format
-the disk with disko. It is not set up here: it needs the disko module and the disk in the host
-configuration, and both hosts are within reach of a USB stick. It also **erases the target**, and the
-age key and password hash would have to go along with `--extra-files`. Consider it only for a new or
-remote machine.
+[NixOS-Anywhere](https://github.com/nix-community/nixos-anywhere) can install NixOS over SSH.
+**WARNING. The disko procedure erases the target disk.**
+Both local hosts use the USB installer.
+A remote installation requires the disko module and the disk definition in the host configuration.
+Use `--extra-files` for the age key and password hash.
 
 ## Tests
 
-`tests/security-impermanence.nix` checks the assertions, the list, TRIM and the swap, and runs with
-`just test`. Two more tests start virtual machines and need KVM to be quick:
+Run `just test` to check the assertions, persistence list, TRIM, and swap in `tests/security-impermanence.nix`.
+Use KVM to reduce the time for these two virtual machine tests.
 
 ```bash
 # Reboots a machine and checks what stays, what goes and what the report says.
@@ -251,5 +305,4 @@ nix build -L .#legacyPackages.x86_64-linux.vm-test-impermanence
 nix build -L .#legacyPackages.x86_64-linux.vm-test-impermanence-install
 ```
 
-Use a real host to verify the YubiKey steps and a migration from backup.
-The automated tests cover the configuration and VM scenarios above.
+Test YubiKey access and backup restoration separately on a physical host.

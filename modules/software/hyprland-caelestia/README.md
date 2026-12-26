@@ -1,43 +1,44 @@
-# Hyprland and Caelestia
+# Configure Hyprland and Caelestia
 
-These modules set up the desktop on `gayming` and `rwslaptop`. Use the
-`hyprlandCaelestia` helper from `default.nix` in each child module so
-they share one target list.
+Use the `hyprlandCaelestia` helper from `default.nix` in each child module.
+This helper selects `gayming` and `rwslaptop` for all modules in this directory.
 
-| File | What it configures |
+| File | Settings |
 | --- | --- |
 | `hyprland.nix` | Hyprland and UWSM |
-| `greetd.nix` | The tuigreet session and its GNOME Keyring PAM hook |
-| `portals.nix` | The Hyprland and GTK desktop portals |
-| `caelestia.nix` | The shell, desktop apps, and session services |
-| `theme.nix` | Generated colours, upstream dotfiles, the cursor, the starting wallpaper, and the setup service |
+| `greetd.nix` | The tuigreet session and the GNOME Keyring PAM hook |
+| `portals.nix` | Hyprland and GTK desktop portals |
+| `caelestia.nix` | Shell, desktop applications, and session services |
+| `theme.nix` | Generated colours, upstream dotfiles, cursor, initial wallpaper, and setup service |
 
-## Integrations and dependencies
+## Check the dependencies
 
-The Neovim and Zsh integrations check the final values of
-`programs.neovim.enable` and `programs.zsh.enable`. Caelestia starts Zed
-with `zeditor`. Configure the Zed theme separately.
+The Neovim integration requires `programs.neovim.enable`.
+The Zsh integration requires `programs.zsh.enable`.
+Each integration checks the final value of its option.
+Caelestia starts Zed with `zeditor`. Configure the Zed theme separately.
 
-The stack uses the `caelestia-shell`, `caelestia-dots`, and `sweet-theme`
-flake inputs. Generic desktop services are configured separately in
-`desktop/base.nix`. Caelestia writes its own app theme files and generates
-colours under `~/.config/hypr/scheme/`.
+The required flake inputs are `caelestia-shell`, `caelestia-dots`, and `sweet-theme`.
+The file `desktop/base.nix` supplies general desktop services independently.
+Caelestia writes the application theme files and generates colours under `~/.config/hypr/scheme/`.
 
-## How the modules load
+## Change how the modules load
 
-`import-tree` in `flake.nix` finds each Nix module under `modules/`.
-It loads both `default.nix`, which adds the shared helper to `_module.args`,
-and the child modules, which use the helper. Keep the children with
-`default.nix` and the `.interconnected` marker so you can move or remove
-them together.
+In `flake.nix`, `import-tree` finds each Nix module under `modules/`.
+This includes `default.nix` and each child module.
+The file `default.nix` adds the shared helper to `_module.args`.
 
-## Change how the stack loads or remove it
+To replace recursive imports with one module, use these steps.
 
-To load the stack through one module, make that module import each child
-explicitly and give them their shared targets. Update the root importer to
-load only that module so it cannot also find the children individually.
-Keep all of these files together.
+1. Create a parent module that imports each child module explicitly.
+2. Specify the shared targets in the parent module.
+3. Configure the root importer to load only the parent module from this directory.
+4. Keep the parent, the children, and the `.interconnected` marker together.
 
-To remove the stack, first remove the Caelestia inputs and each host's
-`caelestia/hypr-user.lua` additions. Existing VS Code extension data stays
-in place.
+## Remove the desktop configuration
+
+1. Remove the Caelestia flake inputs.
+2. Remove the `caelestia/hypr-user.lua` additions for each host.
+3. Remove this directory.
+
+The procedure preserves existing VS Code extension data.
