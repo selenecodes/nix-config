@@ -21,11 +21,5 @@ _: {
         "vm.page-cluster" = 0;
       };
     };
-
-    # zram compressed swap (reduces disk I/O, good for gaming)
-    zramSwap = {
-      enable = true;
-      algorithm = "zstd";
-    };
   };
 }

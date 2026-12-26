@@ -35,6 +35,7 @@ nix-unit --flake ".#tests.$(nix eval --impure --raw --expr builtins.currentSyste
 - `displaylink.nix`: the laptop's DisplayLink service and kernel-package pairing.
 - `security.nix`: kernel hardening and open ports.
 - `security-kernel.nix`: kernel settings on both NixOS hosts and the optional strict ones.
+- `security-impermanence.nix`: the ephemeral root option, its assertions and the kept state. `security-impermanence-vm.nix` and `security-impermanence-install-vm.nix` start virtual machines and are not part of `just test`; [the guide](../docs/security/impermanence.md#tests) has the commands.
 - `security-nix.nix`: who can use the Nix daemon, signatures and build sandboxing.
 - `structure.nix`: repository layout and shared Caelestia targeting.
 
