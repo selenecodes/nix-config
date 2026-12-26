@@ -1,19 +1,43 @@
 # Hyprland and Caelestia
 
-This stack targets the NixOS outputs `gayming` and `rwslaptop`. Every stack unit must use the `hyprlandCaelestia` helper from `default.nix`; do not add a separate target list to a child module.
+These modules set up the desktop on `gayming` and `rwslaptop`. Use the
+`hyprlandCaelestia` helper from `default.nix` in each child module so
+they share one target list.
 
-`hyprland.nix` enables Hyprland and UWSM. `greetd.nix` owns the tuigreet session and its Gnome Keyring PAM hook. `portals.nix` selects the Hyprland and GTK portal backends. `caelestia.nix` owns the shell, desktop applications, and session services. `theme.nix` owns generated-color settings, the upstream dots, the cursor, wallpaper seed, and the initialization service.
+| File | What it configures |
+| --- | --- |
+| `hyprland.nix` | Hyprland and UWSM |
+| `greetd.nix` | The tuigreet session and its GNOME Keyring PAM hook |
+| `portals.nix` | The Hyprland and GTK desktop portals |
+| `caelestia.nix` | The shell, desktop apps, and session services |
+| `theme.nix` | Generated colours, upstream dotfiles, the cursor, the starting wallpaper, and the setup service |
 
-The integrations require the final enable option from their base feature. `integrations/neovim.nix` requires `programs.neovim.enable`, and `integrations/zsh.nix` requires `programs.zsh.enable`. Caelestia launches Zed via `zeditor`, but does not manage its theme.
+## Integrations and dependencies
 
-The stack depends on the `caelestia-shell`, `caelestia-dots`, and `sweet-theme` flake inputs. `desktop/base.nix` provides generic desktop services, so it is not a dependency of this stack. Caelestia writes generated colors below `~/.config/hypr/scheme/` and application theme files; Home Manager does not own those generated files.
+The Neovim and Zsh integrations check the final values of
+`programs.neovim.enable` and `programs.zsh.enable`. Caelestia starts Zed
+with `zeditor`. Configure the Zed theme separately.
 
-## Recursive import dependency
+The stack uses the `caelestia-shell`, `caelestia-dots`, and `sweet-theme`
+flake inputs. Generic desktop services are configured separately in
+`desktop/base.nix`. Caelestia writes its own app theme files and generates
+colours under `~/.config/hypr/scheme/`.
 
-`flake.nix` uses `import-tree` to import every Nix module below `modules/`. This behavior imports `default.nix` beside the stack units. `default.nix` adds `hyprlandCaelestia` to `_module.args`, and each stack unit consumes that argument.
+## How the modules load
 
-The `.interconnected` marker records that these files form one module boundary. Moving one stack unit outside this directory does not preserve that boundary, even though `import-tree` can still discover the file.
+`import-tree` in `flake.nix` finds each Nix module under `modules/`.
+It loads both `default.nix`, which adds the shared helper to `_module.args`,
+and the child modules, which use the helper. Keep the children with
+`default.nix` and the `.interconnected` marker so you can move or remove
+them together.
 
-To remove the recursive import dependency, replace this directory with one aggregate module. The aggregate module must import every stack unit explicitly and supply their shared targets. Update the root importer so that only the aggregate module enters the module graph. Otherwise, `import-tree` will continue to discover each child independently. Keep the aggregate module and all stack units in one removal boundary.
+## Change how the stack loads or remove it
 
-Remove this directory only after removing the Caelestia inputs and all host-specific `caelestia/hypr-user.lua` additions. Existing VS Code extension data remains untouched by this configuration.
+To load the stack through one module, make that module import each child
+explicitly and give them their shared targets. Update the root importer to
+load only that module so it cannot also find the children individually.
+Keep all of these files together.
+
+To remove the stack, first remove the Caelestia inputs and each host's
+`caelestia/hypr-user.lua` additions. Existing VS Code extension data stays
+in place.

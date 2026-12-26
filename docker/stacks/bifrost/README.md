@@ -1,42 +1,44 @@
-# Bifrost Compose deployment
+# Set up and run Bifrost
 
-`modules/software/bifrost.nix` owns the Nix deployment: host-user selection,
-sops secrets, rotation hooks, and the NixOS/Darwin launchers. This directory
-owns the standalone Compose stack and its startup implementation. Docker
-provisioning and OpenCode configuration remain independent Nix features.
+Before rebuilding a host, [install its age key](#provision-keys-before-rebuilding)
+and [set up its GitLab and Azure credentials](#other-host-credentials).
 
-`credentials.json` is the ordered list of credential names shared by the Nix
-module and `start.py`; it contains no secret values. Keep it beside `start.py`.
-The startup arguments remain Compose file, generated config, port, and one
-secret-file path per credential in that order.
+## Where to make changes
 
-`docker/bifrost/config.json` is the single source for Azure deployments and
-pricing aliases. The Nix launcher uses it without a model-catalog projection;
-OpenCode discovers costs and token limits from Bifrost's `/v1/models`.
-`lib/ai` owns only the local Basalt model configuration.
+- Use `modules/software/bifrost.nix` to change the host user, SOPS secrets,
+  secret rotation hooks, or NixOS and Darwin launchers. Docker and OpenCode
+  have their own Nix features.
+- Use this directory to change the Compose stack or its startup code.
+- Use `docker/bifrost/config.json` to change Azure deployments and pricing
+  aliases. The Nix launcher uses this file directly. OpenCode reads costs and
+  token limits from Bifrost's `/v1/models` endpoint. Use `lib/ai` for the
+  local Basalt model configuration.
 
-The three runtime credentials are encrypted in `secrets/bifrost.json` using
-[sops-nix](https://github.com/Mic92/sops-nix). No plaintext `.env` is committed
-or needed: the service passes decrypted values directly to Docker Compose at
-runtime. Treat Docker daemon access as privileged: container environment values
-are accessible to Docker administrators.
+Keep `credentials.json` beside `start.py`. It lists credential names in the
+order expected by both the Nix module and the launcher. Pass the Compose
+file, generated config, and port first, then the secret-file paths in that order.
+
+[SOPS](https://github.com/Mic92/sops-nix) keeps the three credentials encrypted
+in `secrets/bifrost.json`. The launcher passes decrypted values to Compose
+when it starts, so you can skip creating an `.env` file. Limit access to
+the Docker daemon to trusted administrators, who can read container
+environment variables.
 
 ## Provision keys before rebuilding
 
-Age identities were generated for `studio`, `rwslaptop`, `gayming`, and recovery.
-The configuration expects each host's private identity at
-`${primaryUser.home}/.config/sops/age/keys.txt`. The primary user comes from
-`myConfig.user.name` on every host. Current paths:
+Copy each computer's own private age key to the path below before rebuilding.
+The configuration uses `myConfig.user.name` to choose the primary user
+and looks for `keys.txt` in that user's `.config/sops/age/` directory.
 
-- Studio: `/Users/selene/.config/sops/age/keys.txt`.
-- rwslaptop and gayming: `/home/selene/.config/sops/age/keys.txt`.
+| Host | Key path |
+| --- | --- |
+| `studio` | `/Users/selene/.config/sops/age/keys.txt` |
+| `rwslaptop`, `gayming` | `/home/selene/.config/sops/age/keys.txt` |
 
-The Linux identities were initially staged on Studio at
-`~/.config/sops/age/provision/{rwslaptop,gayming}.txt`. Transfer each identity
-**privately** to the matching host, with directory mode `0700` and file mode
-`0600`, *before* running `nixos-rebuild switch` there. These staging locations
-describe the initial setup, not a guarantee that the files are still present.
-Never add private identities to Git or the Nix store.
+If you set up the Linux keys on Studio, check
+`~/.config/sops/age/provision/{rwslaptop,gayming}.txt` for the original copies.
+Transfer each key privately. Set the directory permissions to `0700` and
+the file permissions to `0600`. Keep private keys out of Git and the Nix store.
 
 For a fresh NixOS installation, put the identity on a USB stick as `<host>.txt`. `install.sh` checks
 that it belongs to the host and puts it in place. See the
@@ -75,38 +77,39 @@ unrecoverable.
 
 ## Other host credentials
 
-The GitLab client PEM is independently managed at
-`~/certs/gitlab-at-rws-nl/git-rws-nl-mtls.pem` on **each** host, and the
-Azure CLI cache at `~/.azure` must be initialized with `az login` on each host.
-Neither is copied to the repository.
+On each host, put the GitLab client certificate at
+`~/certs/gitlab-at-rws-nl/git-rws-nl-mtls.pem`. Run `az login` on that host
+to set up the Azure CLI cache at `~/.azure`. Keep both out of Git.
 
-## Runtime
+## What happens when Bifrost starts
 
-The system launcher starts the `nix-bifrost` Compose project on
-`127.0.0.1:4000` through a dedicated nginx ingress proxy. Outbound traffic uses
-a separate default-deny Squid egress proxy with no published ports.
-NixOS starts the project at boot after Docker; Studio uses a launchd agent
-after login and starts Docker Desktop if needed.
-The containers are configured to restart when the Docker daemon restarts.
-The launcher selects its user's UID/GID on native Linux Docker and `0:0`
-inside Docker Desktop. Run it as the primary user, not with `sudo`.
-A network-disabled initialization container adjusts the Bifrost data volume's
-ownership before startup; it never mounts host credentials. Squid and nginx
-retain their fixed identities (`13:13` and `101:101`).
-The launcher retries startup if Docker or secrets are not yet ready.
-NixOS service retries failed launches every 30 seconds without a start-limit
-cutoff. A successful launch remains active; it does not redeploy every 30 seconds.
-The generated *non-secret* config is materialized at
-`~/.local/share/bifrost-compose/config.json` because Docker Desktop cannot
-bind-mount `/nix/store` paths. The launcher never creates `.env`.
+The launcher runs the `nix-bifrost` Compose project. Connect through nginx
+at `127.0.0.1:4000`. Outbound requests pass through a separate Squid proxy
+that blocks traffic by default and publishes no ports.
 
-The launcher reconciles Compose changes on startup. A changed generated JSON
-triggers container recreation; NixOS restarts the service when sops-nix rotates
-a credential. On macOS the launchd agent rechecks hourly and retries a failed
-launch every 30 seconds.
-The launcher records `applied-config.sha256` only after Compose reports that
-the services are running or healthy. A failed deployment stays pending and
-forces recreation on the next attempt, even if the host JSON already changed.
+| Platform | When it starts | User inside containers |
+| --- | --- | --- |
+| NixOS | At boot, after Docker starts | The launcher's UID and GID |
+| Studio | After login, through a launchd agent that starts Docker Desktop if needed | `0:0` |
+
+Run the launcher as the primary user. Before startup, a container with no
+network access sets ownership of the Bifrost data volume without mounting
+host credentials. Squid and nginx keep their fixed IDs (`13:13` and `101:101`).
+
+The launcher writes its non-secret config to
+`~/.local/share/bifrost-compose/config.json` so Docker Desktop can mount it.
+Containers restart when Docker restarts. If Docker or the secrets are still
+unavailable, NixOS retries every 30 seconds without a retry limit and stops
+retrying once the launch succeeds. On Studio, launchd checks every hour
+and retries failed launches every 30 seconds.
+
+On startup, the launcher recreates containers when the generated JSON
+changes. On NixOS, sops-nix also restarts the service after credential
+rotation. The launcher writes `applied-config.sha256` only after Compose
+reports that services are running or healthy. If startup fails, the next
+attempt recreates the containers even if the host JSON is already up to date.
+
+## Switch from the native service
 
 The previous native Bifrost state at `~/.local/share/bifrost` is left intact.
 When switching an existing machine, stop the old native service before

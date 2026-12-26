@@ -1,25 +1,29 @@
 # Ephemeral root
 
-With `myConfig.security.impermanence.enable`, `/` is a tmpfs that is empty after every boot. Only
-the state listed in [`impermanence.nix`](../../modules/config/security/impermanence.nix) stays,
-because it lives on `/persist`. Malware that hides in `/etc` or `/var` outside that list does not
-survive a reboot, and you find out which state a host really has.
+An ephemeral root starts with an empty root filesystem (`/`) at every boot.
+NixOS recreates its configuration from Nix. Your home, the Nix store, and
+files saved under `/persist` stay on disk. The
+[persistence module](../../modules/config/security/impermanence.nix) controls
+which files from places such as `/etc` and `/var` to keep. A reboot clears
+files outside these locations, including malware stored only on the root.
 
-It is **off on every host and cannot be enabled on the current disks**. `gayming` and `rwslaptop`
-have one ext4 filesystem for everything. Moving means a backup, an erased disk and a new
-installation. The build refuses the option until the new layout is in place.
+The option is `myConfig.security.impermanence.enable`. The checked-in
+`gayming` hardware configuration enables it. The installer sets up the new
+layout on either NixOS host. If your computer still uses the old disk layout,
+back up your files and reinstall. The build checks the layout before it lets
+you enable the option.
 
-## What it needs
+## Required filesystems
 
 | Path | Filesystem | Why |
 | --- | --- | --- |
-| `/` | tmpfs with `mode=755` | Empty after a boot. Without the mode, every user can write to it. The layout limits it to 8 GiB. |
-| `/nix` | btrfs, ext4 or xfs | The system itself. |
-| `/persist` | the same, with `neededForBoot = true` | The kept state. |
+| `/` | tmpfs with `mode=755` | Starts empty at boot. The mode restricts who can write to it. The layout caps it at 8 GiB. |
+| `/nix` | btrfs, ext4 or xfs | Stores the system and packages. |
+| `/persist` | the same, with `neededForBoot = true` | Stores files you choose to keep. |
 | `/home` | the same, with `neededForBoot = true` | sops reads `~/.config/sops/age/keys.txt` early in the boot. |
 
-Only a tmpfs root is supported. A btrfs root that is rolled back at boot needs a script that
-deletes data in the initrd, and a mistake there is worse than using some memory.
+Use tmpfs for the root. This clears it at boot without an early startup script
+that deletes data from a Btrfs root.
 
 ### Memory
 
@@ -30,8 +34,8 @@ a disk, so nothing from `/` or from memory ends up there.
 
 ### The password
 
-No host declares a password. It only exists in `/etc/shadow`, which is gone after a reboot, so
-**nobody could log in**. The option therefore reads the hash from `/persist/passwords/selene`:
+NixOS needs to recreate `/etc/shadow` at boot so you can log in.
+It reads the password hash for `selene` from `/persist/passwords/selene`.
 
 - The build fails if the file is configured outside `/persist`.
 - `nixos-rebuild` and `nixos-install` stop if the file has no complete hash in it. Setting
@@ -45,36 +49,37 @@ No host declares a password. It only exists in `/etc/shadow`, which is gone afte
   `mkpasswd` asks only once, so a typing mistake is easy. After the rebuild, try the new password
   with `su - selene` in a terminal before you log out.
 
-## See what would be lost
+## See what a reboot would remove
 
-This only reads. It works today, while the option is off:
+Run this read-only report to check which files you would lose. You can run
+it before you enable the option:
 
 ```bash
 ./scripts/impermanence-report.sh | less
 ```
 
 It lists every file on `/` that the list for this host does not cover. It skips other filesystems,
-such as a USB disk, a network share or the files of a running container. If you have a separate disk
-that you also want to erase, look at that one yourself. Decide for each one: forget
-it, declare it in Nix, or keep it:
+such as a USB disk, a network share or the files of a running container. Check separate disks yourself before erasing them. For each file in the
+report, decide whether to discard it, recreate it through Nix, or save it
+under `/persist`. To keep a directory, add an entry like this:
 
 ```nix
 environment.persistence."/persist".directories = ["/var/lib/example"];
 ```
 
-Known and accepted: `/root` (caches, SSH known hosts, trusted Nix settings) and
-`/var/lib/logrotate.status`. State folders that a service declares with `StateDirectory` are kept
+The current setup discards `/root`, including its caches, SSH known hosts,
+and trusted Nix settings, and `/var/lib/logrotate.status`. State folders that a service declares with `StateDirectory` are kept
 automatically. That covers Basalt's models, USBGuard and the file integrity database. Units that come from a package are not visible to Nix, so check the report again
 after you add a service.
 
 ## The home folder
 
-Keep the whole home on its own filesystem first. That is what the layout does, and nothing in it
-gets lost. Listing single files per user is a later step, if ever: browsers, Steam, 1Password,
-keyrings and rootless Podman all keep state there, and a forgotten folder is lost at the next boot.
+The layout keeps the whole home directory on its own filesystem. This
+preserves data from browsers, Steam, 1Password, keyrings, and rootless
+Podman without having to list each location.
 
-It also means that an ephemeral root **does not clean the home**. These can start malware again
-after a reboot:
+Because the home directory survives a reboot, software can start again from
+any of these locations, including unwanted software:
 
 - shell files, such as `~/.zshrc` and `~/.profile`
 - user services in `~/.config/systemd/user` and programs in `~/.config/autostart`
@@ -88,10 +93,10 @@ after a reboot:
 To wipe a computer and start clean, follow the [installation guide](../../NIXOS_INSTALLATION.md). The steps below
 are for keeping your files and settings.
 
-## Move a host
+## Move a host and restore its state
 
-Do one host at a time. **This erases the disk.** `install.sh` is for a clean install and does not
-restore a backup, so do not use it here.
+**This procedure erases the disk.** Move one host at a time. Use the steps
+below to restore the backup as part of the move.
 
 1. On the old system, run the report and add what you want to keep.
 2. Back up to another disk that keeps owners and permissions, mounted on `/mnt/backup`. Stop Docker
@@ -169,14 +174,15 @@ restore a backup, so do not use it here.
    nixos-install --flake /mnt/persist/etc/nixos/nix-config#<host> --no-root-passwd
    ```
 
-   It must end with `installation finished!`. If it stops, fix the cause and run it again. Do not
-   format again.
+   Wait for `installation finished!` before you reboot. If it stops early, fix
+   the cause and rerun the install command without formatting again.
 8. Log in, then check Wi-Fi, Bluetooth, `tailscale status`, `docker volume ls` and
    `ls /run/secrets`. Reboot and check again. Keep the backup for a few weeks.
 
 ## Unlock with both YubiKeys
 
-Do this after the first good boot. The passphrase keeps working.
+After you boot successfully, set up each YubiKey as a separate way to unlock
+the disk. Keep your passphrase available while you test.
 
 1. Make a recovery key. Write it on paper and keep it away from the computer:
 
@@ -245,4 +251,5 @@ nix build -L .#legacyPackages.x86_64-linux.vm-test-impermanence
 nix build -L .#legacyPackages.x86_64-linux.vm-test-impermanence-install
 ```
 
-The YubiKey steps and a real move with a backup are not tested.
+Use a real host to verify the YubiKey steps and a migration from backup.
+The automated tests cover the configuration and VM scenarios above.

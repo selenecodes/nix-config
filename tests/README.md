@@ -1,8 +1,8 @@
 # Repository tests
 
-The suite uses [nix-unit](https://nix-community.github.io/nix-unit/). Tests are
-Nix attribute sets with `expr` and `expected`, or `expectedError` for validation
-failures. Each test runs independently and reports its own result.
+Run these commands from the repository root. The Nix tests evaluate the
+configuration. The Python tests check the gateway code without starting
+containers or contacting external services.
 
 ```sh
 just test                  # Run evaluation tests for the current OS/architecture
@@ -11,7 +11,9 @@ just verify                # Flake evaluation, formatting, linting, and tests
 nix flake check            # Run the sandboxed test derivation for this platform
 ```
 
-Run one group directly:
+## Run one Nix test group
+
+Use this command to run the DisplayLink group on a supported platform:
 
 ```sh
 nix run .#nix-unit -- --flake ".#tests.$(nix eval --impure --raw --expr builtins.currentSystem).displaylink"
@@ -24,7 +26,7 @@ current platform's suite to include full native host evaluation:
 nix-unit --flake ".#tests.$(nix eval --impure --raw --expr builtins.currentSystem)"
 ```
 
-## Test groups
+## Find the right test group
 
 - `ai-model.nix`: model validation, optional fields, and defaults.
 - `ai-provider.nix`: provider validation and local/active-model rules.
@@ -38,8 +40,13 @@ nix-unit --flake ".#tests.$(nix eval --impure --raw --expr builtins.currentSyste
 - `security-nix.nix`: who can use the Nix daemon, signatures and build sandboxing.
 - `structure.nix`: repository layout and shared Caelestia targeting.
 
-Register new groups in `default.nix`. Name test attributes with a `test` prefix.
-Compare derivation paths or strings, not complete derivation attribute sets.
+## Add a Nix test
+
+Register new groups in `default.nix`. The
+[nix-unit](https://nix-community.github.io/nix-unit/) runner reports each test
+separately. Start each test name with `test`. Set `expr` to the expression
+you want to evaluate and use `expected` for the result, or `expectedError`
+for a validation failure. Use derivation paths or strings for comparisons.
 
 ```nix
 testEvdiModuleLoaded = {
@@ -48,7 +55,7 @@ testEvdiModuleLoaded = {
 };
 ```
 
-## Flake and commit integration
+## What the Nix checks run
 
 `modules/framework/testing.nix` exposes `tests.unit`, adds the nix-unit runner
 and development shell, and creates `checks.<system>.nix-unit` through the
@@ -67,16 +74,16 @@ theme files. Such import-from-derivation cannot build in nix-unit's isolated
 evaluation store on macOS, or build Darwin theme generators on Linux. Native
 host evaluation checks also run with `nix flake check --no-build`.
 
-`just check` uses `nix flake check --no-build`, so it evaluates configuration
-and check derivations but does not run the tests. The pre-commit hook calls
-`just verify`, which runs the Ruff and Pyrefly checks and both test suites.
+Use `just check` to evaluate the configuration and check derivations with
+`nix flake check --no-build`. Use `just verify` to also run Ruff, Pyrefly, and
+both test suites. The pre-push hook runs `just verify`.
 
-## Gateway runtime tests
+## Run the gateway tests
 
 `tests/python/` tests the launcher, default-deny egress policy, and GitLab MCP
-bridge. All credentials are synthetic. Docker process calls and HTTP/stdio
-transport boundaries are replaced; bridge tests use real MCP messages and
-AnyIO memory streams. Tests never start containers or contact external services.
+bridge. The tests use made-up credentials and stand-ins for Docker, HTTP, and
+standard input and output. The bridge tests pass real MCP messages through
+AnyIO memory streams.
 
 `uv run --locked pytest` uses `uv.lock` and reports branch-aware coverage for
 all Python scripts under `docker/stacks/bifrost`, with a 95% minimum. It writes

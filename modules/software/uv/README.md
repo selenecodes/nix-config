@@ -1,7 +1,7 @@
-# UV tools
+# Add a uv tool
 
-`default.nix` configures UV itself. Each file in `tools/` declares one PyPI
-package installed with `uv tool install` through `programs.uv.tool.packages`.
+Create `tools/<package-name>.nix` and add the PyPI package name to
+`programs.uv.tool.packages`. Use one file per tool.
 
-Add a tool as `tools/<package-name>.nix` using the package name as the entry in
-`programs.uv.tool.packages`. `import-tree` imports these files automatically.
+`import-tree` loads the file automatically. The configuration installs the
+package with `uv tool install`. Change `default.nix` to configure uv itself.

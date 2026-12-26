@@ -1,10 +1,12 @@
 # Feature targeting style
 
-Each file below `modules/config/` or `modules/software/` contributes one feature record through `repository.features`.
+When you add a feature under `modules/config/` or `modules/software/`, declare
+one record in `repository.features`. The record names the hosts that get the
+feature and the module each platform uses.
 
 ## Use shared modules
 
-Use the same module value for NixOS and Darwin when both platforms use the same configuration.
+If NixOS and Darwin use the same settings, define the module once and refer to it from both entries.
 
 ```nix
 let
@@ -28,7 +30,7 @@ in
 	}
 ```
 
-Use separate facets when the platforms need different packages, services, or configuration.
+If the platforms need different packages, services, or settings, give each platform its own module. Each platform entry is a facet.
 
 ```nix
 _: {
@@ -49,17 +51,17 @@ _: {
 }
 ```
 
-## Use wildcards deliberately
+## Choose which hosts get the feature
 
-Within a `nixos`, `darwin`, or `homeManager` facet, `targets = ["*"]` means every configured target for that module system. The framework expands the wildcard when it projects the feature.
+In each `nixos`, `darwin`, or `homeManager` entry, choose one form:
 
-Do not combine `"*"` with explicit target names. Use explicit names when a future host must not receive the feature automatically.
-
-The current output names are `gayming`, `rwslaptop`, and `studio`. `mac-studio` is a directory name, not an output name.
+- Use `targets = ["*"]` to include all current and future outputs for that module system.
+- List output names to include only those hosts. The current names are
+  `gayming`, `rwslaptop`, and `studio`. Use `studio` for the Mac Studio.
 
 ## Keep targeting with the feature
 
-Each independent feature declares its own targets. Do not use audience directories such as `common/` or `work/`, or directory helpers that supply targets to otherwise independent features.
+For a feature you can add or remove on its own, put the targets in the feature record. Keep its targets out of shared directory helpers and host-group directories such as `common/` or `work/`.
 
 ```nix
 let
@@ -83,4 +85,4 @@ _: {
 }
 ```
 
-Use a directory only for a coupled feature whose files share one removal boundary. Coupled directories include `.interconnected` and `README.md`; their `default.nix` may provide the shared targeting policy described by that README.
+Group a feature in a directory when you need to remove all its files together. Add an `.interconnected` marker and a `README.md`. If `default.nix` supplies the targets for the whole feature, describe them in the README.

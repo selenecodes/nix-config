@@ -1,8 +1,10 @@
-# Gayming NixOS installation
+# Set up the gayming desktop
 
-NixOS configuration for a gaming desktop with an NVIDIA RTX 5090, Hyprland, Caelestia, greetd with tuigreet, UWSM, and the Zen kernel.
+Turn off Secure Boot and Fast Boot in the firmware settings, then follow
+the [NixOS installation guide](../../../NIXOS_INSTALLATION.md).
 
-See the [NixOS installation guide](../../../NIXOS_INSTALLATION.md). Disable Secure Boot and Fast Boot in BIOS or UEFI before you install this host.
+This desktop uses an NVIDIA RTX 5090 and the Zen kernel. It runs Hyprland and
+Caelestia with UWSM and uses greetd with tuigreet for login.
 
 ## Checks after installation
 
@@ -12,17 +14,22 @@ See the [NixOS installation guide](../../../NIXOS_INSTALLATION.md). Disable Secu
 - Run `nvidia-smi`. If it fails, check that Secure Boot is disabled.
 - Start and unlock the 1Password SSH agent before Git signing.
 
-## Local inference
+## Run the local model
 
-The Nix-managed Bifrost gateway serves `basalt/muse-glimmer-1.5:30b` (Muse Glimmer 1.5, a dense 30B
-model) through its existing
-API. Bifrost sends Basalt requests to `http://gayming:8000`. On this desktop the gateway's
-egress proxy resolves `gayming` through Docker's host gateway, even away from
-home. The laptop and Mac use the desktop's home address (`10.10.50.10`). The first connection starts the engine.
-Run `basalt-start` to load it ahead of time and wait for readiness. In either
-case the proxy stops the container after 15 minutes without connections.
-The listener stays available for the next request. Desktop login and
-`basalt-stop` stop both the listener and the container.
+Use the Bifrost API to access `basalt/muse-glimmer-1.5:30b`, a dense
+30-billion-parameter model. Bifrost sends requests to `http://gayming:8000`.
+On the desktop, the Bifrost proxy uses Docker's host gateway to find
+`gayming`, even away from home. The laptop and Mac use the desktop's home
+address (`10.10.50.10`).
+
+The first connection starts Basalt. To load the model ahead of time, run
+`basalt-start` and wait for it to report readiness.
+
+After 15 minutes without connections, the proxy stops the container and keeps
+listening for the next request. Logging in to the desktop or running
+`basalt-stop` stops both the container and the listener.
+
+### Context and GPU memory
 
 The serving context is 1,048,576 tokens (the model's maximum), with int8 KV
 cache and up to 16 concurrent requests. On the RTX 5090 the NVFP4 weights and the
@@ -31,7 +38,9 @@ DFlash 2 drafter take about 16.3 GiB and one full-length conversation about 6.9 
 requests share the KV pool within that limit. To go back to Qwen4-35B-A3B, set
 `activeModel = qwen` in `lib/ai/basalt/default.nix`.
 
-After rebuilding, follow provisioning with `journalctl -fu basalt-prepare`.
+### First download and readiness
+
+After rebuilding, watch the setup logs with `journalctl -fu basalt-prepare`.
 The first run builds the upstream container and downloads an 18 GiB model pack.
 Allow additional disk space for the CUDA build image and runtime image.
 Provisioning requires internet access; later starts reuse the image and pack.
@@ -41,11 +50,13 @@ resume. Preparation checks that the container can read the config and model
 without loading GPU weights.
 Check readiness on the desktop with `curl --fail http://gayming:8000/health`.
 
-Basalt source is pinned to commit `c76e53e79a4825f6ff9373613e1b87b1bb42e6e5`
+### Source, model, and storage
+
+The build uses Basalt commit `c76e53e79a4825f6ff9373613e1b87b1bb42e6e5`
 from [jesdga95/basalt](https://github.com/jesdga95/basalt) (MIT, maintained by Jesus
 Gulfo). Its upstream Dockerfile is built for the active model's architecture (`museglimmer`) with CUDA 13.0.2, matching
 the documented release runtime. Upstream system and Python dependencies are
-resolved during the image build; the image is not a fully reproducible Nix build.
+resolved during the image build, so the build can pick up different dependency versions.
 No container vulnerability scan has been run in this development environment.
 
 The [Muse Glimmer 1.5 pack](https://huggingface.co/jesdga/Muse-Glimmer-1.5-Basalt)
