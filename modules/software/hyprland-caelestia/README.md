@@ -4,7 +4,7 @@ This stack targets the NixOS outputs `gayming` and `rwslaptop`. Every stack unit
 
 `hyprland.nix` enables Hyprland and UWSM. `greetd.nix` owns the tuigreet session and its Gnome Keyring PAM hook. `portals.nix` selects the Hyprland and GTK portal backends. `caelestia.nix` owns the shell, desktop applications, and session services. `theme.nix` owns generated-color settings, the upstream dots, the cursor, wallpaper seed, and the initialization service.
 
-The integrations require the final enable option from their base feature. `integrations/neovim.nix` requires `programs.neovim.enable`, and `integrations/zsh.nix` requires `programs.zsh.enable`. Caelestia launches Zed via `zeditor`, but does not manage its theme.
+The integrations require the final enable option from their base feature. `integrations/neovim.nix` requires `programs.neovim.enable`, and `integrations/zsh.nix` requires `programs.zsh.enable`. Caelestia launches Zed via `zeditor`, but does not manage its theme. `modules/software/vicinae.nix` replaces the Caelestia launcher, clipboard and emoji pickers: `theme.nix` clears their keys and Vicinae binds them.
 
 The stack depends on the `caelestia-shell`, `caelestia-dots`, and `sweet-theme` flake inputs. `desktop/base.nix` provides generic desktop services, so it is not a dependency of this stack. Caelestia writes generated colors below `~/.config/hypr/scheme/` and application theme files; Home Manager does not own those generated files.
 
