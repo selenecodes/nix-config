@@ -27,7 +27,13 @@ lsblk() {
 }
 findmnt() { if [[ $scenario == busy_mnt ]]; then echo "$tmp/mnt"; fi; }
 mount() { echo "$*" >> "$tmp/mounted"; }
-mountpoint() { [[ $scenario != not_mounted ]]; }
+umount() { echo "$*" > "$tmp/unmounted"; }
+mountpoint() {
+  case "$*" in
+    *installer-keys) [[ -e $tmp/mounted ]] ;;
+    *) [[ $scenario != not_mounted ]] ;;
+  esac
+}
 nix() {
   case "$*" in
     build*) [[ $scenario != offline ]] && echo "$tmp" ;;
@@ -48,7 +54,9 @@ age-keygen() { if [[ $scenario == other_key ]]; then echo age1other; else echo "
 mkpasswd() { echo "hash of $(cat)"; }
 nixos-generate-config() { echo '{ detected = true; }'; }
 disko() {
-  echo "$*" > "$tmp/erased"
+  echo "$*" >> "$tmp/erased"
+  # The first attempt fails, like with two different passphrases.
+  if [[ $scenario == passphrase* && $(grep -c . "$tmp/erased") == 1 ]]; then return 1; fi
   mkdir -p "$tmp/mnt/persist" "$tmp/mnt/home"
 }
 nixos-install() {
@@ -63,9 +71,9 @@ chown() { echo "$*" > "$tmp/owner"; }
 
 checks_before_erasing=(busy_mnt not_saved missing_key invalid_key other_key bad_cert no_cert offline bad_config
   vendor_on partition mounted same_label wrong_name replaced)
-for scenario in "${checks_before_erasing[@]}" not_mounted success laptop usb_partition retry wrong_password; do
+for scenario in "${checks_before_erasing[@]}" not_mounted passphrase_stop success laptop usb_partition retry wrong_password passphrase; do
   echo "installer test: $scenario"
-  rm -rf "${tmp:?}"/{mnt,repo,keys,checked,erased,installed,owner,mounted,sys}
+  rm -rf "${tmp:?}"/{mnt,repo,keys,checked,erased,installed,owner,mounted,unmounted,sys}
   disk=nvme0n1 host=gayming directory=gayming
   if [[ $scenario == laptop || $scenario == vendor_on ]]; then host=rwslaptop directory=work-laptop; fi
 
@@ -86,7 +94,7 @@ for scenario in "${checks_before_erasing[@]}" not_mounted success laptop usb_par
   saved=y keys="$tmp/keys" name=$disk retry=''
   if [[ $scenario == not_saved ]]; then saved=n; fi
   if [[ $scenario == wrong_name ]]; then name=y; fi
-  if [[ $scenario == retry ]]; then retry=y; fi
+  if [[ $scenario == retry || $scenario == passphrase ]]; then retry=y; fi
   if [[ $scenario == usb_partition ]]; then
     keys=sdb1
     rm -rf "$tmp/nixos-installer-keys"
@@ -108,7 +116,7 @@ for scenario in "${checks_before_erasing[@]}" not_mounted success laptop usb_par
   fail() { echo "failed: $*"; cat "$tmp/log"; exit 1; }
 
   case "$scenario" in
-    success|laptop|usb_partition|retry|wrong_password)
+    success|laptop|usb_partition|retry|wrong_password|passphrase)
       [[ $status == 0 ]] || fail "exit code $status"
       grep -q -- "--argstr device /dev/$disk .*/lib/disks/ephemeral-root.nix" "$tmp/erased" || fail "wrong disk"
       home="$tmp/mnt/home/test"
@@ -127,8 +135,11 @@ for scenario in "${checks_before_erasing[@]}" not_mounted success laptop usb_par
         [[ $(grep -cE '(citrix|displaylink)\.enable = false;' "$home/nix-config/modules/hosts/$directory/default.nix") == 2 ]] ||
           fail "Citrix or DisplayLink is still on"
       fi
-      if [[ $scenario == usb_partition ]]; then grep -q -- '-o ro /dev/sdb1' "$tmp/mounted" || fail "stick is writable"; fi ;;
-    not_mounted) [[ $status != 0 && -e $tmp/erased && ! -e $tmp/installed ]] || fail "installed without disks" ;;
+      if [[ $scenario == usb_partition ]]; then
+        grep -q -- '-o ro /dev/sdb1' "$tmp/mounted" || fail "stick is writable"
+        [[ -e $tmp/unmounted ]] || fail "stick is still mounted"
+      fi ;;
+    not_mounted | passphrase_stop) [[ $status != 0 && -e $tmp/erased && ! -e $tmp/installed ]] || fail "installed without disks" ;;
     *) [[ ! -e $tmp/erased && ! -e $tmp/installed ]] || fail "erased the disk" ;;
   esac
   # Nothing private stays behind in memory.
