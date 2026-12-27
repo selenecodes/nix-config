@@ -90,7 +90,7 @@
               triggerHowdyOnWake = false;
             };
             paths.wallpaperDir = "~/Pictures/Wallpapers";
-            services.useFahrenheit = false;
+            services.weatherUnits = "Celsius";
             session.commands = {
               logout = ["uwsm" "stop"];
               shutdown = ["systemctl" "poweroff"];
