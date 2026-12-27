@@ -105,11 +105,11 @@ in
   # outer evaluator has network access, just like the full host checks.
   // lib.optionalAttrs includeSystemEvaluation {
     testUnusedKernelModulesAreBlocked = {
-      expr = onBoth (host: builtins.filter (name: !(isBlocked host name)) ["algif_aead" "firewire_core" "ksmbd" "minix" "n_gsm" "qnx4" "qnx6" "rds" "sctp" "tipc" "ufs"]);
+      expr = onBoth (host: builtins.filter (name: !(isBlocked host name)) ["algif_aead" "firewire_core" "joydev" "ksmbd" "minix" "n_gsm" "qnx4" "qnx6" "rds" "sctp" "tipc" "ufs"]);
       expected = both [];
     };
     testDesktopModulesStayAvailable = {
-      expr = onBoth (host: builtins.filter (isBlocked host) ["af_alg" "algif_hash" "algif_skcipher" "btusb" "cifs" "joydev" "thunderbolt" "9pnet_virtio"]);
+      expr = onBoth (host: builtins.filter (isBlocked host) ["af_alg" "algif_hash" "algif_skcipher" "btusb" "cifs" "atkbd" "psmouse" "usbhid" "hid_generic" "thunderbolt" "9pnet_virtio"]);
       expected = both [];
     };
   }

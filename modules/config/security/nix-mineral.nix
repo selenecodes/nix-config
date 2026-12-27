@@ -30,7 +30,6 @@
                 qnx6 = true;
 
                 thunderbolt-related = false; # Dock and laptop suspend.
-                joystick-drivers = false; # Game controllers.
                 cifs = false; # SMB client. Keep the in-kernel server blocked.
                 squashfs = false; # Compressed application images.
                 # NixOS VM tests mount the store over virtio-9p.
