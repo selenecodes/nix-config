@@ -1,0 +1,49 @@
+# NixOS hardening
+
+Both Linux hosts use the [CIS preset](https://github.com/nix-community/nix-mineral/blob/main/presets/cis.nix)
+followed by the [compatibility preset](https://github.com/nix-community/nix-mineral/blob/main/presets/compatibility.nix).
+The [local module](../../modules/config/security/nix-mineral.nix) re-enables upstream
+module restrictions and records the exceptions. The [option reference](https://nix-community.github.io/nix-mineral/)
+explains upstream settings. Compatibility wins where the presets overlap.
+Local exceptions preserve container forwarding and Tailscale routing. Enabling
+the preset does not establish CIS compliance.
+
+CIS enables AppArmor and locks audit rules until reboot. Check loaded profiles
+with `sudo aa-status` and audit status with `sudo auditctl -s`. Shells that honor
+`TMOUT` log out after 15 idle minutes at the prompt. The default umask is 027.
+The SSH server on gayming disallows TCP forwarding. SSH stays off on rwslaptop.
+
+Git checks transferred objects and preserves symlinks. The kernel module
+restrictions cover CIFS and virtio-9p, so kernel SMB and 9p mounts may fail.
+
+The installer and impermanence manage mounts. The Nix daemon policy also covers
+macOS and limits access to root and the primary user. Firewall rules stay with
+the services that need them.
+
+## Reviewing an update
+
+Run `nix flake update nix-mineral` and review the revisions in `flake.lock`.
+Check the upstream preset and module groups, including changes to the pinned
+secureblue list. Run `just test` and `just check`. Inspect the generated rules
+for each host, for example with:
+
+```sh
+nix eval --raw '.#nixosConfigurations.gayming.config.environment.etc."modprobe.d/nix-mineral_disable-kmodules.conf".text'
+```
+
+Use `just boot <host>` on one machine at a time. Keep a previous generation
+available in the boot menu. After reboot, run `just security-report` and check
+that `modprobe -n -v ksmbd` and `modprobe -n -v sctp` show the blocking command.
+Check IPv4 connectivity, container networking, Bluetooth and suspend. Test keyboard and mouse input on both hosts, Tailscale
+on gayming, and the dock, DisplayLink and Citrix on rwslaptop.
+If the new generation fails, boot the previous one and revert the update.
+
+### Desktop profiles
+
+Obsidian, Signal and Slack start in complain mode. Save your work and quit
+these apps before switching generations. CIS can stop running processes when
+a new profile applies to them. Restart each app and check its access with
+`journalctl -k --grep=apparmor`. To block the private paths in the Slack
+profile, set `myConfig.security.apparmor.enforce = ["slack"];`.
+To remove the three profiles while keeping CIS AppArmor enabled, set
+`myConfig.security.apparmor.enable = false;`.

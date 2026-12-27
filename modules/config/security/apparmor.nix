@@ -97,7 +97,7 @@ _: {
           };
         in {
           options.myConfig.security.apparmor = {
-            enable = lib.mkEnableOption "AppArmor with profiles for desktop apps" // {default = true;};
+            enable = lib.mkEnableOption "AppArmor profiles for desktop apps" // {default = true;};
             enforce = lib.mkOption {
               type = lib.types.listOf (lib.types.enum (lib.attrNames apps));
               default = [];
@@ -116,7 +116,7 @@ _: {
               cfg.enforce;
 
             security.apparmor = {
-              # Load AppArmor in the kernel, next to Landlock, Yama and BPF. Needs a reboot.
+              # CIS already enables AppArmor. Standalone VM tests also need it.
               # See: https://docs.kernel.org/admin-guide/LSM/apparmor.html
               enable = true;
               # One profile per app.

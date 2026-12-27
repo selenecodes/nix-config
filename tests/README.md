@@ -33,8 +33,9 @@ nix-unit --flake ".#tests.$(nix eval --impure --raw --expr builtins.currentSyste
 - `feature-targeting.nix`: target selection and invalid target declarations.
 - `configurations.nix`: output-name uniqueness, host evaluation, Docker, and Zsh.
 - `displaylink.nix`: the laptop's DisplayLink service and kernel-package pairing.
-- `security.nix`: kernel hardening and open ports.
-- `security-apparmor.nix`: AppArmor profiles for desktop apps. `vm/apparmor.nix` tests them in a virtual machine.
+- `security-apparmor.nix`: desktop profile modes and key access. `vm/apparmor.nix` exercises the profiles in a VM.
+- `security.nix`: [nix-mineral](../docs/security/nix-mineral.md) module rules, kernel settings, desktop exceptions and open ports.
+- `security-impermanence.nix`: the ephemeral root option, its assertions and the kept state. `security-impermanence-vm.nix` and `security-impermanence-install-vm.nix` start virtual machines and are not part of `just test`; [the guide](../docs/security/impermanence.md#tests) has the commands.
 - `security-nix.nix`: who can use the Nix daemon, signatures and build sandboxing.
 - `structure.nix`: repository layout and shared Caelestia targeting.
 
@@ -60,7 +61,9 @@ tests and only host-specific tests matching the current OS and architecture,
 including full system evaluation. On x86_64-linux it tests `gayming` and
 `rwslaptop`; on aarch64-darwin it tests `studio` and skips the laptop's
 DisplayLink tests. The original unfiltered suite remains at `tests.unit`.
-The sandboxed suite excludes full host evaluation, which is also covered by
+The sandboxed suite skips the two generated module list tests because
+nix-mineral fetches the pinned secureblue list during evaluation. Run
+`just test` to include them. Full host evaluation is covered by
 native `eval-nixos-*` and `eval-darwin-*` flake checks. Those evaluate
 in the outer Nix evaluator because the host configurations import generated
 theme files. Such import-from-derivation cannot build in nix-unit's isolated

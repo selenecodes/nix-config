@@ -60,8 +60,11 @@ in {
       lib.hasInfix "profile obsidian ${installed}/bin/obsidian " security.apparmor.policies.obsidian.profile;
     expected = true;
   };
-  testCanBeSwitchedOff = {
-    expr = (configure {enable = false;}).security.apparmor.enable;
-    expected = false;
+  testDisablingProfilesKeepsCisAppArmor = {
+    expr = let
+      inherit ((configure {enable = false;}).security) apparmor;
+    in
+      apparmor.enable && apparmor.policies == {};
+    expected = true;
   };
 }
