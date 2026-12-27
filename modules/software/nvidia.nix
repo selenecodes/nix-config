@@ -33,7 +33,10 @@ _: {
           environment.sessionVariables = {
             GBM_BACKEND = "nvidia-drm";
             __GLX_VENDOR_LIBRARY_NAME = "nvidia";
-            # __GL_SHADER_DISK_CACHE_SKIP_CLEANUP = 1;
+            # The default 1 GiB cap is smaller than one DXVK game's pipelines
+            # (Overwatch alone fills it), so it evicts and recompiles every launch.
+            __GL_SHADER_DISK_CACHE_SIZE = "10737418240";
+            __GL_SHADER_DISK_CACHE_SKIP_CLEANUP = "1";
             LIBVA_DRIVER_NAME = "nvidia";
           };
         };
