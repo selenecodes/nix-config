@@ -68,7 +68,7 @@ _: {
                 message = "Set only one of myConfig.security.usbguard.rules and myConfig.security.usbguard.rulesFile.";
               }
               {
-                assertion = lib.length (builtins.split ''serial ("[^"]|[a-z-]* ?[{])'' cfg.rules) == 1;
+                assertion = lib.length (builtins.split ''serial[[:space:]]+("[^"]|[a-z-]*[[:space:]]*[{])'' cfg.rules) == 1;
                 message = "myConfig.security.usbguard.rules contains a serial number, and this repository is public. Use `just usbguard-rules --hash-only`, or `rulesFile`.";
               }
             ];

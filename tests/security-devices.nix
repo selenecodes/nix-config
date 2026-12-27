@@ -38,8 +38,8 @@ in {
       lib.length (failures {
         enable = true;
         rules = "# No serial number\n${rule}";
-      })) [''allow serial "123"'' ''allow serial one-of { "123" "456" }'' ''allow serial "" name "Key"'' rules];
-    expected = [1 1 0 0];
+      })) [''allow serial "123"'' ''allow serial   "123"'' ''allow serial one-of { "123" "456" }'' ''allow serial "" name "Key"'' rules];
+    expected = [1 1 1 0 0];
   };
   testUsbguardAcceptsOneSourceOfRules = {
     expr = {
