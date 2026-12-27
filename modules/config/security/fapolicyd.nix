@@ -39,13 +39,12 @@ _: {
               isSystemUser = true;
               group = "fapolicyd";
             };
-            environment.etc =
-              lib.mapAttrs' (name: text:
-                lib.nameValuePair "fapolicyd/${name}" {
-                  inherit text;
-                  mode = "0444";
-                })
-              files;
+            environment.etc = lib.mapAttrs' (name: text:
+              lib.nameValuePair "fapolicyd/${name}" {
+                inherit text;
+                mode = "0444";
+              })
+            files;
             systemd.tmpfiles.rules = ["d /var/lib/fapolicyd 0770 root fapolicyd -"];
             systemd.services.fapolicyd = {
               description = "Report execution outside Nix store and system wrappers";
