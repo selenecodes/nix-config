@@ -36,8 +36,6 @@ accepted=(
   fs.suid_dumpable kernel.io_uring_disabled kernel.perf_event_paranoid kernel.sysrq kernel.yama.ptrace_scope
   # A single kernel error should not take the desktop down.
   kernel.oops_limit kernel.warn_limit
-  # Home networks announce their IPv6 routes this way.
-  net.ipv6.conf.all.accept_ra net.ipv6.conf.default.accept_ra
 )
 
 report_kernel() {

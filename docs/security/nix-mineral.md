@@ -1,9 +1,20 @@
 # NixOS hardening
 
-Both Linux hosts use the [nix-mineral compatibility preset](https://github.com/nix-community/nix-mineral/blob/main/presets/compatibility.nix).
+Both Linux hosts use the [CIS preset](https://github.com/nix-community/nix-mineral/blob/main/presets/cis.nix)
+followed by the [compatibility preset](https://github.com/nix-community/nix-mineral/blob/main/presets/compatibility.nix).
 The [local module](../../modules/config/security/nix-mineral.nix) re-enables upstream
 module restrictions and records the exceptions. The [option reference](https://nix-community.github.io/nix-mineral/)
-explains upstream settings. The CIS preset is separate and is not enabled.
+explains upstream settings. Compatibility wins where the presets overlap.
+Local exceptions preserve container forwarding and Tailscale routing. Enabling
+the preset does not establish CIS compliance.
+
+CIS enables AppArmor and locks audit rules until reboot. Check loaded profiles
+with `sudo aa-status` and audit status with `sudo auditctl -s`. Shells that honor
+`TMOUT` log out after 15 idle minutes at the prompt. The default umask is 027.
+The SSH server on gayming disallows TCP forwarding. SSH stays off on rwslaptop.
+
+Git checks transferred objects and preserves symlinks. The kernel module
+restrictions cover CIFS and virtio-9p, so kernel SMB and 9p mounts may fail.
 
 The installer and impermanence manage mounts. The Nix daemon policy also covers
 macOS and limits access to root and the primary user. Firewall rules stay with

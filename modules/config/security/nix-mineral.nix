@@ -9,7 +9,8 @@
 
           nix-mineral = {
             enable = true;
-            preset = ["compatibility"];
+            # Later presets win when desktop compatibility and CIS overlap.
+            preset = ["cis" "compatibility"];
 
             # The installer and impermanence own the mounts and executable paths.
             filesystems.enable = false;
@@ -30,18 +31,12 @@
                 qnx6 = true;
 
                 thunderbolt-related = false; # Dock and laptop suspend.
-                cifs = false; # SMB client. Keep the in-kernel server blocked.
                 squashfs = false; # Compressed application images.
-                # Allow guest mounts over virtio-9p. Linux-hosted NixOS tests use virtiofs.
-                "9p" = false;
-                "9pnet" = false;
-                "9pnet_virtio" = false;
               };
             };
 
             settings = {
-              # Keep Git symlinks and automatic Bluetooth adapter startup.
-              etc.harden-gitconfig = false;
+              # Keep automatic Bluetooth adapter startup.
               etc.harden-bluetooth = false;
 
               kernel = {
@@ -58,6 +53,9 @@
               };
             };
           };
+
+          # Keep Git object checks but check out symlinks as links.
+          programs.git.config.core.symlinks = true;
 
           # Allow privileged io_uring users. Upstream disables it for everyone.
           boot.kernel.sysctl."kernel.io_uring_disabled" = 1;
