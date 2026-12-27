@@ -20,7 +20,7 @@ in {
   nodes.machine = {pkgs, ...}: {
     imports = [host (feature "config/security/apparmor.nix")];
     myConfig.security.apparmor.enforce = ["obsidian"];
-    environment.systemPackages = [pkgs.obsidian pkgs.signal-desktop pkgs.slack pkgs.bubblewrap pkgs.python3];
+    environment.systemPackages = [pkgs.obsidian pkgs.signal-desktop pkgs.slack pkgs.bubblewrap pkgs.python3 pkgs.procps pkgs.util-linux];
     services.dbus.implementation = "broker";
     virtualisation = {
       # Starts on first use, so it does not slow down the boot.
@@ -59,6 +59,16 @@ in {
         profiles = machine.succeed("cat /sys/kernel/security/apparmor/profiles")
         for profile in ["obsidian (enforce)", "signal (complain)", "slack (complain)"]:
             assert profile in profiles, profiles
+
+    with subtest("The apparmor.d profiles attach in the Nix store and survive reload"):
+        machine.succeed("systemctl reload apparmor.service")
+        profiles = machine.succeed("cat /sys/kernel/security/apparmor/profiles")
+        for name in ["findmnt", "lsblk", "top"]:
+            assert f"{name} (complain)" in profiles, profiles
+        machine.succeed("findmnt / && lsblk")
+        machine.succeed("systemd-run --unit=profile-test ${pkgs.procps}/bin/top -b -d 30")
+        machine.wait_until_succeeds("grep -F 'top (complain)' /proc/$(systemctl show -p MainPID --value profile-test)/attr/current")
+        machine.succeed("systemctl stop profile-test")
 
     machine.succeed(as_user("mkdir -p ~/.ssh ~/.config/sops ~/notes && echo secret | tee ~/.ssh/id_test ~/.config/sops/key ~/notes/note"))
 

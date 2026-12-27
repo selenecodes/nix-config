@@ -33,7 +33,7 @@ nix-unit --flake ".#tests.$(nix eval --impure --raw --expr builtins.currentSyste
 - `feature-targeting.nix`: target selection and invalid target declarations.
 - `configurations.nix`: output-name uniqueness, host evaluation, Docker, and Zsh.
 - `displaylink.nix`: the laptop's DisplayLink service and kernel-package pairing.
-- `security-apparmor.nix`: desktop profile modes and key access. `vm/apparmor.nix` exercises the profiles in a VM.
+- `security-apparmor.nix`: desktop key access and apparmor.d profile selection. `vm/apparmor.nix` exercises the profiles in a VM.
 - `security.nix`: [nix-mineral](../docs/security/nix-mineral.md) module rules, kernel settings, desktop exceptions and open ports.
 - `security-impermanence.nix`: the ephemeral root option, its assertions and the kept state. `security-impermanence-vm.nix` and `security-impermanence-install-vm.nix` start virtual machines and are not part of `just test`; [the guide](../docs/security/impermanence.md#tests) has the commands.
 - `security-nix.nix`: who can use the Nix daemon, signatures and build sandboxing.

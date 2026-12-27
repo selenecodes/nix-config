@@ -1,6 +1,6 @@
-# AppArmor: keep chat and notes apps away from keys and passwords.
+# Desktop profiles and selected tools from apparmor.d.
 #
-# The profiles allow everything except a short list of paths and calls. That stops an
+# The desktop profiles allow everything except a short list of paths and calls. That stops an
 # app, or a plugin inside it, that simply reads a key file. It does not stop an attacker
 # who asks another program to read it, for example over D-Bus.
 #
@@ -26,6 +26,22 @@ _: {
             signal = "${pkgs.signal-desktop}/bin/signal-desktop";
             slack = "${pkgs.slack}/bin/slack";
           };
+
+          collection = pkgs.callPackage ../../../lib/apparmor-d {};
+          selected = lib.filterAttrs (_: mode: mode != "disable") cfg.profiles;
+          prepared =
+            pkgs.runCommand "apparmor-d-selected" {
+              nativeBuildInputs = [pkgs.apparmor-parser];
+            } ''
+              bash ${../../../lib/apparmor-d/select.sh} ${collection} ${lib.escapeShellArgs (lib.attrNames selected)}
+            '';
+          policies =
+            lib.mapAttrs mkPolicy apps
+            // lib.mapAttrs (name: state: {
+              inherit state;
+              path = "${prepared}/${name}";
+            })
+            selected;
 
           privatePaths = [
             # Keys and password stores
@@ -97,7 +113,12 @@ _: {
           };
         in {
           options.myConfig.security.apparmor = {
-            enable = lib.mkEnableOption "AppArmor profiles for desktop apps" // {default = true;};
+            enable = lib.mkEnableOption "desktop and apparmor.d profiles" // {default = true;};
+            profiles = lib.mkOption {
+              type = lib.types.attrsOf (lib.types.enum ["complain" "enforce" "disable"]);
+              default = {};
+              description = "Modes by apparmor.d filename. Explicit deny rules also apply in complain mode.";
+            };
             enforce = lib.mkOption {
               type = lib.types.listOf (lib.types.enum (lib.attrNames apps));
               default = [];
@@ -106,39 +127,63 @@ _: {
             };
           };
 
-          config = lib.mkIf cfg.enable {
-            # The app sandbox mounts folders when it starts, which an enforced profile blocks.
-            assertions =
-              map (name: {
-                assertion = !(config.myConfig.security.appSandbox.${name}.enable or false);
-                message = "Use either myConfig.security.apparmor.enforce or myConfig.security.appSandbox for ${name}, not both.";
-              })
-              cfg.enforce;
+          # Only select tools with tested store attachments. Keep the desktop
+          # apps on their own policies, including Signal's signal-desktop binary.
+          config = lib.mkMerge [
+            {
+              myConfig.security.apparmor.profiles = {
+                findmnt = lib.mkDefault "complain";
+                lsblk = lib.mkDefault "complain";
+                top = lib.mkDefault "complain";
+              };
+            }
 
-            security.apparmor = {
-              # CIS already enables AppArmor. Standalone VM tests also need it.
-              # See: https://docs.kernel.org/admin-guide/LSM/apparmor.html
-              enable = true;
-              # One profile per app.
-              # See: https://gitlab.com/apparmor/apparmor/-/wikis/QuickProfileLanguage
-              policies = lib.mapAttrs mkPolicy apps;
-            };
+            (lib.mkIf cfg.enable {
+              # The app sandbox mounts folders when it starts, which an enforced profile blocks.
+              assertions =
+                [
+                  {
+                    assertion = lib.all (
+                      name:
+                        builtins.match "[a-zA-Z0-9][a-zA-Z0-9._+-]*" name
+                        != null
+                        && !(apps ? ${name})
+                        && name != "signal-desktop"
+                    ) (lib.attrNames selected);
+                    message = "Use simple apparmor.d profile names and keep Obsidian, Signal and Slack on their desktop policies.";
+                  }
+                ]
+                ++ map (name: {
+                  assertion = !(config.myConfig.security.appSandbox.${name}.enable or false);
+                  message = "Use either myConfig.security.apparmor.enforce or myConfig.security.appSandbox for ${name}, not both.";
+                })
+                cfg.enforce;
 
-            # Check the profiles during the build, so a mistake fails there and not at boot.
-            # See: https://gitlab.com/apparmor/apparmor/-/blob/v5.0.2/parser/apparmor_parser.pod
-            system.checks = [
-              (pkgs.runCommand "apparmor-profiles-check" {} ''
-                # The configuration for boot, but with files from the store instead of /etc.
-                sed 's|^Include /etc/apparmor.d$|Include ${etc."apparmor.d".source}|' \
-                  ${etc."apparmor/parser.conf".source} > parser.conf
-                for name in ${lib.escapeShellArgs (lib.attrNames apps)}; do
-                  ${pkgs.apparmor-parser}/bin/apparmor_parser --config-file parser.conf \
-                    --skip-kernel-load ${etc."apparmor.d".source}/$name
-                done
-                touch $out
-              '')
-            ];
-          };
+              security.apparmor = {
+                # CIS already enables AppArmor. Standalone VM tests also need it.
+                # See: https://docs.kernel.org/admin-guide/LSM/apparmor.html
+                enable = true;
+                # One profile per app.
+                # See: https://gitlab.com/apparmor/apparmor/-/wikis/QuickProfileLanguage
+                inherit policies;
+              };
+
+              # Check the profiles during the build, so a mistake fails there and not at boot.
+              # See: https://gitlab.com/apparmor/apparmor/-/blob/v5.0.2/parser/apparmor_parser.pod
+              system.checks = [
+                (pkgs.runCommand "apparmor-profiles-check" {} ''
+                  # The configuration for boot, but with files from the store instead of /etc.
+                  sed 's|^Include /etc/apparmor.d$|Include ${etc."apparmor.d".source}|' \
+                    ${etc."apparmor/parser.conf".source} > parser.conf
+                  for name in ${lib.escapeShellArgs (lib.attrNames policies)}; do
+                    ${pkgs.apparmor-parser}/bin/apparmor_parser --config-file parser.conf \
+                      --skip-kernel-load ${etc."apparmor.d".source}/$name
+                  done
+                  touch $out
+                '')
+              ];
+            })
+          ];
         };
       };
     }

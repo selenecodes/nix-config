@@ -38,12 +38,45 @@ Check IPv4 connectivity, container networking, Bluetooth and suspend. Test keybo
 on gayming, and the dock, DisplayLink and Citrix on rwslaptop.
 If the new generation fails, boot the previous one and revert the update.
 
-### Desktop profiles
+### AppArmor profiles
+
+Both NixOS hosts use two sets of profiles. The three desktop profiles are
+local. The system tools use [apparmor.d](https://github.com/roddhjav/apparmor.d/tree/4c4fec70fcd19307a871b3ecc7f117a9ad989c9f),
+the collection packaged by [security.nix](https://github.com/Yunor743/security.nix/tree/b8aaaa877a52d084df2328303c4a4a369dab86fe/packages/apparmor-d).
+We pin the collection and Go dependencies directly. Our build runs the
+upstream preprocessor with Nix store paths, expands includes for selected
+profiles and checks them with the same parser configuration as the host.
+Only selected profiles load. A missing or incompatible selection fails the build.
+
+#### System tools
+
+`findmnt`, `lsblk` and `top` start in complain mode. **Explicit deny rules
+still block access**, including the network denials in the lsblk profile.
+Check `sudo aa-status` and `journalctl -k --grep=apparmor` before enforcing
+a profile. To confirm that a program actually attaches, run `top` and check
+`cat /proc/$(pgrep -n -x top)/attr/current` in another terminal.
+
+Use the filename in the upstream collection. For example, to try acpi and
+remove the findmnt profile, add these settings to the host configuration.
+
+```nix
+myConfig.security.apparmor.profiles = {
+  acpi = "complain";
+  findmnt = "disable";
+};
+```
+
+Set a profile to `"enforce"` only after testing. The local package adapts
+common executable and library paths. Additional profiles may need NixOS
+rules for wrappers, helpers or persistent directories. Test them one at a
+time. Keep Signal on its desktop policy to avoid overlapping attachments.
+
+#### Desktop apps
 
 Obsidian, Signal and Slack start in complain mode. Save your work and quit
 these apps before switching generations. CIS can stop running processes when
 a new profile applies to them. Restart each app and check its access with
 `journalctl -k --grep=apparmor`. To block the private paths in the Slack
 profile, set `myConfig.security.apparmor.enforce = ["slack"];`.
-To remove the three profiles while keeping CIS AppArmor enabled, set
+To remove both sets of profiles while keeping CIS AppArmor enabled, set
 `myConfig.security.apparmor.enable = false;`.
