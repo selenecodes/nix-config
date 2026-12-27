@@ -32,6 +32,10 @@ in
         "kernel.unprivileged_bpf_disabled" = "1";
         "kernel.yama.ptrace_scope" = "1";
         "net.ipv6.conf.*.accept_redirects" = "0";
+        "net.ipv6.conf.default.max_addresses" = "1";
+        "net.ipv6.conf.default.autoconf" = "0";
+        "net.ipv6.conf.default.router_solicitations" = "0";
+        "net.ipv6.conf.default.dad_transmits" = "0";
       };
     in {
       expr = onBoth (host: lib.mapAttrs (name: _: toString host.boot.kernel.sysctl.${name}) policy);
@@ -39,13 +43,12 @@ in
     };
     testDesktopCompatibility = {
       expr = onBoth (host: {
-        inherit (host.nix-mineral.settings.network) ip-forwarding max-addresses tcp-sack;
+        inherit (host.nix-mineral.settings.network) ip-forwarding tcp-sack;
         inherit (host.nix-mineral.settings.system) multilib;
         mounts = host.nix-mineral.filesystems.enable;
       });
       expected = both {
         ip-forwarding = true;
-        max-addresses = false;
         tcp-sack = true;
         multilib = true;
         mounts = false;

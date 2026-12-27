@@ -32,7 +32,7 @@
                 thunderbolt-related = false; # Dock and laptop suspend.
                 cifs = false; # SMB client. Keep the in-kernel server blocked.
                 squashfs = false; # Compressed application images.
-                # NixOS VM tests mount the store over virtio-9p.
+                # Allow guest mounts over virtio-9p. Linux-hosted NixOS tests use virtiofs.
                 "9p" = false;
                 "9pnet" = false;
                 "9pnet_virtio" = false;
@@ -55,11 +55,6 @@
                 ip-forwarding = true; # Let container engines manage forwarding.
                 tcp-sack = true; # Recover from packet loss efficiently.
                 random-mac = false; # Keep DHCP reservations stable.
-                # Preserve IPv6 autoconfiguration and temporary addresses.
-                max-addresses = false;
-                router-advertisements = "on";
-                router-solicitations = false;
-                neighbor-solicitations = false;
               };
             };
           };

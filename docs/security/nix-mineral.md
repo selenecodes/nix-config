@@ -23,6 +23,6 @@ nix eval --raw '.#nixosConfigurations.gayming.config.environment.etc."modprobe.d
 Use `just boot <host>` on one machine at a time. Keep a previous generation
 available in the boot menu. After reboot, run `just security-report` and check
 that `modprobe -n -v ksmbd` and `modprobe -n -v sctp` show the blocking command.
-Check IPv6, container networking, Bluetooth and suspend. Test keyboard and mouse input on both hosts, Tailscale
+Check IPv4 connectivity, container networking, Bluetooth and suspend. Test keyboard and mouse input on both hosts, Tailscale
 on gayming, and the dock, DisplayLink and Citrix on rwslaptop.
 If the new generation fails, boot the previous one and revert the update.
