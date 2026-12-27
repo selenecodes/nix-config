@@ -22,14 +22,14 @@ tool() { nix run --inputs-from "$repo" "nixpkgs#$1" -- "${@:2}" 2> /dev/null; }
 # Kernel settings that kernel-hardening-checker wants and we leave as they are.
 accepted=(
   # Needs a feature we do not use, or breaks normal use.
-  cfi debugfs efi ia32_emulation init_on_free lockdown mitigations module.sig_enforce nosmt
-  bdev_allow_write_mounted proc_mem.force_override kernel.modules_disabled user.max_user_namespaces
+  cfi efi ia32_emulation lockdown mitigations module.sig_enforce nosmt
+  kernel.modules_disabled user.max_user_namespaces
   # The kernel already picks the right value for this CPU. The CPU section shows the result.
-  gather_data_sampling indirect_target_selection l1tf mds mmio_stale_data pti
+  gather_data_sampling indirect_target_selection l1tf mds mmio_stale_data
   reg_file_data_sampling retbleed spec_rstack_overflow spec_store_bypass_disable spectre_bhi
   spectre_v2 spectre_v2_user srbds tsa tsx tsx_async_abort vmscape
-  # Covered by iommu.strict=1 and the default of translated DMA.
-  intel_iommu iommu
+  # nix-mineral requests strict, translated DMA.
+  iommu
   # Covered by kernel.kptr_restrict=2.
   hash_pointers
   # Different value chosen on purpose.
