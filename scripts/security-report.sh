@@ -31,25 +31,21 @@ accepted=(
   # Needs a feature we do not use, or breaks normal use. debugfs, init_on_free and lockdown can
   # be turned on in modules/config/security/kernel-optional.nix.
   cfi debugfs efi ia32_emulation init_on_free lockdown mitigations module.sig_enforce nosmt
-  bdev_allow_write_mounted proc_mem.force_override kernel.modules_disabled user.max_user_namespaces
+  bdev_allow_write_mounted kernel.modules_disabled user.max_user_namespaces
   # The kernel already picks the right value for this CPU. The CPU section shows the result.
   gather_data_sampling indirect_target_selection l1tf mds mmio_stale_data pti
   reg_file_data_sampling retbleed spec_rstack_overflow spec_store_bypass_disable spectre_bhi
   spectre_v2 spectre_v2_user srbds tsa tsx tsx_async_abort vmscape
   # Covered by iommu.strict=1 and iommu.passthrough=0. The IOMMU section shows the result.
   intel_iommu iommu
-  # Covered by kernel.kptr_restrict=2.
-  hash_pointers
   # Different value chosen on purpose.
-  kernel.io_uring_disabled kernel.sysrq kernel.yama.ptrace_scope
+  kernel.io_uring_disabled kernel.sysrq kernel.yama.ptrace_scope proc_mem.force_override
   # The checker wants 3, which only patched kernels have. 2 is the strictest level here.
   kernel.perf_event_paranoid
   # The checker wants 0. We use -1, which is stricter.
   net.ipv6.conf.all.accept_source_route net.ipv6.conf.default.accept_source_route
-  # A single kernel error should not take the desktop down.
-  kernel.oops_limit kernel.warn_limit
-  # Home networks announce their IPv6 routes this way.
-  net.ipv6.conf.all.accept_ra net.ipv6.conf.default.accept_ra
+  # Drivers also warn about harmless problems, and those should not take the desktop down.
+  kernel.warn_limit
 )
 
 # Security options that have to be built into the kernel.

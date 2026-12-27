@@ -5,7 +5,8 @@
 #
 # Unprivileged user namespaces stay on, because Steam and browser sandboxes need them.
 # Reverse path filtering (rp_filter) is not set, because the strict mode breaks Tailscale.
-# IPv6 router advertisements (accept_ra) stay on, because home networks need them.
+# Not followed from kernel-hardening-checker: kernel.warn_limit, because drivers also warn about
+# harmless problems and the limit would crash the desktop. scripts/security-report.sh lists the rest.
 let
   # `install` also stops modprobe from loading a module by name.
   # blacklistedKernelModules only stops loading by alias.
@@ -271,6 +272,15 @@ in {
               # rely on where something is. The kernels here already do this by default.
               # See: https://docs.kernel.org/admin-guide/kernel-parameters.html
               "randomize_kstack_offset=on"
+              # Never print real memory addresses in kernel messages, not even while debugging memory
+              # caches with slab_debug. Otherwise already the default.
+              # See: https://docs.kernel.org/admin-guide/kernel-parameters.html
+              "hash_pointers=always"
+              # Only a debugger can write to read-only memory of another program through /proc/PID/mem.
+              # `never` is stricter, but can break breakpoints in debuggers.
+              # The gayming kernel already does this by default, the laptop kernel does not.
+              # See: https://docs.kernel.org/admin-guide/kernel-parameters.html
+              "proc_mem.force_override=ptrace"
 
               # ====================================
               # Devices and legacy calls
@@ -329,6 +339,10 @@ in {
               # this if one does not.
               # See: https://docs.kernel.org/admin-guide/sysctl/kernel.html#io-uring-disabled
               "kernel.io_uring_disabled" = 1;
+              # Stop the computer after 100 kernel crashes that it survived, instead of 10000. Some
+              # attacks need to crash the kernel thousands of times. A single crash changes nothing.
+              # See: https://docs.kernel.org/admin-guide/sysctl/kernel.html#oops-limit
+              "kernel.oops_limit" = 100;
               # Hide kernel memory addresses from everyone, including root.
               # See: https://docs.kernel.org/admin-guide/sysctl/kernel.html#kptr-restrict
               "kernel.kptr_restrict" = 2;
@@ -409,6 +423,19 @@ in {
               # The same for new interfaces.
               # See: https://docs.kernel.org/networking/ip-sysctl.html
               "net.ipv6.conf.default.accept_source_route" = -1;
+              # The kernel itself ignores IPv6 routers that announce themselves. IPv6 at home keeps
+              # working, because NetworkManager reads these messages and turns this off for its own
+              # interfaces anyway. This covers interfaces that NetworkManager does not manage.
+              # See: https://github.com/NetworkManager/NetworkManager/blob/main/src/core/devices/nm-device.c
+              "net.ipv6.conf.all.accept_ra" = 0;
+              # The same for new interfaces.
+              # See: https://docs.kernel.org/networking/ip-sysctl.html
+              "net.ipv6.conf.default.accept_ra" = 0;
+              # No Multipath TCP, which spreads one connection over several networks.
+              # Off because nothing here needs it, and any program could use it to reach extra kernel
+              # code. Programs that try it fall back to normal TCP.
+              # See: https://docs.kernel.org/networking/mptcp-sysctl.html
+              "net.mptcp.enabled" = 0;
               # Keep accepting connections during a flood of fake ones. Already the default.
               # See: https://docs.kernel.org/networking/ip-sysctl.html
               "net.ipv4.tcp_syncookies" = 1;

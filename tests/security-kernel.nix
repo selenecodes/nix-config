@@ -52,29 +52,46 @@ in {
         "fs.suid_dumpable"
         "kernel.io_uring_disabled"
         "kernel.kexec_load_disabled"
+        "kernel.oops_limit"
         "kernel.perf_event_paranoid"
         "net.ipv4.conf.all.accept_redirects"
         "net.ipv4.conf.all.accept_source_route"
         "net.ipv4.tcp_rfc1337"
         "net.ipv6.conf.*.accept_redirects"
+        "net.ipv6.conf.all.accept_ra"
         "net.ipv6.conf.all.accept_source_route"
+        "net.ipv6.conf.default.accept_ra"
+        "net.mptcp.enabled"
       ]
       config.boot.kernel.sysctl);
     expected = both {
       "fs.suid_dumpable" = 0;
       "kernel.io_uring_disabled" = 1;
       "kernel.kexec_load_disabled" = 1;
+      "kernel.oops_limit" = 100;
       "kernel.perf_event_paranoid" = 2;
       "net.ipv4.conf.all.accept_redirects" = 0;
       "net.ipv4.conf.all.accept_source_route" = 0;
       "net.ipv4.tcp_rfc1337" = 1;
       "net.ipv6.conf.*.accept_redirects" = 0;
+      "net.ipv6.conf.all.accept_ra" = 0;
       "net.ipv6.conf.all.accept_source_route" = -1;
+      "net.ipv6.conf.default.accept_ra" = 0;
+      "net.mptcp.enabled" = 0;
     };
   };
-  # Strict rp_filter breaks Tailscale, and home networks announce IPv6 routes with accept_ra.
-  testRoutingSettingsAreLeftAlone = {
-    expr = onBoth (config: builtins.filter (name: lib.hasSuffix ".rp_filter" name || lib.hasSuffix ".accept_ra" name) (builtins.attrNames config.boot.kernel.sysctl));
+  # Strict rp_filter breaks Tailscale.
+  testReversePathFilterIsLeftAlone = {
+    expr = onBoth (config: builtins.filter (lib.hasSuffix ".rp_filter") (builtins.attrNames config.boot.kernel.sysctl));
+    expected = both [];
+  };
+  # The kernel ignores IPv6 router announcements, so NetworkManager has to handle them.
+  testNetworkManagerHandlesIpv6Routers = {
+    expr = onBoth (config: config.networking.networkmanager.enable);
+    expected = both true;
+  };
+  testMemoryParametersOnBothHosts = {
+    expr = onBoth (config: lib.subtractLists config.boot.kernelParams ["hash_pointers=always" "proc_mem.force_override=ptrace"]);
     expected = both [];
   };
   testOnlyGaymingBlocksHibernation = {
