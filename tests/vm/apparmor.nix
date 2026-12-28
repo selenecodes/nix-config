@@ -1,5 +1,5 @@
-# The AppArmor profiles on a running system. The apps are stand-ins that run the command
-# they are given, because the real ones need a desktop.
+# The AppArmor profiles on a running system. Signal runs under Xvfb.
+# Obsidian and Slack are stand-ins that run the command they are given.
 {
   lib,
   pkgs,
@@ -11,16 +11,16 @@
   username = hostConfig.myConfig.user.name;
   standIn = name: pkgs.writeShellScriptBin name ''exec "$@"'';
 in {
-  node.pkgs = lib.mkForce (pkgs.extend (_: _: {
+  node.pkgs = lib.mkForce (pkgs.extend (_: prev: {
     obsidian = standIn "obsidian";
-    signal-desktop = standIn "signal-desktop";
+    signal-desktop = import ../../lib/signal-desktop.nix prev.signal-desktop;
     slack = standIn "slack";
   }));
 
   nodes.machine = {pkgs, ...}: {
     imports = [host (feature "config/security/apparmor.nix")];
     myConfig.security.apparmor.enforce = ["obsidian"];
-    environment.systemPackages = [pkgs.obsidian pkgs.signal-desktop pkgs.slack pkgs.bubblewrap pkgs.python3 pkgs.procps pkgs.util-linux];
+    environment.systemPackages = [pkgs.obsidian pkgs.signal-desktop pkgs.xvfb-run pkgs.slack pkgs.bubblewrap pkgs.python3 pkgs.procps pkgs.util-linux];
     services.dbus.implementation = "broker";
     virtualisation = {
       # Starts on first use, so it does not slow down the boot.
@@ -28,8 +28,8 @@ in {
         enable = true;
         enableOnBoot = false;
       };
-      memorySize = 2048;
-      diskSize = 4096;
+      memorySize = 4096;
+      diskSize = 6144;
     };
   };
 
@@ -57,7 +57,7 @@ in {
         for module in ["landlock", "yama", "apparmor", "bpf"]:
             assert module in modules, f"{module} is not in {modules}"
         profiles = machine.succeed("cat /sys/kernel/security/apparmor/profiles")
-        for profile in ["obsidian (enforce)", "signal (complain)", "slack (complain)"]:
+        for profile in ["obsidian (enforce)", "signal-desktop (complain)", "slack (complain)"]:
             assert profile in profiles, profiles
 
     with subtest("The apparmor.d profiles attach in the Nix store and survive reload"):
@@ -97,7 +97,12 @@ in {
     with subtest("Other apps keep working and private files are logged"):
         machine.succeed(as_user("slack cat ~/.ssh/id_test"))
         machine.wait_until_succeeds(f"journalctl -b --grep 'apparmor=.*profile=\"slack\" name=\"{home}/.ssh/id_test\"'")
-        machine.succeed(as_user("signal-desktop cat ~/.config/sops/key"))
+
+    with subtest("The bundled Signal executable runs under the upstream profile"):
+        machine.succeed("readlink -f $(command -v signal-desktop) | grep -F /lib/signal-desktop/signal-desktop")
+        machine.succeed(as_user("dbus-run-session -- xvfb-run -a signal-desktop > ~/signal.log 2>&1 < /dev/null &"))
+        machine.wait_until_succeeds(f"test -s {home}/.config/Signal/sql/db.sqlite")
+        machine.wait_until_succeeds("grep -Fx 'signal-desktop (complain)' /proc/$(pgrep -o -x signal-desktop)/attr/current")
 
     with subtest("Sandboxes still work, also inside an enforced app"):
         machine.succeed(as_user("unshare --user --map-root-user true"))

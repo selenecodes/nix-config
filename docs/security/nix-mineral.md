@@ -40,8 +40,8 @@ If the new generation fails, boot the previous one and revert the update.
 
 ### AppArmor profiles
 
-Both NixOS hosts use two sets of profiles. The three desktop profiles are
-local. The system tools use [apparmor.d](https://github.com/roddhjav/apparmor.d/tree/4c4fec70fcd19307a871b3ecc7f117a9ad989c9f),
+Both NixOS hosts use two sets of profiles. Obsidian and Slack have local
+policies. Signal and the system tools use [apparmor.d](https://github.com/roddhjav/apparmor.d/tree/4c4fec70fcd19307a871b3ecc7f117a9ad989c9f),
 the collection packaged by [security.nix](https://github.com/Yunor743/security.nix/tree/b8aaaa877a52d084df2328303c4a4a369dab86fe/packages/apparmor-d).
 We pin the collection and Go dependencies directly. Our build runs the
 upstream preprocessor with Nix store paths, expands includes for selected
@@ -69,11 +69,30 @@ myConfig.security.apparmor.profiles = {
 Set a profile to `"enforce"` only after testing. The local package adapts
 common executable and library paths. Additional profiles may need NixOS
 rules for wrappers, helpers or persistent directories. Test them one at a
-time. Keep Signal on its desktop policy to avoid overlapping attachments.
+time.
 
-#### Desktop apps
+#### Signal
 
-Obsidian, Signal and Slack start in complain mode. Save your work and quit
+The Linux package keeps the executable produced by Signal's electron-builder
+step. The command `signal-desktop` links to `lib/signal-desktop/signal-desktop`
+in its own Nix store path. This lets the upstream profile attach without
+confining other Electron apps. The package still uses the pinned nixpkgs
+Electron runtime and Signal sources. The override can require a local build.
+The macOS package stays unchanged.
+
+Signal starts in complain mode. Its upstream profile replaces the local
+private-path rules. The Chrome sandbox and link opener profiles follow
+`myConfig.security.apparmor.profiles.signal-desktop`. The link opener rule
+takes precedence over the generic rule for gio.
+
+Quit and reopen Signal after switching. Check the running profile with
+`cat /proc/$(pgrep -o -x signal-desktop)/attr/current`. Expect
+`signal-desktop (complain)`. Check links, attachments, calls, screen sharing
+and keyring access before changing the mode to `"enforce"`.
+
+#### Local desktop profiles
+
+Obsidian and Slack start in complain mode. Save your work and quit
 these apps before switching generations. CIS can stop running processes when
 a new profile applies to them. Restart each app and check its access with
 `journalctl -k --grep=apparmor`. To block the private paths in the Slack

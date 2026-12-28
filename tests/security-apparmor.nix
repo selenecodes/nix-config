@@ -6,7 +6,7 @@
   inherit (hosts) gayming;
   configure = settings: (gayming.extendModules {modules = [{myConfig.security.apparmor = settings;}];}).config;
   enforced = (configure {enforce = ["slack"];}).security.apparmor.policies;
-  desktop = lib.getAttrs ["obsidian" "signal" "slack"];
+  desktop = lib.getAttrs ["obsidian" "slack"];
   states = lib.mapAttrs (_: policy: policy.state);
 in {
   testDesktopAndCollectionStartInComplainMode = {
@@ -16,7 +16,9 @@ in {
       lsblk = "complain";
       top = "complain";
       obsidian = "complain";
-      signal = "complain";
+      signal-desktop = "complain";
+      signal-desktop-chrome-sandbox = "complain";
+      child-open-strict = "complain";
       slack = "complain";
     });
   };
@@ -33,12 +35,10 @@ in {
     expected = {
       states = {
         obsidian = "complain";
-        signal = "complain";
         slack = "enforce";
       };
       deniesSshKeys = {
         obsidian = false;
-        signal = false;
         slack = true;
       };
     };
@@ -49,16 +49,27 @@ in {
         (configure {
           profiles = {
             findmnt = "disable";
+            signal-desktop = "enforce";
             top = "enforce";
             acpi = "complain";
           };
         }).security.apparmor.policies;
     in
       !(policies ? findmnt)
+      && lib.all (name: policies.${name}.state == "enforce") ["signal-desktop" "signal-desktop-chrome-sandbox" "child-open-strict"]
       && policies.top.state == "enforce"
       && policies.lsblk.state == "complain"
       && policies.acpi.state == "complain"
       && lib.all (name: lib.hasSuffix "-apparmor-d-selected/${name}" policies.${name}.path) ["top" "lsblk" "acpi"];
+    expected = true;
+  };
+  testSignalUsesUpstreamPolicy = {
+    expr = lib.all (host: let
+      inherit (host.config.security.apparmor) policies;
+    in
+      !(policies ? signal)
+      && lib.hasSuffix "-apparmor-d-selected/signal-desktop" policies.signal-desktop.path
+      && lib.hasInfix "lib/signal-desktop" host.pkgs.signal-desktop.postInstall) (lib.attrValues hosts);
     expected = true;
   };
   testOtherSecurityModulesStayActive = {

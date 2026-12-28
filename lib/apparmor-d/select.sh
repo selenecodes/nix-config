@@ -18,6 +18,17 @@ for name in "$@"; do
       s/flags=\(complain,/flags=(/
       s/,complain([,)])/\1/
     }' > "$out/$name"
+  # Signal calls gio through open_path (px). Give the upstream transition
+  # precedence over the desktop abstraction's generic gio inheritance (ix).
+  if [[ $name == signal-desktop ]]; then
+    sed -i 's/^  @{open_path} /  priority=3 @{open_path} /' "$out/$name"
+    grep -F 'priority=3 @{open_path}' "$out/$name" | grep -F -- '-> child-open-strict' >/dev/null
+  fi
+  # This named transition target has no executable attachment of its own.
+  if [[ $name == child-open-strict ]]; then
+    grep -q '^profile child-open-strict ' "$out/$name"
+    continue
+  fi
   if ! grep '^profile ' "$out/$name" | grep -F 'nix/store/' >/dev/null; then
     echo "No Nix store attachment in apparmor.d profile '$name'" >&2
     exit 1

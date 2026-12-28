@@ -23,12 +23,17 @@ _: {
           # The command that starts each app. Everything it starts gets the same limits.
           apps = {
             obsidian = "${pkgs.obsidian}/bin/obsidian";
-            signal = "${pkgs.signal-desktop}/bin/signal-desktop";
             slack = "${pkgs.slack}/bin/slack";
           };
 
           collection = pkgs.callPackage ../../../lib/apparmor-d {};
-          selected = lib.filterAttrs (_: mode: mode != "disable") cfg.profiles;
+          signalMode = cfg.profiles.signal-desktop;
+          selected =
+            lib.filterAttrs (_: mode: mode != "disable") cfg.profiles
+            // lib.optionalAttrs (signalMode != "disable") {
+              child-open-strict = signalMode;
+              signal-desktop-chrome-sandbox = signalMode;
+            };
           prepared =
             pkgs.runCommand "apparmor-d-selected" {
               nativeBuildInputs = [pkgs.apparmor-parser];
@@ -127,13 +132,13 @@ _: {
             };
           };
 
-          # Only select tools with tested store attachments. Keep the desktop
-          # apps on their own policies, including Signal's signal-desktop binary.
+          # The Signal profile attaches to the app inside its Linux bundle.
           config = lib.mkMerge [
             {
               myConfig.security.apparmor.profiles = {
                 findmnt = lib.mkDefault "complain";
                 lsblk = lib.mkDefault "complain";
+                signal-desktop = lib.mkDefault "complain";
                 top = lib.mkDefault "complain";
               };
             }
@@ -148,9 +153,17 @@ _: {
                         builtins.match "[a-zA-Z0-9][a-zA-Z0-9._+-]*" name
                         != null
                         && !(apps ? ${name})
-                        && name != "signal-desktop"
+                        && name != "signal"
                     ) (lib.attrNames selected);
-                    message = "Use simple apparmor.d profile names and keep Obsidian, Signal and Slack on their desktop policies.";
+                    message = "Use simple apparmor.d names, signal-desktop for Signal, and local policies for Obsidian and Slack.";
+                  }
+                  {
+                    assertion = !(cfg.profiles ? child-open-strict || cfg.profiles ? signal-desktop-chrome-sandbox);
+                    message = "Signal's two helper policies follow profiles.signal-desktop.";
+                  }
+                  {
+                    assertion = signalMode != "enforce" || !(config.myConfig.security.appSandbox.signal.enable or false);
+                    message = "Do not enforce Signal's profile together with the Signal app sandbox.";
                   }
                 ]
                 ++ map (name: {
