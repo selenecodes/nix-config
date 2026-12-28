@@ -17,7 +17,7 @@
               enable = true;
               mode = "complain";
               # Enforce one at a time, after checking its log. For example:
-              # profiles.signal-desktop = "enforce";
+              # profiles.top = "enforce";
             };
 
             # The CIS preset stops every running program that gained a profile. With profiles for

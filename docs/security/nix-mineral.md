@@ -59,16 +59,13 @@ use:
 
 ```nix
 security.apparmor-d.profiles = {
-  signal-desktop = "enforce";
+  top = "enforce";
   hyprland = "disable";
 };
 ```
 
 Add missing rules with `security.apparmor-d.localOverrides.<profile>`. If an
 enforced profile breaks the login or the boot, start the previous generation.
-
-The Signal package keeps the executable that its own build produces, so the
-`signal-desktop` profile attaches to Signal and not to other Electron apps.
 
 `nix flake update security-nix` updates the module, the package and the
 profiles together. Review the change first, because this code runs as root.

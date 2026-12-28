@@ -36,10 +36,6 @@ in {
       aliases = true;
     };
   };
-  testSignalKeepsItsOwnExecutable = {
-    expr = lib.mapAttrs (_: host: lib.hasInfix "lib/signal-desktop" host.pkgs.signal-desktop.postInstall) hosts;
-    expected = both true;
-  };
   testOtherSecurityModulesStayActive = {
     # BPF has to be last. See nixos/modules/security/default.nix in nixpkgs.
     expr = onBoth (config: {
