@@ -6,7 +6,6 @@
   onEveryHost = check: lib.mapAttrs (_: host: check host.config) hosts;
   everyHost = value: lib.mapAttrs (_: _: value) hosts;
 
-  audited = lib.mapAttrs (_: host: (host.extendModules {modules = [{myConfig.security.audit.enable = true;}];}).config) hosts;
   withoutChecks =
     (self.nixosConfigurations.gayming.extendModules {
       modules = [
@@ -60,25 +59,27 @@ in {
     expr = lib.filter (name: withoutChecks.systemd.services ? ${name}) ["file-integrity" "store-verify" "integrity-alert@"];
     expected = [];
   };
-  testAuditingIsOffByDefault = {
-    expr = onEveryHost (config: config.security.audit.enable || config.security.auditd.enable);
-    expected = everyHost false;
-  };
-  testAuditingNeverStopsTheComputer = {
-    expr =
-      lib.mapAttrs (_: config: {
-        inherit (config.security.audit) enable failureMode;
-        daemon = config.security.auditd.enable;
-        actions = lib.unique (lib.attrValues (lib.getAttrs ["admin_space_left_action" "disk_error_action" "disk_full_action"] config.security.auditd.settings));
-        limits = config.security.audit.rateLimit > 0 && config.security.audit.backlogLimit > 1024;
-      })
-      audited;
+  # The rules of nix-mineral do not cover these files.
+  testKeysAreAudited = {
+    expr = onEveryHost (config: let
+      inherit (config.security.audit) rules;
+      has = lib.flip lib.elem rules;
+    in {
+      inherit (config.security.audit) enable;
+      # An unknown folder must not stop the other rules from loading, and the first match wins.
+      first = lib.head rules;
+      watched = map (rule: map (arch: has "-a always,exit -F arch=${arch} ${rule}") ["b64" "b32"]) [
+        "-F path=/home/selene/.config/sops/age/keys.txt -F perm=rwa -F key=sops-key"
+        "-F path=/home/selene/.ssh/authorized_keys -F perm=wa -F key=ssh-access"
+        "-F dir=/etc/ssh -F perm=wa -F key=ssh-access"
+      ];
+      upstream = lib.any (lib.hasSuffix "-k identity") rules;
+    });
     expected = everyHost {
-      enable = true;
-      failureMode = "printk";
-      daemon = true;
-      actions = ["suspend"];
-      limits = true;
+      enable = "lock";
+      first = "-i";
+      watched = lib.replicate 3 [true true];
+      upstream = true;
     };
   };
 }

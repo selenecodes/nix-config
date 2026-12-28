@@ -29,6 +29,10 @@ _: {
           user = config.users.users.${config.myConfig.user.name};
           home = lib.replaceStrings ["."] ["\\\\."] user.home;
           stateDir = "/var/lib/file-integrity";
+          # Other disks and subvolumes than /, which `find -xdev` does not enter by itself. On gayming / is in
+          # memory, so nearly everything that stays is on these.
+          otherDisks = lib.attrNames (lib.filterAttrs (path: fileSystem: !(lib.elem path ["/" "/nix"]) && lib.elem fileSystem.fsType ["btrfs" "ext4" "xfs"]) config.fileSystems);
+          containerData = lib.concatMap (root: map (name: "${root}/var/lib/${name}") ["docker" "containerd" "containers"]) ["" "/persist"];
           wrapperNames = lib.mapAttrsToList (_: wrapper: wrapper.program) (lib.filterAttrs (_: wrapper: wrapper.enable) config.security.wrappers);
 
           fileIntegrity = pkgs.writeShellApplication {
@@ -120,7 +124,7 @@ _: {
                 local path
                 local -A wrappers=(${lib.concatMapStringsSep " " (name: "[${lib.escapeShellArg name}]=1") wrapperNames})
                 while IFS= read -r -d "" path; do echo "$path"; done < <(
-                  find / -xdev \( -path /nix -o -path /var/lib/docker -o -path /var/lib/containerd -o -path /var/lib/containers \) -prune \
+                  find ${lib.escapeShellArgs (["/"] ++ otherDisks)} -xdev \( ${lib.concatMapStringsSep " -o " (path: "-path ${path}") (["/nix"] ++ containerData)} \) -prune \
                     -o -type f -perm /6000 -uid -1000 -print0 2> /dev/null
                 )
                 for path in ${config.security.wrapperDir}/*; do
