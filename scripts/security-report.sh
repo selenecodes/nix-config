@@ -174,6 +174,76 @@ report_apparmor() {
   fi
 }
 
+# Use the local daemon so its PIDs correspond to this host's /proc.
+local_docker() {
+  docker --host unix:///run/docker.sock "$@"
+}
+
+report_docker() {
+  section "Docker security"
+  local daemon path profiles ids id rows name pid privileged label seccomp
+  if ! systemctl is-active --quiet docker.service; then
+    skip "Docker is inactive"
+    return
+  fi
+
+  daemon=$(systemctl show -p MainPID --value docker.service)
+  if [[ ! $daemon =~ ^[1-9][0-9]*$ ]] ||
+    ! path=$(read_privileged grep -az '^PATH=' "/proc/$daemon/environ" 2>/dev/null | tr -d '\0'); then
+    skip "cannot read Docker's PATH; run sudo -v and retry"
+  elif PATH="${path#PATH=}" command -v apparmor_parser >/dev/null; then
+    ok "apparmor_parser available to Docker"
+  else
+    warn "apparmor_parser missing from Docker's PATH"
+  fi
+
+  if ! profiles=$(read_privileged cat /sys/kernel/security/apparmor/profiles 2>/dev/null); then
+    skip "cannot read Docker's AppArmor profile; check securityfs and run sudo -v"
+  elif grep -Fxq 'docker-default (enforce)' <<< "$profiles"; then
+    ok "docker-default loaded and enforcing"
+  else
+    warn "docker-default missing or not enforcing"
+  fi
+
+  if ! ids=$(local_docker ps -q 2>/dev/null); then
+    skip "cannot list local Docker containers"
+    return
+  elif [[ -z $ids ]]; then
+    skip "no running containers"
+    return
+  fi
+
+  while read -r id; do
+    if ! rows=$(local_docker inspect --type container --format '{{.Name}} {{.State.Pid}} {{.HostConfig.Privileged}}' "$id" 2>/dev/null); then
+      skip "cannot inspect $id"
+      continue
+    fi
+    read -r name pid privileged <<< "$rows"
+    name=${name#/}
+    if [[ $privileged == true ]]; then warn "$name runs privileged"; else ok "$name is not privileged"; fi
+    if [[ ! $pid =~ ^[1-9][0-9]*$ ]]; then
+      skip "$name has no running PID"
+      continue
+    fi
+
+    # Docker metadata can say docker-default even when the init process is unconfined.
+    if ! label=$(read_privileged cat "/proc/$pid/attr/apparmor/current" 2>/dev/null); then
+      skip "cannot read $name AppArmor label"
+    elif [[ $label == *' (enforce)' ]]; then
+      ok "$name AppArmor: $label"
+    else
+      warn "$name AppArmor: $label"
+    fi
+    if ! seccomp=$(read_privileged grep '^Seccomp:' "/proc/$pid/status" 2>/dev/null); then
+      skip "cannot read $name seccomp mode"
+    elif [[ $seccomp =~ ^Seccomp:[[:space:]]+2$ ]]; then
+      ok "$name seccomp filter active"
+    else
+      warn "$name seccomp filter inactive"
+    fi
+  done <<< "$ids"
+}
+
 report_encryption() {
   local mount=$1 source types
   # An exact mount avoids falling back to / when /persist is missing.
@@ -243,6 +313,7 @@ if [[ $OSTYPE != darwin* ]]; then
   report_kernel
   report_audit
   report_apparmor
+  if has docker; then report_docker; fi
 fi
 report_ports
 if has systemd-analyze; then report_services; fi

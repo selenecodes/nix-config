@@ -6,6 +6,12 @@
   onBoth = f: lib.mapAttrs (_: host: f host.config) hosts;
   both = value: lib.mapAttrs (_: _: value) hosts;
 in {
+  testDockerCanFindAppArmorParser = {
+    expr = lib.mapAttrs (_: host:
+      lib.elem host.pkgs.apparmor-parser host.config.systemd.services.docker.path)
+    hosts;
+    expected = both true;
+  };
   testCollectionStartsInComplainMode = {
     expr = onBoth (config: {
       inherit (config.security.apparmor-d) enable mode profiles;
