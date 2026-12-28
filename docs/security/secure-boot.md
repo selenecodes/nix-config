@@ -4,8 +4,8 @@ Everything on this page is off by default. Each part needs a step that only you 
 
 | Option | What it does | Hosts |
 | --- | --- | --- |
-| `myConfig.security.secureBoot.enable` | Signs the boot files with your own key | Both, but see [gayming](#gayming-is-not-encrypted) |
-| `myConfig.security.fido2Unlock.enable` | Unlocks the disk with a YubiKey | `rwslaptop` |
+| `myConfig.security.secureBoot.enable` | Signs the boot files with your own key | Both |
+| `myConfig.security.fido2Unlock.enable` | Unlocks the disk with a YubiKey | `rwslaptop`. [gayming already does this](impermanence.md#unlock-with-both-yubikeys) |
 | `myConfig.security.tpm2.enable` | Adds tools to read the TPM | Both |
 
 Set options in `modules/hosts/<host>/default.nix`. `rwslaptop` lives in `work-laptop`.
@@ -18,7 +18,7 @@ change the firmware of `rwslaptop`.
 
 1. Make a NixOS installer USB stick. You need it if the computer does not boot.
 2. If Windows is also installed, save its BitLocker recovery key. Changing Secure Boot makes Windows ask for it.
-3. On `rwslaptop`, find the encrypted disk and make two backups:
+3. Find the encrypted disk and make two backups. Skip the ones you already made for `gayming`:
 
    ```bash
    sudo cryptsetup status cryptroot | grep device:   # For example /dev/nvme0n1p2
@@ -27,8 +27,8 @@ change the firmware of `rwslaptop`.
    sudo cryptsetup luksHeaderBackup "$disk" --header-backup-file luks-header.img
    ```
 
-   Write the recovery key down and keep it away from the laptop. Move `luks-header.img` to an encrypted
-   place that is not the laptop. Anyone with that file and a passphrase that worked when you made it can
+   Write the recovery key down and keep it away from the computer. Move `luks-header.img` to an encrypted
+   place that is not on this computer. Anyone with that file and a passphrase that worked when you made it can
    open the disk.
 
 ## Turn on Secure Boot
@@ -44,7 +44,8 @@ Keep Secure Boot off in the firmware until step 7.
    sudo du -sh /boot/EFI/nixos
    ```
 
-2. Make the keys. They go to `/var/lib/sbctl`. Never copy them into this repository.
+2. Make the keys. They go to `/var/lib/sbctl`, which `gayming` keeps between boots. Never copy them into this
+   repository.
 
    ```bash
    sudo nix run nixpkgs#sbctl -- create-keys
@@ -93,7 +94,7 @@ Every later rebuild signs its files automatically.
 - **The boot menu** no longer lets you edit the kernel command line. `configurationLimit` still applies.
 - **NVIDIA** keeps working. Secure Boot does not turn on kernel lockdown here, and our kernels do not require
   signed modules. This also means that root can still load any module. See
-  [kernel.nix](../../modules/config/security/kernel.nix) for why lockdown is off.
+  [NixOS hardening](nix-mineral.md) for the kernel settings that are on.
 - **Windows** keeps starting, because `--microsoft` includes its keys. Do not let another Linux system use the
   `EFI/nixos` folder: Lanzaboote deletes files there that it does not know.
 - **USB sticks** with the NixOS installer only start after you turn Secure Boot off.
@@ -160,18 +161,6 @@ The TPM can also hold a disk key and release it only if the PCRs match. We do no
   still experimental.
 
 If you ever use the TPM, add a PIN (`--tpm2-with-pin=yes`) and keep the passphrase and recovery key.
-
-## gayming is not encrypted
-
-The disk of `gayming` is not encrypted. Someone who can reach the disk can read everything, including the
-Secure Boot keys, and can change the system without touching the boot files. Secure Boot adds little until
-that is fixed, so a rebuild with it on prints a warning. The YubiKey option refuses to build.
-
-The way to encrypt it is a reinstall with [`install.sh`](../../NIXOS_INSTALLATION.md), which sets up LUKS2.
-**That erases the whole disk.** Back up at least your home folder, the age key and the container data first.
-Basalt downloads its model again. After that you type a passphrase at every boot, so the computer can no longer
-start by itself after a power cut or when you wake it from off over the network. Remote access works only
-after someone unlocks it. Commit the new `hardware-configuration.nix`. Then all options on this page work there too.
 
 Sources: [Lanzaboote](https://github.com/nix-community/lanzaboote/tree/v1.2.0/docs),
 [sbctl](https://github.com/Foxboron/sbctl/wiki/FAQ),

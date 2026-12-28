@@ -42,11 +42,6 @@
             # Makes and enrols the keys, and checks the signatures.
             # See: https://github.com/Foxboron/sbctl
             environment.systemPackages = [pkgs.sbctl];
-
-            warnings = lib.optional (config.boot.initrd.luks.devices == {}) ''
-              Secure Boot is on, but the disk of ${config.networking.hostName} is not encrypted. Anyone who can
-              reach the disk can copy the signing key or change the system. See docs/security/secure-boot.md.
-            '';
           };
         };
       };

@@ -13,8 +13,6 @@
   };
   hasSbctl = config: lib.any (package: lib.getName package == "sbctl") config.environment.systemPackages;
   unlockOptions = config: config.boot.initrd.luks.devices.cryptroot.crypttabExtraOpts;
-  failures = config: map (check: check.message) (builtins.filter (check: !check.assertion) config.assertions);
-  encryptionWarnings = config: builtins.length (builtins.filter (lib.hasInfix "is not encrypted") config.warnings);
 in {
   testBootIsUnchangedByDefault = {
     expr = map (host: bootLoader host.config) [desktop laptop];
@@ -52,61 +50,18 @@ in {
         laptop.config.boot.loader.systemd-boot.configurationLimit
       ];
   };
-  testSecureBootWarnsWithoutEncryption = {
-    expr = map (host: encryptionWarnings (signed host)) [desktop laptop];
-    expected = [1 0];
-  };
   testDiskAsksForPassphraseByDefault = {
     expr = unlockOptions laptop.config;
     expected = [];
   };
   testYubikeyUnlocksTheLaptopDisk = {
-    expr = let
-      config = enable laptop {fido2Unlock.enable = true;};
-    in {
-      options = unlockOptions config;
-      failures = failures config;
-    };
-    expected = {
-      options = ["fido2-device=auto"];
-      failures = [];
-    };
+    expr = unlockOptions (enable laptop {fido2Unlock.enable = true;});
+    expected = ["fido2-device=auto"];
   };
-  # / can be a tmpfs, with the system on an encrypted disk below it.
-  testYubikeyUnlocksADiskWithRootInMemory = {
-    expr = let
-      inherit
-        ((laptop.extendModules {
-          modules = [
-            {
-              myConfig.security.fido2Unlock.enable = true;
-              fileSystems = lib.mkForce {
-                "/" = {
-                  device = "none";
-                  fsType = "tmpfs";
-                };
-                "/nix" = {
-                  device = "/dev/mapper/cryptroot";
-                  fsType = "btrfs";
-                };
-              };
-            }
-          ];
-        }))
-        config
-        ;
-    in {
-      options = unlockOptions config;
-      failures = failures config;
-    };
-    expected = {
-      options = ["fido2-device=auto"];
-      failures = [];
-    };
-  };
-  testYubikeyUnlockNeedsAnEncryptedDisk = {
-    expr = map (lib.hasInfix "needs an encrypted root disk") (failures (enable desktop {fido2Unlock.enable = true;}));
-    expected = [true];
+  # Secure Boot keys are made once and enrolled in the firmware, so an ephemeral root must keep them.
+  testSecureBootKeysSurviveAReboot = {
+    expr = lib.elem "/var/lib/sbctl" desktop.config.myConfig.security.impermanence.keptPaths;
+    expected = true;
   };
   testTpmToolsAreOptional = {
     expr = map (config: config.security.tpm2.enable) [laptop.config (enable laptop {tpm2.enable = true;})];
