@@ -36,6 +36,22 @@ in {
       aliases = true;
     };
   };
+  # Compiling takes minutes, and apparmor.service runs before the login screen.
+  testBootDoesNotWaitForCompiling = {
+    expr = onBoth (config: let
+      inherit (config.systemd.services) apparmor apparmor-d-compile;
+    in {
+      atBoot = map (lib.hasSuffix "-apparmor-d-load-cached") apparmor.serviceConfig.ExecStartPost;
+      type = apparmor-d-compile.serviceConfig.Type;
+      inherit (apparmor-d-compile) before wantedBy;
+    });
+    expected = both {
+      atBoot = [true];
+      type = "exec";
+      before = [];
+      wantedBy = ["multi-user.target"];
+    };
+  };
   testOtherSecurityModulesStayActive = {
     # BPF has to be last. See nixos/modules/security/default.nix in nixpkgs.
     expr = onBoth (config: {

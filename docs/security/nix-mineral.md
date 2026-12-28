@@ -49,9 +49,13 @@ are used unchanged. Host settings are in
 explains every option.
 
 About 1,600 profiles start in complain mode, which logs instead of blocking.
-**Explicit deny rules in a profile still block access.** The first boot
-compiles every profile and takes a few minutes longer. Later boots use the
-cache in `/var/cache/apparmor-d`, which gayming keeps between boots.
+**Explicit deny rules in a profile still block access.** After a change to
+the profiles or the kernel, the next boot compiles them all again.
+`apparmor-d-compile.service` does that in the background, so the login screen
+does not wait for it. Until it is done, which takes a few minutes, **no profile
+is loaded**, and programs that started earlier stay without one until they
+restart. Other boots load the profiles from `/var/cache/apparmor-d` before the
+login screen. gayming keeps that folder between boots.
 
 Run `sudo aa-status` to list the profiles and `aa-log` to read what they would
 block. Enforce one profile at a time, after its log stays clean during normal
