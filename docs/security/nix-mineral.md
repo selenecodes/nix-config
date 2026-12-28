@@ -40,62 +40,56 @@ If the new generation fails, boot the previous one and revert the update.
 
 ### AppArmor profiles
 
-Both NixOS hosts use two sets of profiles. Obsidian and Slack have local
-policies. Signal and the system tools use [apparmor.d](https://github.com/roddhjav/apparmor.d/tree/4c4fec70fcd19307a871b3ecc7f117a9ad989c9f),
-the collection packaged by [security.nix](https://github.com/Yunor743/security.nix/tree/b8aaaa877a52d084df2328303c4a4a369dab86fe/packages/apparmor-d).
-We pin the collection and Go dependencies directly. Our build runs the
-upstream preprocessor with Nix store paths, expands includes for selected
-profiles and checks them with the same parser configuration as the host.
-Only selected profiles load. A missing or incompatible selection fails the build.
+Both NixOS hosts load [apparmor.d](https://github.com/roddhjav/apparmor.d)
+through the `security-nix` flake input. [Its module](https://github.com/Yunor743/security.nix/blob/main/modules/apparmor.nix)
+and [package](https://github.com/Yunor743/security.nix/tree/main/packages/apparmor-d)
+are used unchanged. Host settings are in
+[apparmor.nix](../../modules/config/security/apparmor.nix), and
+[the upstream guide](https://github.com/Yunor743/security.nix/blob/main/docs/apparmor.md)
+explains every option.
 
-#### System tools
+About 1,600 profiles start in complain mode, which logs instead of blocking.
+**Explicit deny rules in a profile still block access.** The first boot
+compiles every profile and takes a few minutes longer. Later boots use the
+cache in `/var/cache/apparmor-d`, which gayming keeps between boots.
 
-`findmnt`, `lsblk` and `top` start in complain mode. **Explicit deny rules
-still block access**, including the network denials in the lsblk profile.
-Check `sudo aa-status` and `journalctl -k --grep=apparmor` before enforcing
-a profile. To confirm that a program actually attaches, run `top` and check
-`cat /proc/$(pgrep -n -x top)/attr/current` in another terminal.
-
-Use the filename in the upstream collection. For example, to try acpi and
-remove the findmnt profile, add these settings to the host configuration.
+Run `sudo aa-status` to list the profiles and `aa-log` to read what they would
+block. Enforce one profile at a time, after its log stays clean during normal
+use:
 
 ```nix
-myConfig.security.apparmor.profiles = {
-  acpi = "complain";
-  findmnt = "disable";
+security.apparmor-d.profiles = {
+  signal-desktop = "enforce";
+  hyprland = "disable";
 };
 ```
 
-Set a profile to `"enforce"` only after testing. The local package adapts
-common executable and library paths. Additional profiles may need NixOS
-rules for wrappers, helpers or persistent directories. Test them one at a
-time.
+Add missing rules with `security.apparmor-d.localOverrides.<profile>`. If an
+enforced profile breaks the login or the boot, start the previous generation.
 
-#### Signal
+The Signal package keeps the executable that its own build produces, so the
+`signal-desktop` profile attaches to Signal and not to other Electron apps.
 
-The Linux package keeps the executable produced by Signal's electron-builder
-step. The command `signal-desktop` links to `lib/signal-desktop/signal-desktop`
-in its own Nix store path. This lets the upstream profile attach without
-confining other Electron apps. The package still uses the pinned nixpkgs
-Electron runtime and Signal sources. The override can require a local build.
-The macOS package stays unchanged.
+`nix flake update security-nix` updates the module, the package and the
+profiles together. Review the change first, because this code runs as root.
 
-Signal starts in complain mode. Its upstream profile replaces the local
-private-path rules. The Chrome sandbox and link opener profiles follow
-`myConfig.security.apparmor.profiles.signal-desktop`. The link opener rule
-takes precedence over the generic rule for gio.
+## Checking the running system
 
-Quit and reopen Signal after switching. Check the running profile with
-`cat /proc/$(pgrep -o -x signal-desktop)/attr/current`. Expect
-`signal-desktop (complain)`. Check links, attachments, calls, screen sharing
-and keyring access before changing the mode to `"enforce"`.
+Run `sudo -v` followed by `just security-report` in the same terminal.
+The report uses cached sudo credentials for read-only audit and AppArmor
+queries. Keep the report itself under your own account so the secrets check
+reflects your access. A skipped check means the result is unknown.
 
-#### Local desktop profiles
+A live switch leaves locked audit rules in place. After changes to the rules
+or backlog, use `just boot <host>` and reboot to load them. This also applies
+if a previous live switch left `audit-rules-nixos.service` failed.
 
-Obsidian and Slack start in complain mode. Save your work and quit
-these apps before switching generations. CIS can stop running processes when
-a new profile applies to them. Restart each app and check its access with
-`journalctl -k --grep=apparmor`. To block the private paths in the Slack
-profile, set `myConfig.security.apparmor.enforce = ["slack"];`.
-To remove both sets of profiles while keeping CIS AppArmor enabled, set
-`myConfig.security.apparmor.enable = false;`.
+After rebooting, check that the audit backlog limit is 8192. Lost records
+count from boot, even when the current queue is empty. Compare two runs to
+see whether losses are continuing. A larger queue can absorb bursts but
+cannot recover lost events.
+
+AppArmor can be active with zero policies. Complain profiles log violations,
+while enforcing profiles can block them. Run `sudo aa-status` to see which
+profiles and processes are covered. A positive count alone does not establish
+coverage for a particular application.

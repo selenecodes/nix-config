@@ -54,6 +54,13 @@
             };
           };
 
+          # Buffer early boot events until auditd can drain the queue.
+          security.audit.backlogLimit = 8192;
+
+          # CIS locks the running rules until reboot. Restarting the loader
+          # during a switch would ask the kernel to replace immutable rules.
+          systemd.services.audit-rules-nixos.restartIfChanged = false;
+
           # Keep Git object checks but check out symlinks as links.
           programs.git.config.core.symlinks = true;
 

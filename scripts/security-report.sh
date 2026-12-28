@@ -67,6 +67,8 @@ report_kernel() {
   # Build options need a custom kernel, and settings that are "not found" need root to read.
   failures=$(awk -F'|' -v accepted=" ${accepted[*]} " '
     { gsub(/ /, "", $1); gsub(/ /, "", $2) }
+    # nix-mineral permits forced writes only under ptrace. Flag any other failing value.
+    $1 == "proc_mem.force_override" && $NF ~ /FAIL: "ptrace"[[:space:]]*$/ { next }
     /FAIL/ && $2 == "cmdline" && !index(accepted, " " $1 " ") { print $1 ":" $NF }
     /FAIL/ && $2 == "sysctl" && !/not found/ && !index(accepted, " " $1 " ") { print $1 ":" $NF }
   ' <<< "$output")
@@ -117,6 +119,74 @@ report_startup() {
   $found || ok "none"
 }
 
+# Keep the rest of the report (especially the secrets check) under the normal user.
+read_privileged() {
+  if (( EUID == 0 )); then "$@"; else sudo -n "$@"; fi
+}
+
+report_audit() {
+  section "Audit"
+  local status rules
+  if systemctl is-active --quiet auditd; then ok "auditd is running"; else warn "auditd is not running"; fi
+  if ! status=$(read_privileged auditctl -s 2>/dev/null); then
+    skip "cannot read audit status; run sudo -v and retry"
+    return
+  fi
+  awk '
+    $1 ~ /^(enabled|lost|backlog|backlog_limit)$/ && $2 ~ /^[0-9]+$/ { field[$1] = $2 }
+    END {
+      if (length(field) != 4) { print "  CHECK incomplete audit status"; exit }
+      print (field["enabled"] == 2 ? "  ok    audit rules locked" : "  CHECK auditing disabled or rules unlocked")
+      print (field["lost"] ? "  CHECK " : "  ok    ") field["lost"] " audit records lost since boot"
+      print (field["backlog_limit"] && field["backlog"] >= field["backlog_limit"] ? "  CHECK " : "  ok    ") "backlog " field["backlog"] "/" field["backlog_limit"]
+    }
+  ' <<< "$status"
+  if rules=$(read_privileged auditctl -l 2>/dev/null); then
+    if [[ -z $rules || $rules == "No rules" ]]; then
+      warn "no audit rules loaded"
+    else
+      ok "$(wc -l <<< "$rules") audit rules loaded"
+    fi
+  else
+    skip "cannot list audit rules"
+  fi
+}
+
+report_apparmor() {
+  section "AppArmor"
+  local lsm profiles
+  if ! lsm=$(read_privileged cat /sys/kernel/security/lsm 2>/dev/null); then
+    skip "cannot read active security modules; check securityfs and run sudo -v"
+  elif [[ ,$lsm, != *,apparmor,* ]]; then
+    warn "AppArmor is not active"
+  elif ! profiles=$(read_privileged cat /sys/kernel/security/apparmor/profiles 2>/dev/null); then
+    skip "AppArmor active but cannot read profiles"
+  elif [[ -z $profiles ]]; then
+    warn "AppArmor active but no profiles loaded"
+  else
+    awk '
+      / \(enforce\)$/ { enforcing++ }
+      / \(complain\)$/ { complain++ }
+      END {
+        printf "  %sloaded %d, enforcing %d, complain %d\n", (enforcing ? "ok    " : "CHECK "), NR, enforcing, complain
+      }
+    ' <<< "$profiles"
+  fi
+}
+
+report_encryption() {
+  local mount=$1 source types
+  # An exact mount avoids falling back to / when /persist is missing.
+  if ! source=$(findmnt -nro SOURCE --nofsroot --mountpoint "$mount" 2>/dev/null) ||
+    [[ $source != /dev/* ]] || ! types=$(lsblk -snro TYPE "$source" 2>/dev/null) || [[ -z $types ]]; then
+    skip "cannot determine encryption for $mount"
+  elif grep -qx crypt <<< "$types"; then
+    ok "$mount is backed by encrypted storage"
+  else
+    warn "no encrypted block device found for $mount"
+  fi
+}
+
 report_boot() {
   section "Boot and disk"
   if [[ $OSTYPE == darwin* ]]; then
@@ -129,10 +199,11 @@ report_boot() {
   else
     warn "Secure Boot is off"
   fi
-  if lsblk -sno TYPE "$(findmnt -nvo SOURCE /)" | grep -q crypt; then
-    ok "the root disk is encrypted"
+  if [[ $(findmnt -nro FSTYPE --mountpoint /) == tmpfs ]]; then
+    report_encryption /persist
+    report_encryption /nix
   else
-    warn "the root disk is not encrypted"
+    report_encryption /
   fi
 }
 
@@ -165,7 +236,14 @@ report_full() {
   if nix store verify --all --no-trust 2>&1 | sed '/^checking /d'; then ok "no damaged files"; else warn "damaged files, see above"; fi
 }
 
-if [[ $OSTYPE != darwin* ]]; then report_kernel; fi
+# Allow the report checks to be tested with simulated system output.
+if [[ ${BASH_SOURCE[0]} != "$0" ]]; then return; fi
+
+if [[ $OSTYPE != darwin* ]]; then
+  report_kernel
+  report_audit
+  report_apparmor
+fi
 report_ports
 if has systemd-analyze; then report_services; fi
 report_startup
