@@ -60,3 +60,57 @@ mode=ptrace
 (set +e; report_kernel) | grep -F 'nothing outside the accepted list'
 mode=always
 (set +e; report_kernel) | grep -F 'CHECK proc_mem.force_override'
+
+# Docker's configured profile can disagree with the running process.
+systemctl() {
+  case "$1" in
+    is-active) return 0 ;;
+    show) echo 123 ;;
+  esac
+}
+local_docker() {
+  case "$1" in
+    ps) echo abc ;;
+    inspect) echo "/example 456 $priv" ;;
+  esac
+}
+read_privileged() {
+  case "${*: -1}" in
+    /proc/123/environ) printf 'PATH=%s\0' "$parser_dir" ;;
+    */profiles) echo "$sample_profiles" ;;
+    /proc/456/attr/apparmor/current) echo "$actual" ;;
+    /proc/456/status) printf 'Seccomp:\t%s\n' "$filter" ;;
+    *) return 1 ;;
+  esac
+}
+parser_dir=/missing
+sample_profiles='runc (unconfined)'
+actual='runc (unconfined)'
+priv=true
+filter=0
+result=$(report_docker)
+grep -F 'CHECK apparmor_parser missing' <<< "$result"
+grep -F 'CHECK docker-default missing' <<< "$result"
+grep -F 'CHECK example AppArmor: runc (unconfined)' <<< "$result"
+grep -F 'CHECK example runs privileged' <<< "$result"
+grep -F 'CHECK example seccomp filter inactive' <<< "$result"
+
+parser_dir=$(mktemp -d)
+trap 'rm -f "$parser_dir/apparmor_parser"; rmdir "$parser_dir"' EXIT
+touch "$parser_dir/apparmor_parser"
+chmod +x "$parser_dir/apparmor_parser"
+sample_profiles='docker-default (enforce)'
+actual='docker-default (enforce)'
+priv=false
+filter=2
+result=$(report_docker)
+grep -F 'ok    apparmor_parser available' <<< "$result"
+grep -F 'ok    docker-default loaded and enforcing' <<< "$result"
+grep -F 'ok    example AppArmor: docker-default (enforce)' <<< "$result"
+grep -F 'ok    example is not privileged' <<< "$result"
+grep -F 'ok    example seccomp filter active' <<< "$result"
+
+read_privileged() { return 1; }
+result=$(report_docker)
+grep -F 'skip  cannot read example AppArmor label' <<< "$result"
+grep -F 'skip  cannot read example seccomp mode' <<< "$result"
