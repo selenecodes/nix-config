@@ -3,101 +3,52 @@
   self,
 }: let
   hosts = lib.getAttrs ["gayming" "rwslaptop"] self.nixosConfigurations;
-  inherit (hosts) gayming;
-  configure = settings: (gayming.extendModules {modules = [{myConfig.security.apparmor = settings;}];}).config;
-  enforced = (configure {enforce = ["slack"];}).security.apparmor.policies;
-  desktop = lib.getAttrs ["obsidian" "slack"];
-  states = lib.mapAttrs (_: policy: policy.state);
+  onBoth = f: lib.mapAttrs (_: host: f host.config) hosts;
+  both = value: lib.mapAttrs (_: _: value) hosts;
 in {
-  testDesktopAndCollectionStartInComplainMode = {
-    expr = lib.mapAttrs (_: host: states host.config.security.apparmor.policies) hosts;
-    expected = lib.genAttrs ["gayming" "rwslaptop"] (_: {
-      findmnt = "complain";
-      lsblk = "complain";
-      top = "complain";
-      obsidian = "complain";
-      signal-desktop = "complain";
-      signal-desktop-chrome-sandbox = "complain";
-      child-open-strict = "complain";
-      slack = "complain";
+  testCollectionStartsInComplainMode = {
+    expr = onBoth (config: {
+      inherit (config.security.apparmor-d) enable mode profiles;
+      apparmor = config.security.apparmor.enable;
     });
+    expected = both {
+      enable = true;
+      mode = "complain";
+      profiles = {};
+      apparmor = true;
+    };
   };
-  testLoggedDesktopAppsHaveNoDenyRules = {
-    # AppArmor also applies deny rules in complain mode.
-    expr = lib.any (policy: lib.hasInfix "deny " policy.profile) (lib.attrValues (desktop gayming.config.security.apparmor.policies));
-    expected = false;
+  # The CIS preset turns this on. It would stop the desktop when profiles load.
+  testLoadingProfilesStopsNoPrograms = {
+    expr = onBoth (config: config.security.apparmor.killUnconfinedConfinables);
+    expected = both false;
   };
-  testOneAppCanBeEnforced = {
-    expr = {
-      states = states (desktop enforced);
-      deniesSshKeys = lib.mapAttrs (_: policy: lib.hasInfix "audit deny @{HOME}/.ssh/{,**} rwkl," policy.profile) (desktop enforced);
+  testEphemeralRootKeepsCompiledProfiles = {
+    expr = let
+      inherit (hosts.gayming.config) environment security;
+      directories = lib.concatMap (storage: map (entry: entry.directory) storage.directories) (lib.attrValues environment.persistence);
+    in {
+      cache = lib.elem "/var/cache/apparmor-d" directories;
+      aliases = security.apparmor-d.persistentStoragePaths == lib.attrNames environment.persistence;
     };
     expected = {
-      states = {
-        obsidian = "complain";
-        slack = "enforce";
-      };
-      deniesSshKeys = {
-        obsidian = false;
-        slack = true;
-      };
+      cache = true;
+      aliases = true;
     };
   };
-  testSelectCollectionProfiles = {
-    expr = let
-      policies =
-        (configure {
-          profiles = {
-            findmnt = "disable";
-            signal-desktop = "enforce";
-            top = "enforce";
-            acpi = "complain";
-          };
-        }).security.apparmor.policies;
-    in
-      !(policies ? findmnt)
-      && lib.all (name: policies.${name}.state == "enforce") ["signal-desktop" "signal-desktop-chrome-sandbox" "child-open-strict"]
-      && policies.top.state == "enforce"
-      && policies.lsblk.state == "complain"
-      && policies.acpi.state == "complain"
-      && lib.all (name: lib.hasSuffix "-apparmor-d-selected/${name}" policies.${name}.path) ["top" "lsblk" "acpi"];
-    expected = true;
-  };
-  testSignalUsesUpstreamPolicy = {
-    expr = lib.all (host: let
-      inherit (host.config.security.apparmor) policies;
-    in
-      !(policies ? signal)
-      && lib.hasSuffix "-apparmor-d-selected/signal-desktop" policies.signal-desktop.path
-      && lib.hasInfix "lib/signal-desktop" host.pkgs.signal-desktop.postInstall) (lib.attrValues hosts);
-    expected = true;
+  testSignalKeepsItsOwnExecutable = {
+    expr = lib.mapAttrs (_: host: lib.hasInfix "lib/signal-desktop" host.pkgs.signal-desktop.postInstall) hosts;
+    expected = both true;
   };
   testOtherSecurityModulesStayActive = {
     # BPF has to be last. See nixos/modules/security/default.nix in nixpkgs.
-    expr =
-      lib.mapAttrs (_: host: {
-        others = lib.subtractLists host.config.security.lsm ["landlock" "yama" "apparmor" "bpf"];
-        last = lib.last host.config.security.lsm;
-      })
-      hosts;
-    expected = lib.genAttrs ["gayming" "rwslaptop"] (_: {
+    expr = onBoth (config: {
+      others = lib.subtractLists config.security.lsm ["landlock" "yama" "apparmor" "bpf"];
+      last = lib.last config.security.lsm;
+    });
+    expected = both {
       others = [];
       last = "bpf";
-    });
-  };
-  testProfileCoversInstalledObsidian = {
-    expr = let
-      inherit (gayming.config) home-manager myConfig security;
-      installed = builtins.unsafeDiscardStringContext home-manager.users.${myConfig.user.name}.programs.obsidian.package.outPath;
-    in
-      lib.hasInfix "profile obsidian ${installed}/bin/obsidian " security.apparmor.policies.obsidian.profile;
-    expected = true;
-  };
-  testDisablingProfilesKeepsCisAppArmor = {
-    expr = let
-      inherit ((configure {enable = false;}).security) apparmor;
-    in
-      apparmor.enable && apparmor.policies == {};
-    expected = true;
+    };
   };
 }

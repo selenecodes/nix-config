@@ -55,6 +55,8 @@
       ++ lib.optional config.hardware.bluetooth.enable (private "/var/lib/bluetooth")
       # Thunderbolt docks that may connect.
       ++ lib.optional config.services.hardware.bolt.enable "/var/lib/boltd"
+      # Compiled AppArmor profiles. Without them, every boot compiles about 1,600 profiles again.
+      ++ lib.optional config.security.apparmor-d.enable (private "/var/cache/apparmor-d")
       # Printers.
       ++ lib.optional config.services.printing.enable "/var/lib/cups"
       # Fingerprints.
