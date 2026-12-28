@@ -213,6 +213,24 @@ in {
           noVscodeActivation = true;
         };
       };
+      testVicinaeReplacesCaelestiaLauncher = {
+        expr = let
+          home = host.config.home-manager.users.selene;
+          vars = home.xdg.configFile."caelestia/hypr-vars.lua".text;
+          binds = home.xdg.configFile."caelestia/hypr-user.lua".text;
+        in {
+          service = home.systemd.user.services ? vicinae;
+          caelestiaKeysCleared = lib.all (key: lib.hasInfix ''${key} = ""'' vars) ["kbLauncher" "kbClipboard" "kbEmoji"];
+          launcherBound = lib.hasInfix ''hl.bind("SUPER + SUPER_L", toggle_vicinae'' binds;
+          canPaste = host.config.hardware.uinput.enable && lib.elem "uinput" host.config.users.users.selene.extraGroups;
+        };
+        expected = {
+          service = true;
+          caelestiaKeysCleared = true;
+          launcherBound = true;
+          canPaste = true;
+        };
+      };
     }
     // lib.optionalAttrs (name == "gayming") {
       testDesktopDoesNotWaitForNetwork = let
@@ -270,6 +288,23 @@ in {
         expected = {
           cask = true;
           noNixPackage = true;
+        };
+      };
+      testVicinaeReplacesRaycast = {
+        expr = let
+          home = host.config.home-manager.users.selene;
+          hasCask = name: lib.any (cask: cask.name == name) host.config.homebrew.casks;
+        in {
+          vicinae = hasCask "vicinae";
+          raycast = hasCask "raycast";
+          settings = home.xdg.configFile ? "vicinae/settings.json";
+          cleanshot = home.xdg.dataFile ? "vicinae/scripts/cleanshot-capture-area";
+        };
+        expected = {
+          vicinae = true;
+          raycast = false;
+          settings = true;
+          cleanshot = true;
         };
       };
     }
