@@ -17,6 +17,8 @@
   displaylink = import ./displaylink.nix {inherit self;};
 }
 // lib.optionalAttrs (evaluationSystem == null || self.nixosConfigurations.gayming.pkgs.stdenv.hostPlatform.system == evaluationSystem) {
-  security = import ./security.nix {inherit lib self;};
+  securityApparmor = import ./security-apparmor.nix {inherit lib self;};
+  security = import ./security.nix {inherit lib self includeSystemEvaluation;};
+  securityImpermanence = import ./security-impermanence.nix {inherit lib self;};
   securityNix = import ./security-nix.nix {inherit lib self;};
 }

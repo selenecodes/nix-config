@@ -22,22 +22,20 @@ tool() { nix run --inputs-from "$repo" "nixpkgs#$1" -- "${@:2}" 2> /dev/null; }
 # Kernel settings that kernel-hardening-checker wants and we leave as they are.
 accepted=(
   # Needs a feature we do not use, or breaks normal use.
-  cfi debugfs efi ia32_emulation init_on_free lockdown mitigations module.sig_enforce nosmt
-  bdev_allow_write_mounted proc_mem.force_override kernel.modules_disabled user.max_user_namespaces
+  cfi efi ia32_emulation lockdown mitigations module.sig_enforce nosmt
+  kernel.modules_disabled user.max_user_namespaces
   # The kernel already picks the right value for this CPU. The CPU section shows the result.
-  gather_data_sampling indirect_target_selection l1tf mds mmio_stale_data pti
+  gather_data_sampling indirect_target_selection l1tf mds mmio_stale_data
   reg_file_data_sampling retbleed spec_rstack_overflow spec_store_bypass_disable spectre_bhi
   spectre_v2 spectre_v2_user srbds tsa tsx tsx_async_abort vmscape
-  # Covered by iommu.strict=1 and the default of translated DMA.
-  intel_iommu iommu
+  # nix-mineral requests strict, translated DMA.
+  iommu
   # Covered by kernel.kptr_restrict=2.
   hash_pointers
   # Different value chosen on purpose.
   fs.suid_dumpable kernel.io_uring_disabled kernel.perf_event_paranoid kernel.sysrq kernel.yama.ptrace_scope
   # A single kernel error should not take the desktop down.
   kernel.oops_limit kernel.warn_limit
-  # Home networks announce their IPv6 routes this way.
-  net.ipv6.conf.all.accept_ra net.ipv6.conf.default.accept_ra
 )
 
 report_kernel() {
@@ -69,6 +67,8 @@ report_kernel() {
   # Build options need a custom kernel, and settings that are "not found" need root to read.
   failures=$(awk -F'|' -v accepted=" ${accepted[*]} " '
     { gsub(/ /, "", $1); gsub(/ /, "", $2) }
+    # nix-mineral permits forced writes only under ptrace. Flag any other failing value.
+    $1 == "proc_mem.force_override" && $NF ~ /FAIL: "ptrace"[[:space:]]*$/ { next }
     /FAIL/ && $2 == "cmdline" && !index(accepted, " " $1 " ") { print $1 ":" $NF }
     /FAIL/ && $2 == "sysctl" && !/not found/ && !index(accepted, " " $1 " ") { print $1 ":" $NF }
   ' <<< "$output")
@@ -119,6 +119,144 @@ report_startup() {
   $found || ok "none"
 }
 
+# Keep the rest of the report (especially the secrets check) under the normal user.
+read_privileged() {
+  if (( EUID == 0 )); then "$@"; else sudo -n "$@"; fi
+}
+
+report_audit() {
+  section "Audit"
+  local status rules
+  if systemctl is-active --quiet auditd; then ok "auditd is running"; else warn "auditd is not running"; fi
+  if ! status=$(read_privileged auditctl -s 2>/dev/null); then
+    skip "cannot read audit status; run sudo -v and retry"
+    return
+  fi
+  awk '
+    $1 ~ /^(enabled|lost|backlog|backlog_limit)$/ && $2 ~ /^[0-9]+$/ { field[$1] = $2 }
+    END {
+      if (length(field) != 4) { print "  CHECK incomplete audit status"; exit }
+      print (field["enabled"] == 2 ? "  ok    audit rules locked" : "  CHECK auditing disabled or rules unlocked")
+      print (field["lost"] ? "  CHECK " : "  ok    ") field["lost"] " audit records lost since boot"
+      print (field["backlog_limit"] && field["backlog"] >= field["backlog_limit"] ? "  CHECK " : "  ok    ") "backlog " field["backlog"] "/" field["backlog_limit"]
+    }
+  ' <<< "$status"
+  if rules=$(read_privileged auditctl -l 2>/dev/null); then
+    if [[ -z $rules || $rules == "No rules" ]]; then
+      warn "no audit rules loaded"
+    else
+      ok "$(wc -l <<< "$rules") audit rules loaded"
+    fi
+  else
+    skip "cannot list audit rules"
+  fi
+}
+
+report_apparmor() {
+  section "AppArmor"
+  local lsm profiles
+  if ! lsm=$(read_privileged cat /sys/kernel/security/lsm 2>/dev/null); then
+    skip "cannot read active security modules; check securityfs and run sudo -v"
+  elif [[ ,$lsm, != *,apparmor,* ]]; then
+    warn "AppArmor is not active"
+  elif ! profiles=$(read_privileged cat /sys/kernel/security/apparmor/profiles 2>/dev/null); then
+    skip "AppArmor active but cannot read profiles"
+  elif [[ -z $profiles ]]; then
+    warn "AppArmor active but no profiles loaded"
+  else
+    awk '
+      / \(enforce\)$/ { enforcing++ }
+      / \(complain\)$/ { complain++ }
+      END {
+        printf "  %sloaded %d, enforcing %d, complain %d\n", (enforcing ? "ok    " : "CHECK "), NR, enforcing, complain
+      }
+    ' <<< "$profiles"
+  fi
+}
+
+# Use the local daemon so its PIDs correspond to this host's /proc.
+local_docker() {
+  docker --host unix:///run/docker.sock "$@"
+}
+
+report_docker() {
+  section "Docker security"
+  local daemon path profiles ids id rows name pid privileged label seccomp
+  if ! systemctl is-active --quiet docker.service; then
+    skip "Docker is inactive"
+    return
+  fi
+
+  daemon=$(systemctl show -p MainPID --value docker.service)
+  if [[ ! $daemon =~ ^[1-9][0-9]*$ ]] ||
+    ! path=$(read_privileged grep -az '^PATH=' "/proc/$daemon/environ" 2>/dev/null | tr -d '\0'); then
+    skip "cannot read Docker's PATH; run sudo -v and retry"
+  elif PATH="${path#PATH=}" command -v apparmor_parser >/dev/null; then
+    ok "apparmor_parser available to Docker"
+  else
+    warn "apparmor_parser missing from Docker's PATH"
+  fi
+
+  if ! profiles=$(read_privileged cat /sys/kernel/security/apparmor/profiles 2>/dev/null); then
+    skip "cannot read Docker's AppArmor profile; check securityfs and run sudo -v"
+  elif grep -Fxq 'docker-default (enforce)' <<< "$profiles"; then
+    ok "docker-default loaded and enforcing"
+  else
+    warn "docker-default missing or not enforcing"
+  fi
+
+  if ! ids=$(local_docker ps -q 2>/dev/null); then
+    skip "cannot list local Docker containers"
+    return
+  elif [[ -z $ids ]]; then
+    skip "no running containers"
+    return
+  fi
+
+  while read -r id; do
+    if ! rows=$(local_docker inspect --type container --format '{{.Name}} {{.State.Pid}} {{.HostConfig.Privileged}}' "$id" 2>/dev/null); then
+      skip "cannot inspect $id"
+      continue
+    fi
+    read -r name pid privileged <<< "$rows"
+    name=${name#/}
+    if [[ $privileged == true ]]; then warn "$name runs privileged"; else ok "$name is not privileged"; fi
+    if [[ ! $pid =~ ^[1-9][0-9]*$ ]]; then
+      skip "$name has no running PID"
+      continue
+    fi
+
+    # Docker metadata can say docker-default even when the init process is unconfined.
+    if ! label=$(read_privileged cat "/proc/$pid/attr/apparmor/current" 2>/dev/null); then
+      skip "cannot read $name AppArmor label"
+    elif [[ $label == *' (enforce)' ]]; then
+      ok "$name AppArmor: $label"
+    else
+      warn "$name AppArmor: $label"
+    fi
+    if ! seccomp=$(read_privileged grep '^Seccomp:' "/proc/$pid/status" 2>/dev/null); then
+      skip "cannot read $name seccomp mode"
+    elif [[ $seccomp =~ ^Seccomp:[[:space:]]+2$ ]]; then
+      ok "$name seccomp filter active"
+    else
+      warn "$name seccomp filter inactive"
+    fi
+  done <<< "$ids"
+}
+
+report_encryption() {
+  local mount=$1 source types
+  # An exact mount avoids falling back to / when /persist is missing.
+  if ! source=$(findmnt -nro SOURCE --nofsroot --mountpoint "$mount" 2>/dev/null) ||
+    [[ $source != /dev/* ]] || ! types=$(lsblk -snro TYPE "$source" 2>/dev/null) || [[ -z $types ]]; then
+    skip "cannot determine encryption for $mount"
+  elif grep -qx crypt <<< "$types"; then
+    ok "$mount is backed by encrypted storage"
+  else
+    warn "no encrypted block device found for $mount"
+  fi
+}
+
 report_boot() {
   section "Boot and disk"
   if [[ $OSTYPE == darwin* ]]; then
@@ -131,10 +269,11 @@ report_boot() {
   else
     warn "Secure Boot is off"
   fi
-  if lsblk -sno TYPE "$(findmnt -nvo SOURCE /)" | grep -q crypt; then
-    ok "the root disk is encrypted"
+  if [[ $(findmnt -nro FSTYPE --mountpoint /) == tmpfs ]]; then
+    report_encryption /persist
+    report_encryption /nix
   else
-    warn "the root disk is not encrypted"
+    report_encryption /
   fi
 }
 
@@ -167,7 +306,15 @@ report_full() {
   if nix store verify --all --no-trust 2>&1 | sed '/^checking /d'; then ok "no damaged files"; else warn "damaged files, see above"; fi
 }
 
-if [[ $OSTYPE != darwin* ]]; then report_kernel; fi
+# Allow the report checks to be tested with simulated system output.
+if [[ ${BASH_SOURCE[0]} != "$0" ]]; then return; fi
+
+if [[ $OSTYPE != darwin* ]]; then
+  report_kernel
+  report_audit
+  report_apparmor
+  if has docker; then report_docker; fi
+fi
 report_ports
 if has systemd-analyze; then report_services; fi
 report_startup
