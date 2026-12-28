@@ -445,10 +445,34 @@
         "nixpkgs": "nixpkgs_2",
         "nixpkgs-stable": "nixpkgs-stable",
         "opencode": "opencode",
+        "security-nix": "security-nix",
         "skillshare": "skillshare",
         "sops-nix": "sops-nix",
         "sweet-theme": "sweet-theme",
         "zen-browser": "zen-browser"
+      }
+    },
+    "security-nix": {
+      "inputs": {
+        "home-manager": [
+          "home-manager"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795951043,
+        "narHash": "sha256-OkrtqZPGtmren59i2uYGAMSqJoatRjyxekAh+JwRe2s=",
+        "owner": "Yunor743",
+        "repo": "security.nix",
+        "rev": "b8aaaa877a52d084df2328303c4a4a369dab86fe",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Yunor743",
+        "repo": "security.nix",
+        "type": "github"
       }
     },
     "skillshare": {

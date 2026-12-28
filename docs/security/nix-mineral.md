@@ -38,6 +38,38 @@ Check IPv4 connectivity, container networking, Bluetooth and suspend. Test keybo
 on gayming, and the dock, DisplayLink and Citrix on rwslaptop.
 If the new generation fails, boot the previous one and revert the update.
 
+### AppArmor profiles
+
+Both NixOS hosts load [apparmor.d](https://github.com/roddhjav/apparmor.d)
+through the `security-nix` flake input. [Its module](https://github.com/Yunor743/security.nix/blob/main/modules/apparmor.nix)
+and [package](https://github.com/Yunor743/security.nix/tree/main/packages/apparmor-d)
+are used unchanged. Host settings are in
+[apparmor.nix](../../modules/config/security/apparmor.nix), and
+[the upstream guide](https://github.com/Yunor743/security.nix/blob/main/docs/apparmor.md)
+explains every option.
+
+About 1,600 profiles start in complain mode, which logs instead of blocking.
+**Explicit deny rules in a profile still block access.** The first boot
+compiles every profile and takes a few minutes longer. Later boots use the
+cache in `/var/cache/apparmor-d`, which gayming keeps between boots.
+
+Run `sudo aa-status` to list the profiles and `aa-log` to read what they would
+block. Enforce one profile at a time, after its log stays clean during normal
+use:
+
+```nix
+security.apparmor-d.profiles = {
+  top = "enforce";
+  hyprland = "disable";
+};
+```
+
+Add missing rules with `security.apparmor-d.localOverrides.<profile>`. If an
+enforced profile breaks the login or the boot, start the previous generation.
+
+`nix flake update security-nix` updates the module, the package and the
+profiles together. Review the change first, because this code runs as root.
+
 ## Checking the running system
 
 Run `sudo -v` followed by `just security-report` in the same terminal.
