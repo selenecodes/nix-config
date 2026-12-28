@@ -45,6 +45,10 @@ The report uses cached sudo credentials for read-only audit and AppArmor
 queries. Keep the report itself under your own account so the secrets check
 reflects your access. A skipped check means the result is unknown.
 
+A live switch leaves locked audit rules in place. After changes to the rules
+or backlog, use `just boot <host>` and reboot to load them. This also applies
+if a previous live switch left `audit-rules-nixos.service` failed.
+
 After rebooting, check that the audit backlog limit is 8192. Lost records
 count from boot, even when the current queue is empty. Compare two runs to
 see whether losses are continuing. A larger queue can absorb bursts but
