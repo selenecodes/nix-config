@@ -19,6 +19,8 @@ in
       expr = onBoth (host: {
         apparmor = host.security.apparmor.enable;
         audit = host.security.audit.enable;
+        backlog = host.security.audit.backlogLimit;
+        bootBacklog = lib.elem "audit_backlog_limit=8192" host.boot.kernelParams;
         auditd = host.security.auditd.enable;
         timeout = lib.hasInfix "TMOUT=900" host.environment.shellInit;
         umask = lib.hasInfix "umask 027" host.environment.shellInit;
@@ -26,6 +28,8 @@ in
       expected = both {
         apparmor = true;
         audit = "lock";
+        backlog = 8192;
+        bootBacklog = true;
         auditd = true;
         timeout = true;
         umask = true;
