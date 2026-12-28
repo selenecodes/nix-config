@@ -37,3 +37,20 @@ that `modprobe -n -v ksmbd` and `modprobe -n -v sctp` show the blocking command.
 Check IPv4 connectivity, container networking, Bluetooth and suspend. Test keyboard and mouse input on both hosts, Tailscale
 on gayming, and the dock, DisplayLink and Citrix on rwslaptop.
 If the new generation fails, boot the previous one and revert the update.
+
+## Checking the running system
+
+Run `sudo -v` followed by `just security-report` in the same terminal.
+The report uses cached sudo credentials for read-only audit and AppArmor
+queries. Keep the report itself under your own account so the secrets check
+reflects your access. A skipped check means the result is unknown.
+
+After rebooting, check that the audit backlog limit is 8192. Lost records
+count from boot, even when the current queue is empty. Compare two runs to
+see whether losses are continuing. A larger queue can absorb bursts but
+cannot recover lost events.
+
+AppArmor can be active with zero policies. Complain profiles log violations,
+while enforcing profiles can block them. Run `sudo aa-status` to see which
+profiles and processes are covered. A positive count alone does not establish
+coverage for a particular application.

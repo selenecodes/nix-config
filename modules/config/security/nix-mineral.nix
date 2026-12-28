@@ -54,6 +54,9 @@
             };
           };
 
+          # Buffer early boot events until auditd can drain the queue.
+          security.audit.backlogLimit = 8192;
+
           # Keep Git object checks but check out symlinks as links.
           programs.git.config.core.symlinks = true;
 
