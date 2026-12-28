@@ -29,7 +29,7 @@
   in {
     imports = map feature [
       "config/base/user.nix"
-      "config/security/kernel.nix"
+      "config/security/nix-mineral.nix"
       "software/openssh.nix"
       "software/zsh.nix"
     ];
@@ -39,8 +39,9 @@
     # Several modules set these, also ones that are left out here, so use what the host ends up with.
     boot = {
       inherit (hostConfig.boot) kernelPackages;
-      # Weaker than a normal definition, so a test can still switch on something that is off on the host.
-      kernel.sysctl = lib.mapAttrs (_: lib.mkOverride 900) hostConfig.boot.kernel.sysctl;
+      # Stronger than the defaults of nix-mineral, which sets the same values, but weaker than a normal
+      # definition, so a test can still switch on something that is off on the host.
+      kernel.sysctl = lib.mapAttrs (_: lib.mkOverride 850) hostConfig.boot.kernel.sysctl;
     };
     networking = {
       nftables.enable = hostConfig.networking.nftables.enable;
@@ -60,7 +61,11 @@
           ;
       };
     };
-    security.sudo.wheelNeedsPassword = hostConfig.security.sudo.wheelNeedsPassword;
+    security = {
+      # Set by the host's boot.nix, which also needs its hardware.
+      inherit (hostConfig.security) protectKernelImage;
+      sudo.wheelNeedsPassword = hostConfig.security.sudo.wheelNeedsPassword;
+    };
     myConfig.user.name = username;
     users.users.${username} = {
       inherit (hostConfig.users.users.${username}) extraGroups;

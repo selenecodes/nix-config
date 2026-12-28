@@ -6,10 +6,11 @@
   ...
 }: let
   username = hostConfig.myConfig.user.name;
+  # nix-mineral writes one `install <module> <program that refuses>` line for each blocked module.
   blockedModules = lib.concatMap (line: let
-    match = builtins.match "install ([^ ]+) .*/bin/false" line;
+    match = builtins.match "install ([^ ]+) .*" line;
   in
-    lib.optionals (match != null) match) (lib.splitString "\n" hostConfig.boot.extraModprobeConfig);
+    lib.optionals (match != null) match) (lib.splitString "\n" hostConfig.environment.etc."modprobe.d/nix-mineral_disable-kmodules.conf".text);
 in {
   nodes.machine = {pkgs, ...}: {
     imports = [host];
@@ -110,10 +111,7 @@ in {
             "grep -H . /proc/sys/net/ipv4/conf/*/{accept,send}_redirects /proc/sys/net/ipv6/conf/*/accept_redirects"
         ).splitlines()
         assert any("/later/" in line for line in redirects) and any("/eth1/" in line for line in redirects), redirects
-        # Known gap: cards that exist before the sysctls are applied still accept IPv6 redirects.
-        # Pull request 45 fixes it. Remove `known_gap` after it is merged.
-        known_gap = ["/ipv6/conf/eth0/", "/ipv6/conf/eth1/"]
-        wrong = [line for line in redirects if not line.endswith(":0") and not any(part in line for part in ["/lo/", *known_gap])]
+        wrong = [line for line in redirects if not line.endswith(":0") and "/lo/" not in line]
         assert not wrong, wrong
 
     with subtest("only root can load BPF and use io_uring"):
@@ -122,15 +120,15 @@ in {
             assert probe(name) == "EPERM"
 
     with subtest("blocked modules cannot be loaded"):
-        assert blocked_modules
+        # The upstream list also names modules that this kernel does not have or that are built in, so
+        # these are the ones that must be there and must be blocked.
+        important = ["algif_aead", "ksmbd", "n_gsm", "rds", "sctp", "tipc"]
+        assert set(important) <= set(blocked_modules), blocked_modules
         # Without the block, this kernel would have them.
-        machine.succeed("modinfo sctp tipc rds algif_aead")
+        machine.succeed(f"modinfo {' '.join(important)}")
         # A module that is built in cannot be blocked.
         built_in = machine.succeed("sed 's|.*/||; s|[.]ko$||; s|-|_|g' /run/booted-system/kernel-modules/lib/modules/*/modules.builtin").split()
-        # Known gap: modprobe ignores the block for ksmbd, because it wants other modules loaded first.
-        # Pull request 45 fixes it. Remove this line after it is merged.
-        blocked_modules.remove("ksmbd")
-        for module in blocked_modules:
+        for module in important:
             assert module not in built_in, f"{module} is built into the kernel"
             machine.fail(f"modprobe {module}")
         # The kernel loads these by itself when a program asks for them.
@@ -138,7 +136,8 @@ in {
             result = probe(name, "root")
             assert result in ["EPROTONOSUPPORT", "EAFNOSUPPORT", "ENOENT"], f"{name}: {result}"
         loaded = [line.split()[0] for line in machine.succeed("cat /proc/modules").splitlines()]
-        assert not set(loaded) & set(blocked_modules), loaded
+        # The virtual machine loads its CD drive from the initrd, so only look at the modules above.
+        assert not set(loaded) & set(important), loaded
 
     with subtest("other modules still load"):
         # Bluetooth needs this one, and its service runs as root.
