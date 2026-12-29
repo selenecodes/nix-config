@@ -39,11 +39,12 @@ in {
       expr = (ai.mkAiModel (model // {${field} = " \t";})).${field};
       expected = " \t";
     };
-    wrongTypes = lib.mapAttrs' (name: value:
-      lib.nameValuePair "testRejects${name}" (
-        reject (model // {${field} = value;}) "model[.]${field} to be a string"
-      ))
-    wrongTypes;
+    wrongTypes =
+      lib.mapAttrs' (name: value:
+        lib.nameValuePair "testRejects${name}" (
+          reject (model // {${field} = value;}) "model[.]${field} to be a string"
+        ))
+      wrongTypes;
   });
 
   containers = lib.genAttrs ["capabilities" "limits"] (field: {

@@ -50,9 +50,10 @@ in
       };
     };
     testGitChecksObjectsAndPreservesSymlinks = {
-      expr = onBoth (host: let
-        git = builtins.head host.programs.git.config;
-      in [git.core.symlinks git.fetch.fsckobjects git.receive.fsckobjects git.transfer.fsckobjects]);
+      expr =
+        onBoth (host: let
+          git = builtins.head host.programs.git.config;
+        in [git.core.symlinks git.fetch.fsckobjects git.receive.fsckobjects git.transfer.fsckobjects]);
       expected = both [true true true true];
     };
     testKsmbdSoftDependencyIsCleared = {

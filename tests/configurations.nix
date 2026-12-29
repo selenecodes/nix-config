@@ -161,126 +161,129 @@ in {
     expr = lib.intersectLists nixosNames darwinNames;
     expected = [];
   };
-  nixos = lib.mapAttrs (name: host:
-    {
-      testDockerEnabled = {
-        expr = host.config.virtualisation.docker.enable;
-        expected = true;
-      };
-      testBifrostService = {
-        expr = {
-          user = host.config.systemd.services.bifrost-compose.serviceConfig.User;
-          docker = host.config.systemd.services.bifrost-compose.requires;
-          secrets = builtins.attrNames host.config.sops.secrets;
+  nixos =
+    lib.mapAttrs (name: host:
+      {
+        testDockerEnabled = {
+          expr = host.config.virtualisation.docker.enable;
+          expected = true;
         };
-        expected = {
-          user = "selene";
-          docker = ["docker.service"];
-          secrets = ["BIFROST_ADMIN_PASSWORD" "GITLAB_PAT" "SIGRID_MCP_TOKEN"];
+        testBifrostService = {
+          expr = {
+            user = host.config.systemd.services.bifrost-compose.serviceConfig.User;
+            docker = host.config.systemd.services.bifrost-compose.requires;
+            secrets = builtins.attrNames host.config.sops.secrets;
+          };
+          expected = {
+            user = "selene";
+            docker = ["docker.service"];
+            secrets = ["BIFROST_ADMIN_PASSWORD" "GITLAB_PAT" "SIGRID_MCP_TOKEN"];
+          };
         };
-      };
-      testBifrostRetriesOnFailure = {
-        expr = let
-          service = host.config.systemd.services.bifrost-compose;
+        testBifrostRetriesOnFailure = {
+          expr = let
+            service = host.config.systemd.services.bifrost-compose;
+          in {
+            restart = service.serviceConfig.Restart;
+            delay = service.serviceConfig.RestartSec;
+            limit = service.startLimitIntervalSec;
+            remainActive = service.serviceConfig.RemainAfterExit;
+          };
+          expected = {
+            restart = "on-failure";
+            delay = "30s";
+            limit = 0;
+            remainActive = true;
+          };
+        };
+        testZedUsesNixPackage = {
+          expr = host.config.home-manager.users.selene.programs.zed-editor.package != null;
+          expected = true;
+        };
+        testCaelestiaUsesZedEditor = {
+          expr = let
+            home = host.config.home-manager.users.selene;
+          in {
+            launcher = lib.hasInfix ''editor = "zeditor"'' home.xdg.configFile."caelestia/hypr-vars.lua".text;
+            zedThemeDisabled = !home.programs.caelestia.cli.settings.theme.enableZed;
+            noVscodeActivation = !(home.home.activation ? installCaelestiaVscodeExtension);
+          };
+          expected = {
+            launcher = true;
+            zedThemeDisabled = true;
+            noVscodeActivation = true;
+          };
+        };
+      }
+      // lib.optionalAttrs (name == "gayming") {
+        testDesktopDoesNotWaitForNetwork = let
+          inherit (host.config.systemd) services;
         in {
-          restart = service.serviceConfig.Restart;
-          delay = service.serviceConfig.RestartSec;
-          limit = service.startLimitIntervalSec;
-          remainActive = service.serviceConfig.RemainAfterExit;
+          expr = {
+            dockerBlocksBoot = builtins.elem "multi-user.target" services.docker.wantedBy;
+            tailscaleWaits = lib.intersectLists services.tailscaled.after ["NetworkManager-wait-online.service" "network-online.target"];
+            backgroundWaits =
+              lib.all (service:
+                builtins.elem "network-online.target" service.after
+                && builtins.elem "docker.service" service.requires
+                && service.unitConfig.DefaultDependencies == false)
+              [services.bifrost-compose services.basalt-prepare];
+          };
+          expected = {
+            dockerBlocksBoot = false;
+            tailscaleWaits = [];
+            backgroundWaits = true;
+          };
         };
-        expected = {
-          restart = "on-failure";
-          delay = "30s";
-          limit = 0;
-          remainActive = true;
+      }
+      // bifrostUserTestsForHost "linux" host
+      // editorTestsForHost host
+      // shellTestsForHost host
+      // lib.optionalAttrs includeSystemEvaluation {
+        testSystemEvaluates = {
+          expr = builtins.isString host.config.system.build.toplevel.drvPath;
+          expected = true;
         };
-      };
-      testZedUsesNixPackage = {
-        expr = host.config.home-manager.users.selene.programs.zed-editor.package != null;
-        expected = true;
-      };
-      testCaelestiaUsesZedEditor = {
-        expr = let
-          home = host.config.home-manager.users.selene;
-        in {
-          launcher = lib.hasInfix ''editor = "zeditor"'' home.xdg.configFile."caelestia/hypr-vars.lua".text;
-          zedThemeDisabled = !home.programs.caelestia.cli.settings.theme.enableZed;
-          noVscodeActivation = !(home.home.activation ? installCaelestiaVscodeExtension);
+      })
+    (nativeHosts self.nixosConfigurations);
+  darwin =
+    lib.mapAttrs (_: host:
+      {
+        testZshEnabled = {
+          expr = host.config.programs.zsh.enable;
+          expected = true;
         };
-        expected = {
-          launcher = true;
-          zedThemeDisabled = true;
-          noVscodeActivation = true;
+        testBifrostAgent = {
+          expr = {
+            runAtLoad = host.config.launchd.user.agents.bifrost-compose.serviceConfig.RunAtLoad;
+            retryOnFailure = !host.config.launchd.user.agents.bifrost-compose.serviceConfig.KeepAlive.SuccessfulExit;
+            secrets = builtins.attrNames host.config.sops.secrets;
+          };
+          expected = {
+            runAtLoad = true;
+            retryOnFailure = true;
+            secrets = ["BIFROST_ADMIN_PASSWORD" "GITLAB_PAT" "SIGRID_MCP_TOKEN"];
+          };
         };
-      };
-    }
-    // lib.optionalAttrs (name == "gayming") {
-      testDesktopDoesNotWaitForNetwork = let
-        inherit (host.config.systemd) services;
-      in {
-        expr = {
-          dockerBlocksBoot = builtins.elem "multi-user.target" services.docker.wantedBy;
-          tailscaleWaits = lib.intersectLists services.tailscaled.after ["NetworkManager-wait-online.service" "network-online.target"];
-          backgroundWaits = lib.all (service:
-            builtins.elem "network-online.target" service.after
-            && builtins.elem "docker.service" service.requires
-            && service.unitConfig.DefaultDependencies == false)
-          [services.bifrost-compose services.basalt-prepare];
+        testStudioInstallsZedCask = {
+          expr = {
+            cask = lib.any (cask: cask.name == "zed") host.config.homebrew.casks;
+            noNixPackage = host.config.home-manager.users.selene.programs.zed-editor.package == null;
+          };
+          expected = {
+            cask = true;
+            noNixPackage = true;
+          };
         };
-        expected = {
-          dockerBlocksBoot = false;
-          tailscaleWaits = [];
-          backgroundWaits = true;
+      }
+      // bifrostUserTestsForHost "darwin" host
+      // editorTestsForHost host
+      // shellTestsForHost host
+      // lib.optionalAttrs includeSystemEvaluation {
+        testSystemEvaluates = {
+          expr = builtins.isString host.system.drvPath;
+          expected = true;
         };
-      };
-    }
-    // bifrostUserTestsForHost "linux" host
-    // editorTestsForHost host
-    // shellTestsForHost host
-    // lib.optionalAttrs includeSystemEvaluation {
-      testSystemEvaluates = {
-        expr = builtins.isString host.config.system.build.toplevel.drvPath;
-        expected = true;
-      };
-    })
-  (nativeHosts self.nixosConfigurations);
-  darwin = lib.mapAttrs (_: host:
-    {
-      testZshEnabled = {
-        expr = host.config.programs.zsh.enable;
-        expected = true;
-      };
-      testBifrostAgent = {
-        expr = {
-          runAtLoad = host.config.launchd.user.agents.bifrost-compose.serviceConfig.RunAtLoad;
-          retryOnFailure = !host.config.launchd.user.agents.bifrost-compose.serviceConfig.KeepAlive.SuccessfulExit;
-          secrets = builtins.attrNames host.config.sops.secrets;
-        };
-        expected = {
-          runAtLoad = true;
-          retryOnFailure = true;
-          secrets = ["BIFROST_ADMIN_PASSWORD" "GITLAB_PAT" "SIGRID_MCP_TOKEN"];
-        };
-      };
-      testStudioInstallsZedCask = {
-        expr = {
-          cask = lib.any (cask: cask.name == "zed") host.config.homebrew.casks;
-          noNixPackage = host.config.home-manager.users.selene.programs.zed-editor.package == null;
-        };
-        expected = {
-          cask = true;
-          noNixPackage = true;
-        };
-      };
-    }
-    // bifrostUserTestsForHost "darwin" host
-    // editorTestsForHost host
-    // shellTestsForHost host
-    // lib.optionalAttrs includeSystemEvaluation {
-      testSystemEvaluates = {
-        expr = builtins.isString host.system.drvPath;
-        expected = true;
-      };
-    })
-  (nativeHosts self.darwinConfigurations);
+      })
+    (nativeHosts self.darwinConfigurations);
 }
