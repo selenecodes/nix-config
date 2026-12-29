@@ -50,7 +50,7 @@
       flake = false;
     };
     caelestia-shell = {
-      url = "github:caelestia-dots/shell/v2.5.0";
+      url = "github:caelestia-dots/shell/v2.7.0";
       # Quickshell's Hyprland IPC types are incompatible with Qt 6.12.
       inputs.nixpkgs.follows = "nixpkgs-stable";
       # Quickshell's official GitHub mirror. Its own server, git.outfoxxed.me, started asking for a login.

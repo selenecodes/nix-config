@@ -203,9 +203,10 @@ in {
         testCaelestiaUsesZedEditor = {
           expr = let
             home = host.config.home-manager.users.selene;
+            caelestia = builtins.fromJSON home.xdg.configFile."caelestia/config.json".text;
           in {
-            launcher = lib.hasInfix ''editor = "zeditor"'' home.xdg.configFile."caelestia/hypr-vars.lua".text;
-            zedThemeDisabled = !home.programs.caelestia.cli.settings.theme.enableZed;
+            launcher = caelestia.apps.editor == ["zeditor"];
+            zedThemeDisabled = !caelestia.theme.targets.zed;
             noVscodeActivation = !(home.home.activation ? installCaelestiaVscodeExtension);
           };
           expected = {
