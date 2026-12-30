@@ -21,4 +21,5 @@
   security = import ./security.nix {inherit lib self includeSystemEvaluation;};
   securityImpermanence = import ./security-impermanence.nix {inherit lib self;};
   securityNix = import ./security-nix.nix {inherit lib self;};
+  securityMonitoring = import ./security-monitoring.nix {inherit lib self;};
 }
