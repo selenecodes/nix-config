@@ -65,16 +65,17 @@
         })
         networks;
     };
-    networking.interfaces = lib.mapAttrs (_: network:
-      lib.genAttrs ["ipv4" "ipv6"] (family: {
-        addresses = [
-          {
-            address = network.${family}.${side};
-            inherit (network.${family}) prefixLength;
-          }
-        ];
-      }))
-    networks;
+    networking.interfaces =
+      lib.mapAttrs (_: network:
+        lib.genAttrs ["ipv4" "ipv6"] (family: {
+          addresses = [
+            {
+              address = network.${family}.${side};
+              inherit (network.${family}) prefixLength;
+            }
+          ];
+        }))
+      networks;
   };
 in {
   nodes = {
