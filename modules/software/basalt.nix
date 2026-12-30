@@ -192,8 +192,9 @@ in {
                   # Connections arriving meanwhile are queued by the socket.
                   ExecStartPre = "${pkgs.bash}/bin/bash -c 'until ${pkgs.curl}/bin/curl --fail --silent --max-time 5 http://127.0.0.1:${toString backendPort}/health | ${pkgs.jq}/bin/jq --exit-status \".loaded == true and .loading == false\" > /dev/null; do sleep 1; done'";
                   ExecStart = "${pkgs.systemd}/lib/systemd/systemd-socket-proxyd --exit-idle-time=${idleTimeout} 127.0.0.1:${toString backendPort}";
-                  # The proxy exits when idle; shut the container down with it.
-                  ExecStopPost = "${pkgs.systemd}/bin/systemctl stop --no-block docker-basalt.service";
+                  # The proxy exits when idle; shut the container down with it. The + runs only this
+                  # command as root, because the proxy's own user may not stop services.
+                  ExecStopPost = "+${pkgs.systemd}/bin/systemctl stop --no-block docker-basalt.service";
                   TimeoutStartSec = "10min";
                 };
               };
