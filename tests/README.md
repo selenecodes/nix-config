@@ -38,6 +38,7 @@ nix-unit --flake ".#tests.$(nix eval --impure --raw --expr builtins.currentSyste
 - `security-apparmor.nix`: the apparmor.d module from security.nix, its modes and its cache.
 - `security.nix`: [nix-mineral](../docs/security/nix-mineral.md) module rules, kernel settings, desktop exceptions and open ports.
 - `security-impermanence.nix`: the ephemeral root option, its assertions and the kept state. `security-impermanence-vm.nix` and `security-impermanence-install-vm.nix` start virtual machines and are not part of `just test`; [the guide](../docs/security/impermanence.md#tests) has the commands.
+- `security-integrity.nix`: file and store checks, and the extra audit rules.
 - `security-nix.nix`: who can use the Nix daemon, signatures and build sandboxing.
 - `structure.nix`: repository layout and shared Caelestia targeting.
 

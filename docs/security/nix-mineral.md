@@ -81,6 +81,10 @@ A live switch leaves locked audit rules in place. After changes to the rules
 or backlog, use `just boot <host>` and reboot to load them. This also applies
 if a previous live switch left `audit-rules-nixos.service` failed.
 
+[auditing.nix](../../modules/config/security/auditing.nix) adds rules for the sops
+key and the SSH keys, which the CIS rules do not cover. Find these events with
+`sudo ausearch --start today --key sops-key --interpret`, or `--key ssh-access`.
+
 After rebooting, check that the audit backlog limit is 8192. Lost records
 count from boot, even when the current queue is empty. Compare two runs to
 see whether losses are continuing. A larger queue can absorb bursts but

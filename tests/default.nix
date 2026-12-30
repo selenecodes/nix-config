@@ -20,5 +20,6 @@
   securityApparmor = import ./security-apparmor.nix {inherit lib self;};
   security = import ./security.nix {inherit lib self includeSystemEvaluation;};
   securityImpermanence = import ./security-impermanence.nix {inherit lib self;};
+  securityIntegrity = import ./security-integrity.nix {inherit lib self;};
   securityNix = import ./security-nix.nix {inherit lib self;};
 }
