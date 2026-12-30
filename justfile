@@ -98,6 +98,10 @@ python-typecheck:
 installer-test:
   bash tests/installer.sh
 
+# Boot small virtual machines to test security; add a name to run one test (needs x86_64 Linux with KVM)
+vm-test name="all":
+  nix build --no-link --print-build-logs "{{flake_dir}}#legacyPackages.x86_64-linux.vm-tests.$1"
+
 # Run linting, formatting, and all test suites
 verify: check format-check lint test python-lint python-typecheck python-test installer-test
 
