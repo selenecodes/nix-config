@@ -7,9 +7,10 @@
   both = value: lib.mapAttrs (_: _: value) hosts;
 in {
   testDockerCanFindAppArmorParser = {
-    expr = lib.mapAttrs (_: host:
-      lib.elem host.pkgs.apparmor-parser host.config.systemd.services.docker.path)
-    hosts;
+    expr =
+      lib.mapAttrs (_: host:
+        lib.elem host.pkgs.apparmor-parser host.config.systemd.services.docker.path)
+      hosts;
     expected = both true;
   };
   testCollectionStartsInComplainMode = {

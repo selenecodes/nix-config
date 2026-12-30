@@ -79,18 +79,19 @@
     # Read from the configuration, so a service that is added later keeps its state too.
     # For example Basalt's models, NetworkManager, fwupd, USBGuard and the file integrity database.
     # See: https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#RuntimeDirectory=
-    serviceDirectories = lib.concatMap (service: let
-      inherit (service) serviceConfig;
-      value = serviceConfig.StateDirectory or null;
-      names = lib.optionals (value != null) (lib.concatMap (lib.splitString " ") (lib.toList value));
-    in
-      map (name: {
-        directory = "/var/lib/${lib.head (lib.splitString ":" name)}";
-        mode = toString (serviceConfig.StateDirectoryMode or "0755");
-      })
-      # /var/lib/private already covers DynamicUser. A name with % is only known at run time.
-      (builtins.filter (name: name != "" && !(lib.hasInfix "%" name) && !(serviceConfig.DynamicUser or false)) names))
-    (builtins.filter (service: service.enable) (lib.attrValues config.systemd.services));
+    serviceDirectories =
+      lib.concatMap (service: let
+        inherit (service) serviceConfig;
+        value = serviceConfig.StateDirectory or null;
+        names = lib.optionals (value != null) (lib.concatMap (lib.splitString " ") (lib.toList value));
+      in
+        map (name: {
+          directory = "/var/lib/${lib.head (lib.splitString ":" name)}";
+          mode = toString (serviceConfig.StateDirectoryMode or "0755");
+        })
+        # /var/lib/private already covers DynamicUser. A name with % is only known at run time.
+        (builtins.filter (name: name != "" && !(lib.hasInfix "%" name) && !(serviceConfig.DynamicUser or false)) names))
+      (builtins.filter (service: service.enable) (lib.attrValues config.systemd.services));
 
     # Service users whose home folder is their state.
     homeDirectories = map (account: {
