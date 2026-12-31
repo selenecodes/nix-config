@@ -9,14 +9,14 @@ just test                  # Run evaluation tests for the current OS/architectur
 just python-test           # Run gateway runtime tests with uv.lock
 just verify                # Flake evaluation, formatting, linting, and tests
 just vm-test               # Boot virtual machines to test security (x86_64 Linux only)
-just vm-test ssh           # Run one of those tests
+just vm-test unit/modules/software/openssh   # Run one of those tests
 nix flake check            # Run the sandboxed test derivation for this platform
 ```
 
 Run one group directly:
 
 ```sh
-nix run .#nix-unit -- --flake ".#tests.$(nix eval --impure --raw --expr builtins.currentSystem).displaylink"
+nix run .#nix-unit -- --flake ".#tests.$(nix eval --impure --raw --expr builtins.currentSystem).unit/modules/software/displaylink"
 ```
 
 Alternatively, `nix develop` provides the `nix-unit` executable. Select the
@@ -26,23 +26,23 @@ current platform's suite to include full native host evaluation:
 nix-unit --flake ".#tests.$(nix eval --impure --raw --expr builtins.currentSystem)"
 ```
 
-## Test groups
+## Where a test goes
 
-- `ai-model.nix`: model validation, optional fields, and defaults.
-- `ai-provider.nix`: provider validation and local/active-model rules.
-- `ai-catalog.nix`: local models and the authoritative Azure JSON configuration.
-- `basalt.nix`: model provisioning, serving settings, socket activation, and gateway routing.
-- `unit/modules/framework/modules.nix`: target selection and invalid target declarations.
-- `configurations.nix`: output-name uniqueness, host evaluation, Docker, and Zsh.
-- `unit/modules/software/displaylink.nix`: the laptop's DisplayLink service and kernel-package pairing.
-- `security-apparmor.nix`: the apparmor.d module from security.nix, its modes and its cache.
-- `security.nix`: [nix-mineral](../docs/security/nix-mineral.md) module rules, kernel settings, desktop exceptions and open ports.
-- `security-impermanence.nix`: the ephemeral root option, its assertions and the kept state. `security-impermanence-vm.nix` and `security-impermanence-install-vm.nix` start virtual machines and are not part of `just test`; [the guide](../docs/security/impermanence.md#tests) has the commands.
-- `unit/modules/config/security/nix.nix`: who can use the Nix daemon, signatures and build sandboxing.
-- `repository/structure.nix`: repository layout and shared Caelestia targeting.
+A test for one source file has the same path as that file, below `tests/unit/`. The tests for
+`modules/software/zed.nix` are in `tests/unit/modules/software/zed.nix`. Other tests are in:
 
-Register new groups in `default.nix`. Name test attributes with a `test` prefix.
-Compare derivation paths or strings, not complete derivation attribute sets.
+- `integration/`: behaviour that needs several source files, such as open ports or the boot order.
+- `repository/`: the repository itself, such as its layout and flake outputs.
+- `helpers/`: values that several test files share. These files are not tests.
+
+A name that ends in `.vm.nix` marks a test that boots a [virtual machine](#virtual-machine-tests).
+
+New files are found automatically, but must be added to Git first. The name of a group is its path,
+such as `unit/modules/software/zed`. A file is a function that asks for what it needs: `lib`, `self`,
+`includeSystemEvaluation` or `nativeHosts`, which keeps only the hosts that this system can evaluate.
+
+Name test attributes with a `test` prefix. Compare derivation paths or strings, not
+complete derivation attribute sets.
 
 ```nix
 testEvdiModuleLoaded = {
@@ -93,20 +93,24 @@ from `requirements.in`) and `package-lock.json`.
 
 ## Virtual machine tests
 
-The other Nix tests only evaluate the configuration. The tests in `tests/vm/`
-boot it, using `pkgs.testers.runNixOSTest`, and check what a running system does:
+The other Nix tests only evaluate the configuration. The `.vm.nix` files boot it,
+using `pkgs.testers.runNixOSTest`, and check what a running system does:
 
-- `ssh.nix`: who can log in, and from which networks SSH can be reached.
-- `kernel.nix`: kernel parameters, sysctls, blocked modules, BPF and user namespaces.
-- `system.nix`: listening ports, file permissions and `sudo`.
+- `unit/modules/software/openssh`: who can log in, and from which networks SSH can be reached.
+- `integration/kernel`: kernel parameters, sysctls, blocked modules, BPF and user namespaces.
+- `integration/system`: listening ports, file permissions and `sudo`.
+
+The two impermanence tests have their own commands, which are in
+[the guide](../docs/security/impermanence.md#tests).
 
 They are not part of `just verify`, the flake checks or CI, because they are slow.
 Nix needs `/dev/kvm` for them. A trusted Nix user can also run them without it, by adding
 `--option system-features "nixos-test benchmark big-parallel uid-range kvm"` to `nix build`.
 QEMU then emulates the CPU, which takes 5 to 20 minutes per test.
 
-To add a test, put a file in `tests/vm/`. Every `.nix` file there is registered
-under its own name, so `tests/vm/apparmor.nix` runs with `just vm-test apparmor`.
+To add a test, add a `.vm.nix` file next to the other tests. It is registered under its path, so
+`tests/unit/modules/config/security/apparmor.vm.nix` runs with
+`just vm-test unit/modules/config/security/apparmor`.
 New files must be added to Git first. A file returns the test itself, without
 calling `runNixOSTest`:
 
