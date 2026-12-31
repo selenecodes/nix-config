@@ -21,6 +21,9 @@ in
     "unit/modules/config/security/apparmor" = import ./unit/modules/config/security/apparmor.nix {inherit lib self nativeHosts;};
     "unit/modules/software/docker" = import ./unit/modules/software/docker.nix {inherit lib self nativeHosts;};
     "integration/ephemeral-root" = import ./integration/ephemeral-root.nix {inherit lib self nativeHosts;};
+    "unit/modules/config/security/impermanence" = import ./unit/modules/config/security/impermanence.nix {inherit lib self nativeHosts;};
+    "unit/lib/disks/ephemeral-root" = import ./unit/lib/disks/ephemeral-root.nix {inherit lib self nativeHosts;};
+    "unit/lib/disks/ephemeral-root-mounts" = import ./unit/lib/disks/ephemeral-root-mounts.nix {inherit lib self nativeHosts;};
     structure = import ./repository/structure.nix {inherit lib;};
   }
   // lib.optionalAttrs (evaluationSystem == null || self.nixosConfigurations.rwslaptop.pkgs.stdenv.hostPlatform.system == evaluationSystem) {
@@ -28,6 +31,5 @@ in
   }
   // lib.optionalAttrs (evaluationSystem == null || self.nixosConfigurations.gayming.pkgs.stdenv.hostPlatform.system == evaluationSystem) {
     security = import ./security.nix {inherit lib self includeSystemEvaluation;};
-    securityImpermanence = import ./security-impermanence.nix {inherit lib self;};
     securityNix = import ./unit/modules/config/security/nix.nix {inherit lib self;};
   }
