@@ -39,7 +39,7 @@ jobs:
             --command just format-check lint
 
   # Each system evaluates its own hosts, because the themes are built during evaluation.
-  # macOS runners are scarce, so both recipes share one there. `test` goes first: it builds
+  # macOS runners are scarce, so all recipes share one there. `test` goes first: it builds
   # studio's themes, which `check` needs but cannot build itself because of --no-build.
   nix:
     name: Nix · ${{ matrix.label }}
@@ -48,13 +48,13 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            recipes: check
+            recipes: check option-docs
             label: Check (Linux)
           - os: ubuntu-latest
             recipes: test
             label: Tests (Linux)
           - os: macos-15
-            recipes: test check
+            recipes: test check option-docs
             label: Tests & Check (macOS)
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -68,7 +68,10 @@ jobs:
           RECIPES: ${{ matrix.recipes }}
         run: |
           read -ra recipes <<< "$RECIPES"
-          nix shell --inputs-from . nixpkgs#just --command just "${recipes[@]}"
+          # One at a time, because `just test check` would run only the tests named "check".
+          for recipe in "${recipes[@]}"; do
+            nix shell --inputs-from . nixpkgs#just --command just "$recipe"
+          done
 
   python:
     name: Python · ${{ matrix.tool }}
@@ -113,8 +116,8 @@ jobs:
         run: |
           nix shell --inputs-from . nixpkgs#{actionlint,shellcheck} --command actionlint
           nix run --inputs-from . nixpkgs#zizmor -- --offline .github/workflows
-      - name: Installer test
-        run: nix shell --inputs-from . nixpkgs#just --command just installer-test
+      - name: Installer and security report tests
+        run: nix shell --inputs-from . nixpkgs#just --command just installer-test security-report-test
 
   secrets:
     name: Security · Secrets

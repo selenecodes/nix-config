@@ -1,8 +1,9 @@
 {
   lib,
-  self,
+  gayming,
+  rwslaptop,
 }: let
-  hosts = lib.getAttrs ["gayming" "rwslaptop"] self.nixosConfigurations;
+  hosts = {inherit gayming rwslaptop;};
   onBoth = f: lib.mapAttrs (_: host: f host.config) hosts;
   both = value: lib.mapAttrs (_: _: value) hosts;
 in {

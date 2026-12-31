@@ -135,6 +135,7 @@
         type = lib.types.listOf lib.types.str;
         readOnly = true;
         description = "Everything that stays after a reboot. Also filled in while the option is off, for scripts/impermanence-report.sh.";
+        defaultText = lib.literalMD "the disk mounts, and the folders and files that the enabled services need";
         default = ["/boot" "/home" "/nix" storage] ++ map pathOf directories ++ files;
       };
     };

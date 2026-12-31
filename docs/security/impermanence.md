@@ -235,7 +235,7 @@ remote machine.
 
 ## Tests
 
-`tests/security-impermanence.nix` checks the assertions, the list, TRIM and the swap, and runs with
+`tests/unit/modules/config/security/impermanence.nix` checks the assertions, the list, TRIM and the swap, and runs with
 `just test`. Two more tests start virtual machines and need KVM to be quick:
 
 ```bash

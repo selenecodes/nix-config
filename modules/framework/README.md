@@ -12,4 +12,6 @@ NixOS and Darwin output names must be globally unique. A Home Manager facet targ
 
 Feature facets must use nonempty target lists. A facet can use `"*"` or explicit output names, but it cannot combine both forms. The framework rejects duplicate and unknown targets.
 
+Give every `myConfig` option a description. `just option-docs` generates a page from them, and fails without one.
+
 See [Feature targeting style](../../docs/refactors/feature-targeting.md) when adding or moving a feature.

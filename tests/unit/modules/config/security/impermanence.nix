@@ -1,12 +1,13 @@
 {
   lib,
-  self,
+  gayming,
+  rwslaptop,
 }: let
-  hosts = lib.getAttrs ["gayming" "rwslaptop"] self.nixosConfigurations;
+  hosts = {inherit gayming rwslaptop;};
   onHosts = check: lib.mapAttrs (_: check) hosts;
 
   # What a host imports after an installation with lib/disks/ephemeral-root.nix.
-  mounts = import ../lib/disks/ephemeral-root-mounts.nix;
+  mounts = import ../../../../../lib/disks/ephemeral-root-mounts.nix;
   inherit (mounts) fileSystems;
   extend = host: module: (host.extendModules {modules = [module {myConfig.security.impermanence.enable = true;}];}).config;
   enabled = {
@@ -168,7 +169,7 @@ in {
       });
   };
   testLayoutNeedsAnExplicitDisk = {
-    expr = import ../lib/disks/ephemeral-root.nix {device = "";};
+    expr = import ../../../../../lib/disks/ephemeral-root.nix {device = "";};
     expectedError.type = "AssertionError";
   };
   testLayoutIsNotUsedByAHost = {

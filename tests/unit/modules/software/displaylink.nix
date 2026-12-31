@@ -1,7 +1,9 @@
-{self}: let
-  host = self.nixosConfigurations.rwslaptop;
-  inherit (host) config;
-  package = host.pkgs.displaylink.override {
+{
+  lib,
+  rwslaptop,
+}: let
+  inherit (rwslaptop) config;
+  package = rwslaptop.pkgs.displaylink.override {
     linuxPackages = config.boot.kernelPackages;
   };
 in {
@@ -24,5 +26,18 @@ in {
   testMatchingPackageInstalled = {
     expr = builtins.elem package.outPath (map (p: p.outPath) config.environment.systemPackages);
     expected = true;
+  };
+  # The driver is tied to the kernel, so switching it off must remove it completely.
+  testCanBeDisabled = {
+    expr = let
+      disabled = (rwslaptop.extendModules {modules = [{myConfig.displaylink.enable = lib.mkForce false;}];}).config;
+    in {
+      driver = builtins.elem "displaylink" disabled.services.xserver.videoDrivers;
+      service = disabled.systemd.services ? dlm;
+    };
+    expected = {
+      driver = false;
+      service = false;
+    };
   };
 }

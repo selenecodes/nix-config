@@ -30,6 +30,7 @@ Run `just` recipes from the repository root (`just --list` shows all of them):
 - `just build <host>`: switch the current system; shows the diff and asks first.
 - `just preview <host>`: build and show the diff without activating.
 - `just upgrade <host>`: update flake inputs, then switch.
+- `just option-docs`: write a page with every `myConfig` option of each host.
 - `just clean`, `just versions`, `just rollback`: manage generations.
 
 ## Testing

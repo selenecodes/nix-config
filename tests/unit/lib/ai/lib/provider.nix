@@ -1,5 +1,5 @@
 {lib}: let
-  ai = import ../lib/ai/lib.nix {inherit lib;};
+  ai = import ../../../../../lib/ai/lib.nix {inherit lib;};
   provider = {
     name = "test-provider";
     models = ["first" "second"];

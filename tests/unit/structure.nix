@@ -1,5 +1,5 @@
 {lib}: let
-  root = ../.;
+  root = ../../.;
   stack = root + "/modules/software/hyprland-caelestia";
   nixFiles = path: builtins.filter (file: lib.hasSuffix ".nix" (toString file)) (lib.filesystem.listFilesRecursive path);
   relative = path: lib.removePrefix "${toString root}/" (toString path);
@@ -40,5 +40,24 @@ in {
       file: file != stack + "/default.nix" && !(usesSharedTargeting file)
     ) (nixFiles stack));
     expected = [];
+  };
+  # A suite has the same path as the file that it tests, or is in a folder named after that file.
+  # This catches a module that is moved or removed without its tests.
+  testSuitesMirrorTheirSource = {
+    expr = let
+      unit = root + "/tests/unit";
+      hasSource = suite: let
+        path = lib.removePrefix "${toString unit}/" (toString suite);
+      in
+        builtins.pathExists (root + "/${path}") || builtins.pathExists (root + "/${dirOf path}.nix");
+    in
+      map relative (builtins.filter (suite: !(hasSource suite)) (nixFiles (unit + "/lib") ++ nixFiles (unit + "/modules")));
+    expected = [];
+  };
+  # Only unit/ is loaded, so a suite directly in tests/ would never run. The names of virtual
+  # machine tests end in -vm.nix.
+  testNoSuiteIsLeftOutsideUnit = {
+    expr = builtins.filter (name: lib.hasSuffix ".nix" name && !(lib.hasSuffix "-vm.nix" name)) (builtins.attrNames (builtins.readDir (root + "/tests")));
+    expected = ["default.nix"];
   };
 }

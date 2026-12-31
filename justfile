@@ -62,12 +62,16 @@ upgrade device:
 check:
   nix flake check --no-build {{flake_dir}}
 
-# Run the Nix evaluation test suite for the current platform and architecture
-test:
+# Run the Nix evaluation tests for this platform; add a name to run a part, such as modules.software.git
+test suite="":
   #!/usr/bin/env bash
   set -euo pipefail
   system=$(nix eval --impure --raw --expr builtins.currentSystem)
-  nix run "{{flake_dir}}#nix-unit" -- --flake "{{flake_dir}}#tests.$system"
+  nix run "{{flake_dir}}#nix-unit" -- --flake "{{flake_dir}}#tests.$system${1:+.$1}"
+
+# Write a page with every `myConfig` option for each host of this platform, and print where
+option-docs:
+  nix build --no-link --print-out-paths "{{flake_dir}}#option-docs"
 
 # Format all Nix files and fix issues
 format:
@@ -98,12 +102,15 @@ python-typecheck:
 installer-test:
   bash tests/installer.sh
 
+security-report-test:
+  bash tests/security-report.sh
+
 # Boot small virtual machines to test security; add a name to run one test (needs x86_64 Linux with KVM)
 vm-test name="all":
   nix build --no-link --print-build-logs "{{flake_dir}}#legacyPackages.x86_64-linux.vm-tests.$1"
 
 # Run linting, formatting, and all test suites
-verify: check format-check lint test python-lint python-typecheck python-test installer-test
+verify: check format-check lint test python-lint python-typecheck python-test installer-test security-report-test option-docs
 
 # Print the security state of this host; add --full for vulnerabilities and store damage (slow)
 security-report *flags:

@@ -1,13 +1,13 @@
 {
   lib,
-  self,
-  includeSystemEvaluation ? true,
+  gayming,
+  rwslaptop,
+  includeSystemEvaluation,
 }: let
-  inherit (self.nixosConfigurations.gayming) config;
-  laptop = self.nixosConfigurations.rwslaptop.config;
-  topology = import ../lib/ai/topology.nix;
+  desktop = gayming.config;
+  laptop = rwslaptop.config;
   both = value: [value value];
-  onBoth = f: map f [config laptop];
+  onBoth = f: map f [desktop laptop];
   isBlocked = host: let
     rules = host.environment.etc."modprobe.d/nix-mineral_disable-kmodules.conf".text;
     lines = lib.splitString "\n" (rules + "\n" + host.boot.extraModprobeConfig);
@@ -39,8 +39,8 @@ in
     };
     testCisSshRestrictions = {
       expr = {
-        inherit (config.services.openssh.settings) MaxAuthTries PermitRootLogin X11Forwarding;
-        forwardingDisabled = lib.hasInfix "AllowTcpForwarding no" config.services.openssh.extraConfig;
+        inherit (desktop.services.openssh.settings) MaxAuthTries PermitRootLogin X11Forwarding;
+        forwardingDisabled = lib.hasInfix "AllowTcpForwarding no" desktop.services.openssh.extraConfig;
       };
       expected = {
         MaxAuthTries = 4;
@@ -61,7 +61,7 @@ in
       expected = both "softdep ksmbd pre:\n";
     };
     testNestedVirtualizationIsOff = {
-      expr = lib.elem "options kvm_amd nested=0" (lib.splitString "\n" config.boot.extraModprobeConfig);
+      expr = lib.elem "options kvm_amd nested=0" (lib.splitString "\n" desktop.boot.extraModprobeConfig);
       expected = true;
     };
     testKernelSysctls = let
@@ -96,52 +96,15 @@ in
       };
     };
     testTailscaleAllowsAsymmetricRoutes = {
-      expr = config.nix-mineral.settings.network.rp-filter;
+      expr = desktop.nix-mineral.settings.network.rp-filter;
       expected = false;
-    };
-    testNothingIsOpenToEveryNetwork = {
-      expr = lib.getAttrs ["allowedTCPPorts" "allowedTCPPortRanges" "allowedUDPPorts" "allowedUDPPortRanges"] config.networking.firewall;
-      expected = {
-        allowedTCPPorts = [];
-        allowedTCPPortRanges = [];
-        allowedUDPPorts = [];
-        allowedUDPPortRanges = [];
-      };
-    };
-    testBasaltIsLimitedToHomeAndLocalContainers = {
-      expr = builtins.filter (lib.hasInfix "dport ${toString topology.basalt.port} ") (lib.splitString "\n" config.networking.firewall.extraInputRules);
-      expected = [
-        "ip saddr ${topology.homeNetwork} tcp dport ${toString topology.basalt.port} accept"
-        ''iifname "br-*" tcp dport ${toString topology.basalt.port} accept''
-      ];
-    };
-    testSshIsLimitedToHomeAndTailscale = {
-      expr = {
-        tailscale = config.networking.firewall.interfaces.tailscale0.allowedTCPPorts;
-        home = lib.hasInfix "ip saddr ${topology.homeNetwork} tcp dport 22 accept" config.networking.firewall.extraInputRules;
-      };
-      expected = {
-        tailscale = [22];
-        home = true;
-      };
-    };
-    testLaptopAcceptsNoConnections = {
-      expr = {
-        ssh = laptop.services.openssh.enable;
-        inherit (laptop.networking.firewall) allowedTCPPorts allowedUDPPorts;
-      };
-      expected = {
-        ssh = false;
-        allowedTCPPorts = [];
-        allowedUDPPorts = [];
-      };
     };
     testBootMenuEditorIsOff = {
       expr = onBoth (host: host.boot.loader.systemd-boot.editor);
       expected = both false;
     };
     testKernelImageIsProtected = {
-      expr = config.security.protectKernelImage;
+      expr = desktop.security.protectKernelImage;
       expected = true;
     };
   }

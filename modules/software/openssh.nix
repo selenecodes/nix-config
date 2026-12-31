@@ -46,6 +46,8 @@ in
             options.myConfig.ssh.identityAgent = lib.mkOption {
               type = lib.types.nullOr lib.types.str;
               default = null;
+              example = "~/.ssh/agent.sock";
+              description = "Socket of the SSH agent to use in local sessions. A session over SSH keeps its forwarded agent. Null leaves the choice to OpenSSH.";
             };
 
             config.programs.ssh = {

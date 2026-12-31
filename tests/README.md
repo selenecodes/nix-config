@@ -5,51 +5,61 @@ Nix attribute sets with `expr` and `expected`, or `expectedError` for validation
 failures. Each test runs independently and reports its own result.
 
 ```sh
-just test                  # Run evaluation tests for the current OS/architecture
-just python-test           # Run gateway runtime tests with uv.lock
-just verify                # Flake evaluation, formatting, linting, and tests
-just vm-test               # Boot virtual machines to test security (x86_64 Linux only)
-just vm-test ssh           # Run one of those tests
-nix flake check            # Run the sandboxed test derivation for this platform
+just test                        # Run evaluation tests for the current OS/architecture
+just test modules.software.git   # Run one file, folder or test
+just python-test                 # Run gateway runtime tests with uv.lock
+just verify                      # Flake evaluation, formatting, linting, and tests
+just vm-test                     # Boot virtual machines to test security (x86_64 Linux only)
+just vm-test ssh                 # Run one of those tests
+nix flake check                  # Run the sandboxed test derivation for this platform
 ```
 
-Run one group directly:
+## Where a test goes
 
-```sh
-nix run .#nix-unit -- --flake ".#tests.$(nix eval --impure --raw --expr builtins.currentSystem).displaylink"
-```
+`tests/unit/` has the same layout as the repository. The tests for
+`modules/software/git.nix` are in `tests/unit/modules/software/git.nix`, and their name is
+`modules.software.git`. A large file can have a folder of suites instead, such as
+`tests/unit/lib/ai/lib/` for `lib/ai/lib.nix`. Tests that belong to no single file are at the top:
 
-Alternatively, `nix develop` provides the `nix-unit` executable. Select the
-current platform's suite to include full native host evaluation:
+- `gateway.nix`: the checked-in Bifrost configuration.
+- `outputs.nix`: the flake outputs, and that every host evaluates completely.
+- `structure.nix`: repository layout, shared Caelestia targeting, and that `tests/unit/` mirrors its source.
 
-```sh
-nix-unit --flake ".#tests.$(nix eval --impure --raw --expr builtins.currentSystem)"
-```
+New files are found automatically, but must be added to Git first.
 
-## Test groups
+## When to write one
 
-- `ai-model.nix`: model validation, optional fields, and defaults.
-- `ai-provider.nix`: provider validation and local/active-model rules.
-- `ai-catalog.nix`: local models and the authoritative Azure JSON configuration.
-- `basalt.nix`: model provisioning, serving settings, socket activation, and gateway routing.
-- `feature-targeting.nix`: target selection and invalid target declarations.
-- `configurations.nix`: output-name uniqueness, host evaluation, Docker, and Zsh.
-- `displaylink.nix`: the laptop's DisplayLink service and kernel-package pairing.
-- `security-apparmor.nix`: the apparmor.d module from security.nix, its modes and its cache.
-- `security.nix`: [nix-mineral](../docs/security/nix-mineral.md) module rules, kernel settings, desktop exceptions and open ports.
-- `security-impermanence.nix`: the ephemeral root option, its assertions and the kept state. `security-impermanence-vm.nix` and `security-impermanence-install-vm.nix` start virtual machines and are not part of `just test`; [the guide](../docs/security/impermanence.md#tests) has the commands.
-- `security-nix.nix`: who can use the Nix daemon, signatures and build sandboxing.
-- `structure.nix`: repository layout and shared Caelestia targeting.
+Not every module needs a test. `outputs.nix` already evaluates every host, which catches a wrong
+type, a failed assertion or a missing package. A test that repeats the module (`bat.enable` is
+`true`) only fails when someone changes the module on purpose. Write one for:
 
-Register new groups in `default.nix`. Name test attributes with a `test` prefix.
-Compare derivation paths or strings, not complete derivation attribute sets.
+- A security setting, or something that an update of a flake input can change silently.
+- An option that can be off or overridden: test what happens then.
+- Logic, such as validation, ordering, or two modules that must agree.
+
+A file is a function that asks for what it needs by name:
+
+- `hosts`, `nixosHosts` and `darwinHosts`: the evaluated hosts of the current platform.
+- `gayming`, `rwslaptop` or `studio`: one host. The file is skipped on platforms that cannot evaluate it.
+- `lib`, `self` and `includeSystemEvaluation`.
 
 ```nix
-testEvdiModuleLoaded = {
-  expr = builtins.elem "evdi" config.boot.kernelModules;
-  expected = true;
-};
+{
+  lib,
+  nixosHosts,
+}:
+lib.mapAttrs (_: host: {
+  testCanBeDisabled = {
+    expr = (host.extendModules {modules = [{myConfig.zram.enable = false;}];}).config.zramSwap.enable;
+    expected = false;
+  };
+})
+nixosHosts
 ```
+
+Name test attributes with a `test` prefix, and nothing else: nix-unit treats every such name as a
+test. Add a comment when the name does not say why the test matters.
+Compare derivation paths or strings, not complete derivation attribute sets.
 
 ## Flake and commit integration
 
@@ -61,8 +71,7 @@ tests do not fetch dependencies during their execution.
 `just test` selects `tests.<current-system>`, running all platform-independent
 tests and only host-specific tests matching the current OS and architecture,
 including full system evaluation. On x86_64-linux it tests `gayming` and
-`rwslaptop`; on aarch64-darwin it tests `studio` and skips the laptop's
-DisplayLink tests. The original unfiltered suite remains at `tests.unit`.
+`rwslaptop`; on aarch64-darwin it tests `studio`. The original unfiltered suite remains at `tests.unit`.
 The sandboxed suite skips the two generated module list tests because
 nix-mineral fetches the pinned secureblue list during evaluation. Run
 `just test` to include them. Full host evaluation is covered by

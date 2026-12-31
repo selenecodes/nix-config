@@ -32,10 +32,14 @@ in
               key = lib.mkOption {
                 type = lib.types.nullOr lib.types.str;
                 default = null;
+                example = "~/.ssh/id_ed25519.pub";
+                description = "SSH public key, or the path to one, that signs every commit and tag. Null turns signing off.";
               };
               sshSignProgram = lib.mkOption {
                 type = lib.types.nullOr lib.types.str;
                 default = null;
+                example = "/usr/bin/ssh-keygen";
+                description = "Program that makes the SSH signature. Null uses the default of Git. Has no effect without a key.";
               };
             };
 
