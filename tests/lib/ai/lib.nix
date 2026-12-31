@@ -46,12 +46,13 @@ in {
         expr = (ai.mkAiModel (model // {${field} = " \t";})).${field};
         expected = " \t";
       };
-      wrongTypes = lib.mapAttrs' (name: value:
-        # This test tests non-string identifiers to ensure catalog lookup keys remain usable.
+      wrongTypes =
+        lib.mapAttrs' (name: value:
+          # This test tests non-string identifiers to ensure catalog lookup keys remain usable.
           lib.nameValuePair "testModelIdentifierRejects${name}" (
             reject (model // {${field} = value;}) "model[.]${field} to be a string"
           ))
-      wrongTypes;
+        wrongTypes;
     });
 
     containers = lib.genAttrs ["capabilities" "limits"] (field: {
@@ -64,9 +65,9 @@ in {
       invalidValues = lib.mapAttrs' (name: value:
         # This test tests malformed metadata groups to ensure discovery entries can omit
         # structured metadata but cannot supply malformed records.
-          lib.nameValuePair "testModelMetadataRejects${name}" (
-            reject (model // {${field} = value;}) "requires ${field} to be an attribute set"
-          )) {
+        lib.nameValuePair "testModelMetadataRejects${name}" (
+          reject (model // {${field} = value;}) "requires ${field} to be an attribute set"
+        )) {
         Null = null;
         String = "invalid";
         List = [];
@@ -108,27 +109,27 @@ in {
         }) "model[.]capabilities[.]${field} to be a boolean";
       validValues = lib.mapAttrs' (name: value:
         # This test tests both boolean states to ensure clients receive explicit support flags.
-          lib.nameValuePair "testModelCapabilityAccepts${name}" {
-            expr =
-              (ai.mkAiModel (model
-                // {
-                  capabilities = model.capabilities // {${field} = value;};
-                })).capabilities.${
-                field
-              };
-            expected = value;
-          }) {
+        lib.nameValuePair "testModelCapabilityAccepts${name}" {
+          expr =
+            (ai.mkAiModel (model
+              // {
+                capabilities = model.capabilities // {${field} = value;};
+              })).capabilities.${
+              field
+            };
+          expected = value;
+        }) {
         True = true;
         False = false;
       };
       invalidValues = lib.mapAttrs' (name: value:
         # This test tests non-boolean flags to ensure clients receive explicit support flags.
-          lib.nameValuePair "testModelCapabilityRejects${name}" (
-            reject (model
-              // {
-                capabilities = model.capabilities // {${field} = value;};
-              }) "model[.]capabilities[.]${field} to be a boolean"
-          )) {
+        lib.nameValuePair "testModelCapabilityRejects${name}" (
+          reject (model
+            // {
+              capabilities = model.capabilities // {${field} = value;};
+            }) "model[.]capabilities[.]${field} to be a boolean"
+        )) {
         Null = null;
         String = "false";
         Integer = 0;
@@ -157,12 +158,12 @@ in {
       };
       invalidValues = lib.mapAttrs' (name: value:
         # This test tests invalid token limits to ensure token budgets are positive whole numbers.
-          lib.nameValuePair "testTokenLimitRejects${name}" (
-            reject (model
-              // {
-                limits = model.limits // {${field} = value;};
-              }) "model[.]limits[.]${field} to be a positive integer"
-          )) {
+        lib.nameValuePair "testTokenLimitRejects${name}" (
+          reject (model
+            // {
+              limits = model.limits // {${field} = value;};
+            }) "model[.]limits[.]${field} to be a positive integer"
+        )) {
         Null = null;
         Zero = 0;
         Negative = -1;
@@ -178,10 +179,10 @@ in {
       validValues = lib.mapAttrs' (name: value:
         # This test tests reasoning level lists to ensure clients receive a list of selectable
         # levels.
-          lib.nameValuePair "testReasoningEffortListAccepts${name}" {
-            expr = (ai.mkAiModel (model // {reasoningEfforts = value;})).reasoningEfforts;
-            expected = value;
-          }) {
+        lib.nameValuePair "testReasoningEffortListAccepts${name}" {
+          expr = (ai.mkAiModel (model // {reasoningEfforts = value;})).reasoningEfforts;
+          expected = value;
+        }) {
         EmptyList = [];
         Strings = ["low" "high"];
         EmptyString = [""];
@@ -189,9 +190,9 @@ in {
       invalidValues = lib.mapAttrs' (name: value:
         # This test tests malformed reasoning levels to ensure clients receive a list of
         # selectable levels.
-          lib.nameValuePair "testReasoningEffortListRejects${name}" (
-            reject (model // {reasoningEfforts = value;}) "reasoningEfforts must be a list of strings"
-          )) {
+        lib.nameValuePair "testReasoningEffortListRejects${name}" (
+          reject (model // {reasoningEfforts = value;}) "reasoningEfforts must be a list of strings"
+        )) {
         Null = null;
         String = "high";
         Attrs = {};
@@ -205,10 +206,10 @@ in {
       validValues = lib.mapAttrs' (name: value:
         # This test tests optional Basalt arguments to ensure the list shape is checked without
         # restricting element types.
-          lib.nameValuePair "testBasaltArgumentsAccepts${name}" {
-            expr = (ai.mkAiModel (model // {basalt = value;})).basalt;
-            expected = value;
-          }) {
+        lib.nameValuePair "testBasaltArgumentsAccepts${name}" {
+          expr = (ai.mkAiModel (model // {basalt = value;})).basalt;
+          expected = value;
+        }) {
         Null = null;
         EmptyArgs = {args = [];};
         StringArgs = {args = ["--kv" "int8"];};
@@ -217,9 +218,9 @@ in {
       invalidValues = lib.mapAttrs' (name: value:
         # This test tests malformed argument records to ensure the launcher receives a list of
         # arguments.
-          lib.nameValuePair "testBasaltArgumentsRejects${name}" (
-            reject (model // {basalt = value;}) "basalt[.]args must be a list"
-          )) {
+        lib.nameValuePair "testBasaltArgumentsRejects${name}" (
+          reject (model // {basalt = value;}) "basalt[.]args must be a list"
+        )) {
         String = "invalid";
         List = [];
         Integer = 1;
@@ -317,9 +318,9 @@ in {
       wrongTypes = lib.mapAttrs' (name: value:
         # This test tests non-string provider names to ensure provider lookup has a string
         # identifier.
-          lib.nameValuePair "testProviderNameRejects${name}" (
-            reject (provider // {name = value;}) "provider[.]name to be a string"
-          )) {
+        lib.nameValuePair "testProviderNameRejects${name}" (
+          reject (provider // {name = value;}) "provider[.]name to be a string"
+        )) {
         Integer = 1;
         Float = 1.5;
         Boolean = false;
@@ -335,9 +336,9 @@ in {
       invalidValues = lib.mapAttrs' (name: value:
         # This test tests invalid provider model lists to ensure provider registration retains its
         # model collection.
-          lib.nameValuePair "testProviderModelListRejects${name}" (
-            reject (provider // {models = value;}) "AI provider test-provider requires models"
-          )) {
+        lib.nameValuePair "testProviderModelListRejects${name}" (
+          reject (provider // {models = value;}) "AI provider test-provider requires models"
+        )) {
         Null = null;
         EmptyList = [];
         String = "model";
@@ -370,9 +371,9 @@ in {
       invalidValues = lib.mapAttrs' (name: value:
         # This test tests non-record gateway settings to ensure gateway settings remain
         # structured.
-          lib.nameValuePair "testProviderBifrostRejects${name}" (
-            reject (provider // {bifrost = value;}) "provider[.]bifrost to be an attribute set"
-          )) {
+        lib.nameValuePair "testProviderBifrostRejects${name}" (
+          reject (provider // {bifrost = value;}) "provider[.]bifrost to be an attribute set"
+        )) {
         Null = null;
         String = "invalid";
         List = [];
@@ -402,9 +403,9 @@ in {
       invalidValues = lib.mapAttrs' (name: value:
         # This test tests non-boolean locality to ensure only explicit local providers require
         # active weights.
-          lib.nameValuePair "testProviderLocalityRejects${name}" (
-            reject (provider // {local = value;}) "provider[.]local to be a boolean"
-          )) {
+        lib.nameValuePair "testProviderLocalityRejects${name}" (
+          reject (provider // {local = value;}) "provider[.]local to be a boolean"
+        )) {
         Null = null;
         String = "false";
         Integer = 0;

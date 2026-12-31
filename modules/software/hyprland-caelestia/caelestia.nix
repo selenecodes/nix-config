@@ -20,25 +20,17 @@
         system = pkgs.stdenv.hostPlatform.system;
         shellPkgs = inputs.caelestia-shell.packages.${system};
 
-        # Workaround: the fetched source has no .git, so setuptools-scm
-        # can't detect a version. Remove once fixed upstream.
-        patchedCli =
-          inputs.caelestia-shell.inputs.caelestia-cli.packages.${system}.default.overridePythonAttrs
-          (old: {
-            preBuild =
-              (old.preBuild or "")
-              + ''
-                export SETUPTOOLS_SCM_PRETEND_VERSION=0.0.0+g6b84ee5
-              '';
-          });
+        # The CLI needs ftxui 7, but nixpkgs-stable has 6.1. Build the unstable
+        # recipe against stable's libraries. Remove once stable has ftxui 7.
+        caelestiaCli = inputs.caelestia-shell.inputs.caelestia-cli.packages.${system}.default.override {
+          ftxui = pkgsStable.callPackage "${inputs.nixpkgs}/pkgs/by-name/ft/ftxui/package.nix" {};
+        };
       in {
         imports = [inputs.caelestia-shell.homeManagerModules.default];
 
         programs.caelestia = {
           enable = true;
-          package = shellPkgs.with-cli.override {
-            caelestia-cli = patchedCli;
-          };
+          package = shellPkgs.with-cli.override {caelestia-cli = caelestiaCli;};
           systemd = {
             enable = false;
             target = "graphical-session.target";
@@ -86,11 +78,10 @@
               # https://github.com/caelestia-dots/shell/issues/2344
               useWallpaper = true;
               enableFprint = false;
-              enableHowdy = false;
-              triggerHowdyOnWake = false;
+              enableFaceAuth = false;
+              triggerFaceAuthOnWake = false;
             };
-            paths.wallpaperDir = "~/Pictures/Wallpapers";
-            services.useFahrenheit = false;
+            services.weatherUnits = "Celsius";
             session.commands = {
               logout = ["uwsm" "stop"];
               shutdown = ["systemctl" "poweroff"];
@@ -101,7 +92,8 @@
           };
           cli = {
             enable = true;
-            package = patchedCli;
+            package = caelestiaCli;
+            # Read by the Hyprland dots; everything else lives in config.json.
             settings.toggles = {
               communication = {
                 discord.enable = false;
@@ -129,6 +121,42 @@
                 command = ["ghostty" "--class=com.github.aristocratos.btop" "-e" "btop"];
               };
               todo.todoist.enable = false;
+            };
+          };
+        };
+
+        # Shared by the shell and the CLI. The Home Manager module only writes
+        # shell.json and cli.json.
+        xdg.configFile."caelestia/config.json".text = builtins.toJSON {
+          apps = {
+            terminal = ["ghostty"];
+            browser = ["zen-beta"];
+            editor = ["zeditor"];
+            fileExplorer = ["thunar"];
+            audioSettings = ["pavucontrol"];
+            shell = ["zsh"];
+          };
+          paths.wallpapersDir = "~/Pictures/Wallpapers";
+          theme = {
+            iconTheme = "Papirus-Dark";
+            iconThemeLight = "Papirus-Light";
+            iconThemeDark = "Papirus-Dark";
+            targets = {
+              terminal = true;
+              hypr = true;
+              discord = false;
+              spicetify = false;
+              pandora = false;
+              fuzzel = true;
+              btop = true;
+              nvtop = false;
+              htop = false;
+              gtk = true;
+              qt = true;
+              warp = false;
+              chromium = false;
+              zed = false;
+              cava = true;
             };
           };
         };

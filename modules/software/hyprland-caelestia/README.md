@@ -2,7 +2,7 @@
 
 This stack targets the NixOS outputs `gayming` and `rwslaptop`. Every stack unit must use the `hyprlandCaelestia` helper from `default.nix`; do not add a separate target list to a child module.
 
-`hyprland.nix` enables Hyprland and UWSM. `greetd.nix` owns the tuigreet session and its Gnome Keyring PAM hook. `portals.nix` selects the Hyprland and GTK portal backends. `caelestia.nix` owns the shell, desktop applications, and session services. `theme.nix` owns generated-color settings, the upstream dots, the cursor, wallpaper seed, and the initialization service.
+`hyprland.nix` enables Hyprland and UWSM. `greetd.nix` owns the tuigreet session and its Gnome Keyring PAM hook. `portals.nix` selects the Hyprland and GTK portal backends. `caelestia.nix` owns the shell, desktop applications, generated-color settings, and session services. `theme.nix` owns the upstream dots, the cursor, wallpaper seed, and the initialization service.
 
 The integrations require the final enable option from their base feature. `integrations/neovim.nix` requires `programs.neovim.enable`, and `integrations/zsh.nix` requires `programs.zsh.enable`. Caelestia launches Zed via `zeditor`, but does not manage its theme.
 

@@ -22,43 +22,19 @@
           set -eu
 
           for _ in $(${pkgs.coreutils}/bin/seq 1 30); do
-            if ${caelestia} shell -s >/dev/null 2>&1; then
+            if ${caelestia} shell ipc show >/dev/null 2>&1; then
               break
             fi
             ${pkgs.coreutils}/bin/sleep 1
           done
 
-          ${caelestia} shell -s >/dev/null
+          ${caelestia} shell ipc show >/dev/null
           if [ ! -e "$HOME/.local/state/caelestia/wallpaper" ]; then
-            ${caelestia} wallpaper -f ${lib.escapeShellArg wallpaper}
+            ${caelestia} wallpaper set ${lib.escapeShellArg wallpaper}
           fi
           ${caelestia} scheme set -n dynamic
         '';
       in {
-        programs.caelestia.cli.settings = {
-          wallpaper.postHook = "caelestia scheme set -n dynamic";
-          theme = {
-            enableTerm = true;
-            enableHypr = true;
-            enableDiscord = false;
-            enableSpicetify = false;
-            enablePandora = false;
-            enableFuzzel = true;
-            enableBtop = true;
-            enableNvtop = false;
-            enableHtop = false;
-            enableGtk = true;
-            enableQt = true;
-            enableWarp = false;
-            enableChromium = false;
-            enableZed = false;
-            enableCava = true;
-            iconTheme = "Papirus-Dark";
-            iconThemeLight = "Papirus-Light";
-            iconThemeDark = "Papirus-Dark";
-          };
-        };
-
         programs.btop = {
           enable = true;
           settings = {
@@ -97,11 +73,6 @@
           # shell and re-locks from Hyprland's "lockscreen app died" screen.
           "caelestia/hypr-vars.lua".text = ''
             return {
-              terminal = "ghostty",
-              browser = "zen-beta",
-              editor = "zeditor",
-              fileExplorer = "thunar",
-              audioSettings = "pavucontrol",
               cursorTheme = "Sweet-cursors",
               sleepGestureCmd = "systemctl suspend",
               kbClipboardPasteLatest = "",

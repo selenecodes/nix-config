@@ -13,12 +13,11 @@ before running flake commands so Nix can see them.
 | integration | Interactions such as gateway routing, boot ordering and trust across modules |
 | installer | Installer scenarios with disposable files and stubbed disk tools |
 | python | Python runtime tests and source conventions |
-| vm | Reserved for runtime checks needing a booted machine |
+| vm | Runtime security and installation checks |
 
-There are no VM tests today. For a boot-dependent guarantee, put a
-`pkgs.testers.runNixOSTest` derivation in `tests/vm/`, register it as a Linux
-flake check and link it from its owning module suite. Keep evaluation coverage
-at the mirrored path. Avoid repeating assertions across categories.
+The [VM suites](#virtual-machine-tests) exercise security at boot. The
+[impermanence guide](../docs/security/impermanence.md#tests) covers the
+separate installation and reboot tests in vm/impermanence/.
 
 ## Running checks
 
@@ -27,9 +26,9 @@ just test                                      # Native and platform-independent
 just test software-git                         # All native Git cases
 just test software-git.gayming.testGitHonorsExplicitSshKeyAndSigner  # Linux
 just test framework-modules.testRejectsEmptyTargets
-just test-python
-just test-installer
-just verify                                    # Local pre-commit checks
+just python-test
+just installer-test
+just verify                                    # Local pre-push checks
 nix flake check                                # Build native checks, including the reference
 just option-docs                               # Print the reference directory
 ```
@@ -52,7 +51,7 @@ platforms. The sandboxed nix-unit check excludes full system derivations.
 Native `eval-nixos-*` and `eval-darwin-*` checks force them in the outer
 evaluator because theme generation can require native builds. `just check`
 only evaluates flake checks. CI also builds the reference and runs the native
-suite, installer, Python checks and linters on both platforms.
+suite on both platforms. Linux jobs run the installer, Python checks and linters.
 
 ## Writing a suite
 
@@ -67,7 +66,7 @@ forHosts "all" ({home, ...}: {
 })
 ```
 
-Use `forHosts` with `"all"`, `"linux"`, `"darwin"` or an explicit list of output
+Use `linuxHosts` for whole suites comparing both NixOS systems. Use `forHosts` with `"all"`, `"linux"`, `"darwin"` or an explicit list of output
 names. The callback can request `name`, `host`, `config`, `pkgs`, `darwin`,
 `home` (the primary user), `hasPackage` and `hasCask`. For simple single-facet
 modules, `homeContribution` isolates the selected Home Manager settings from
@@ -105,6 +104,45 @@ Nixpkgs Python packages and stores its XML report. The Docker sidecar's runtime
 versions are pinned separately, with hashes, in its `requirements.txt` (compiled
 from `requirements.in`) and `package-lock.json`.
 
-The Nix tests are evaluation tests. They do not build the host systems, boot VMs, or
-validate physical DisplayLink hardware. Runtime integration tests can later
-use `pkgs.testers.runNixOSTest` on a Linux builder.
+## Virtual machine tests
+
+SSH tests cover `software/openssh.nix`. Kernel and system tests cover
+`config/security/nix-mineral.nix` and host policy. The separate tests in
+`vm/impermanence/` cover `config/security/impermanence.nix` and the disk layout.
+
+The other Nix tests only evaluate the configuration. The tests in `tests/vm/`
+boot it, using `pkgs.testers.runNixOSTest`, and check what a running system does:
+
+- `ssh.nix`: who can log in, and from which networks SSH can be reached.
+- `kernel.nix`: kernel parameters, sysctls, blocked modules, BPF and user namespaces.
+- `system.nix`: listening ports, file permissions and `sudo`.
+
+They are not part of `just verify`, the flake checks or CI, because they are slow.
+Nix needs `/dev/kvm` for them. A trusted Nix user can also run them without it, by adding
+`--option system-features "nixos-test benchmark big-parallel uid-range kvm"` to `nix build`.
+QEMU then emulates the CPU, which takes 5 to 20 minutes per test.
+
+To add a test, put a file in `tests/vm/`. Every `.nix` file there is registered
+under its own name, so `tests/vm/apparmor.nix` runs with `just vm-test apparmor`.
+New files must be added to Git first. A file returns the test itself, without
+calling `runNixOSTest`:
+
+```nix
+{host, feature, ...}: {
+  nodes.machine.imports = [host (feature "config/security/apparmor.nix")];
+  testScript = ''
+    machine.start()
+    # Without KVM, booting takes longer than the 5 minutes that the other commands wait.
+    machine.wait_for_console_text("Reached target Multi-User System")
+    machine.succeed("aa-status --enabled")
+  '';
+}
+```
+
+- `host` is a small `gayming`: its kernel, kernel settings, firewall, SSH and user.
+- `feature "<path below modules/>"` is the NixOS module which that file gives `gayming`.
+- `hostConfig` is the evaluated configuration of the real `gayming`.
+
+`host` leaves out the hardware, NVIDIA, desktop, containers and secrets. The tests
+therefore say nothing about programs that those parts start, such as their
+listening ports. Use `just security-report` on the machine itself for that.

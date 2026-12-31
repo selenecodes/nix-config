@@ -21,8 +21,8 @@ Packages come from PyPI; no third-party source is vendored in this repository.
 These licences permit using the tools for development and testing.
 `uv run pip-audit` found no known vulnerabilities on 2026-11-30.
 
-The commit hook runs `just lint-python`, `just typecheck-python`, and
-`just test-python` through `just verify`. Ruff enables all rules, including
+The pre-push hook runs `just python-lint`, `just python-typecheck`, and
+`just python-test` through `just verify`. Ruff enables all rules, including
 preview rules. It formats at 88 columns, flags lines above 96 columns, and
 limits cyclomatic complexity to 6. The project uses NumPy-style docstrings and
 targets Python 3.12.

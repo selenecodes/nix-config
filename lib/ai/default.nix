@@ -3,11 +3,12 @@
     (import ./basalt {inherit lib;})
   ];
   allModels = lib.concatMap (provider: provider.models) providers;
-  routableModels = lib.concatMap (provider:
-    if provider.local
-    then [provider.activeModel]
-    else provider.models)
-  providers;
+  routableModels =
+    lib.concatMap (provider:
+      if provider.local
+      then [provider.activeModel]
+      else provider.models)
+    providers;
 in {
   inherit providers allModels routableModels;
   models = builtins.listToAttrs (map (model: {

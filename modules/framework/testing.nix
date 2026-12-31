@@ -109,6 +109,16 @@ in {
       inherit (pkgs) nix-unit;
       option-docs = optionDocs;
     };
+    # Tests that boot virtual machines. They are not in `checks`, because they are too
+    # slow for `just verify`. Run them with `just vm-test`.
+    legacyPackages = lib.optionalAttrs (system == "x86_64-linux") {
+      vm-tests = import ../../tests/vm {
+        inherit lib pkgs;
+        hostName = "gayming";
+        hostConfig = self.nixosConfigurations.gayming.config;
+        featureDefinitions = options.repository.features.definitionsWithLocations;
+      };
+    };
     devShells.default = pkgs.mkShell {
       packages = [pkgs.nix-unit testPython pkgs.uv];
     };

@@ -13,7 +13,7 @@ _: {
             oci-containers.backend = "docker";
           };
 
-          systemd.services.docker.path = [pkgs.nftables];
+          systemd.services.docker.path = [pkgs.nftables pkgs.apparmor-parser];
         };
       };
     }

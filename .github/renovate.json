@@ -1,9 +1,12 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
-  "enabledManagers": ["dockerfile"],
+  "enabledManagers": ["dockerfile", "github-actions", "nix"],
   "timezone": "Europe/Amsterdam",
   "schedule": ["before 6am on monday"],
+  "nix": {
+    "enabled": true
+  },
   "packageRules": [
     {
       "description": "Keep base images pinned by digest and group digest-only refreshes.",
@@ -14,6 +17,18 @@
       "matchManagers": ["dockerfile"],
       "matchUpdateTypes": ["digest"],
       "groupName": "docker base image digests"
+    },
+    {
+      "description": "Pin actions by commit, and wait a week so a hijacked release is noticed first.",
+      "matchManagers": ["github-actions"],
+      "pinDigests": true,
+      "minimumReleaseAge": "7 days",
+      "groupName": "github actions"
+    },
+    {
+      "description": "Only inputs that `just upgrade` cannot move: the nixpkgs-stable release and inputs pinned to a commit. Lock file maintenance stays off.",
+      "matchManagers": ["nix"],
+      "schedule": ["before 6am on the first day of the month"]
     }
   ]
 }

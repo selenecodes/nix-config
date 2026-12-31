@@ -8,6 +8,7 @@ _: {
 
           services = {
             gnome.gnome-keyring.enable = true;
+            gnome.gcr-ssh-agent.enable = false;
             dbus.enable = true;
             gvfs.enable = true;
             power-profiles-daemon.enable = true;

@@ -55,7 +55,10 @@
         hasPackage = package: packages: lib.any (p: lib.getName p == lib.getName package && p.outPath == package.outPath) packages;
         hasCask = cask: lib.any (entry: entry.name == cask) config.homebrew.casks;
       });
-  args = {inherit lib self nativeHosts includeSystemEvaluation files paths;};
+  args = {
+    linuxHosts = linux;
+    inherit lib self nativeHosts includeSystemEvaluation files paths;
+  };
   # Check every suite before filtering. Walking the shape never forces expr.
   validName = key:
     builtins.match "test[A-Z][a-zA-Z0-9]+" key
@@ -75,7 +78,9 @@
     group = suite (builtins.intersectAttrs (builtins.functionArgs suite) (args // {forHosts = forHosts file;}));
   in
     assert validate file group;
-      builtins.removeAttrs group foreignHosts;
+      if builtins.functionArgs suite ? linuxHosts && nativeHosts linux == {}
+      then {}
+      else builtins.removeAttrs group foreignHosts;
   keyFor = file: lib.replaceStrings ["/" "."] ["-" "-"] (lib.removeSuffix ".nix" file);
 in
   assert lib.assertMsg (lib.all (file: !(lib.hasPrefix "test" (keyFor file))) suites) "nix-unit reserves the test prefix for leaves";

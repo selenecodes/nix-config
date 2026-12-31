@@ -64,7 +64,7 @@ in {
           -- ====================================
           hl.monitor({
             output = "desc:Dell Inc. DELL SE2722HX C837LW3",
-            mode = "1920x1080@60.000",
+            mode = "1920x1080@74.97",
             position = "0x0",
             scale = 1,
           })

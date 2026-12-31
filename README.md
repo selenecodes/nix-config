@@ -41,5 +41,5 @@ to generate the host and framework references. See the
 
 Run `just test` for the nix-unit evaluation suite, or `just verify` for all
 commit checks. Tests live in [`tests/`](tests/README.md) and also run through
-`nix flake check`. `just install-hooks` runs `just verify` and a secret scan
-before every commit.
+`nix flake check`. `just hooks-install` installs a pre-commit secret scan
+and runs `just verify` before each push. GitHub Actions runs the same checks on every pull request.
