@@ -10,6 +10,7 @@
       homeManager = {
         targets = ["*"];
         module = {
+          config,
           lib,
           pkgs,
           ...
@@ -191,6 +192,19 @@
               };
             };
           };
+          # The Zen module only adds spaces and pins to a session file that already exists. On a new
+          # home folder there is none, so they would be missing until Zen has run once and the
+          # configuration is activated again. Start with an empty session instead.
+          home.activation.zenInitialSession = let
+            zen = config.programs.zen-browser;
+            session = "${zen.profilesPath}/${zen.profiles.personal.path}/zen-sessions.jsonlz4";
+          in
+            lib.hm.dag.entryBetween ["zen-browser-personal"] ["writeBoundary"] ''
+              if [[ ! -e ${lib.escapeShellArg session} ]]; then
+                run mkdir -p ${lib.escapeShellArg (dirOf session)}
+                run ${lib.getExe' pkgs.mozlz4a "mozlz4a"} ${pkgs.writeText "zen-empty-session.json" "{}"} ${lib.escapeShellArg session}
+              fi
+            '';
           home.activation.defaultBrowser = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (
             lib.hm.dag.entryAfter ["linkGeneration"] ''
               ${pkgs.duti}/bin/duti -s app.zen-browser.zen all
