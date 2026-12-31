@@ -30,4 +30,16 @@ in {
     expr = map (provider: provider.name) catalog.providers;
     expected = ["basalt"];
   };
+  testBifrostUsesOpenAICompatibleBasalt = {
+    expr = {
+      url = catalog.bifrost.providers.basalt.network_config.base_url;
+      base = catalog.bifrost.providers.basalt.custom_provider_config.base_provider_type;
+      inherit (builtins.head catalog.bifrost.providers.basalt.keys) models;
+    };
+    expected = {
+      url = "http://gayming:8000";
+      base = "openai";
+      models = ["muse-glimmer-1.5:30b"];
+    };
+  };
 }
