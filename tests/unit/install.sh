@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs install.sh with private directories and pretend disk tools. No real disk is touched.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 mkdir "$tmp/bin"

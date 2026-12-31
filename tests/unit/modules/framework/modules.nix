@@ -2,7 +2,7 @@
   select = targets: target: let
     evaluation = lib.evalModules {
       modules = [
-        ../modules/framework/modules.nix
+        ../../../../modules/framework/modules.nix
         {
           options = {
             nixos.configurations = lib.mkOption {type = lib.types.attrs;};

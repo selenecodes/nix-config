@@ -21,7 +21,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["tests/python"]
+testpaths = ["tests/unit/docker/stacks/bifrost"]
 addopts = "--cov --cov-report xml --cov-report term-missing --cov-report html"
 
 [tool.coverage.run]
@@ -33,8 +33,8 @@ fail_under = 95
 show_missing = true
 
 [tool.pyrefly]
-project-includes = ["docker/stacks/bifrost/**/*.py", "tests/python/**/*.py"]
-search-path = ["tests/python"]
+project-includes = ["docker/stacks/bifrost/**/*.py", "tests/unit/docker/stacks/bifrost/**/*.py"]
+search-path = ["tests/unit/docker/stacks/bifrost"]
 ignore-missing-imports = ["*"]
 preset = "strict"
 python-version = "3.12"

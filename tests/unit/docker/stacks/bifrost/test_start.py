@@ -12,7 +12,7 @@ from unittest.mock import Mock
 
 import pytest
 
-STACK = Path(__file__).resolve().parents[2] / "docker/stacks/bifrost"
+STACK = Path(__file__).resolve().parents[5] / "docker/stacks/bifrost"
 PUBLIC_CONFIG_MODE = 0o644
 DOCKER_READINESS_ATTEMPTS = 60
 

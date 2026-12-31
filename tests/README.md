@@ -32,14 +32,14 @@ nix-unit --flake ".#tests.$(nix eval --impure --raw --expr builtins.currentSyste
 - `ai-provider.nix`: provider validation and local/active-model rules.
 - `ai-catalog.nix`: local models and the authoritative Azure JSON configuration.
 - `basalt.nix`: model provisioning, serving settings, socket activation, and gateway routing.
-- `feature-targeting.nix`: target selection and invalid target declarations.
+- `unit/modules/framework/modules.nix`: target selection and invalid target declarations.
 - `configurations.nix`: output-name uniqueness, host evaluation, Docker, and Zsh.
-- `displaylink.nix`: the laptop's DisplayLink service and kernel-package pairing.
+- `unit/modules/software/displaylink.nix`: the laptop's DisplayLink service and kernel-package pairing.
 - `security-apparmor.nix`: the apparmor.d module from security.nix, its modes and its cache.
 - `security.nix`: [nix-mineral](../docs/security/nix-mineral.md) module rules, kernel settings, desktop exceptions and open ports.
 - `security-impermanence.nix`: the ephemeral root option, its assertions and the kept state. `security-impermanence-vm.nix` and `security-impermanence-install-vm.nix` start virtual machines and are not part of `just test`; [the guide](../docs/security/impermanence.md#tests) has the commands.
-- `security-nix.nix`: who can use the Nix daemon, signatures and build sandboxing.
-- `structure.nix`: repository layout and shared Caelestia targeting.
+- `unit/modules/config/security/nix.nix`: who can use the Nix daemon, signatures and build sandboxing.
+- `repository/structure.nix`: repository layout and shared Caelestia targeting.
 
 Register new groups in `default.nix`. Name test attributes with a `test` prefix.
 Compare derivation paths or strings, not complete derivation attribute sets.
@@ -78,7 +78,7 @@ and check derivations but does not run the tests. The pre-commit hook calls
 
 ## Gateway runtime tests
 
-`tests/python/` tests the launcher, default-deny egress policy, and GitLab MCP
+`tests/unit/docker/stacks/bifrost/` tests the launcher, default-deny egress policy, and GitLab MCP
 bridge. All credentials are synthetic. Docker process calls and HTTP/stdio
 transport boundaries are replaced; bridge tests use real MCP messages and
 AnyIO memory streams. Tests never start containers or contact external services.
