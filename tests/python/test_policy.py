@@ -12,6 +12,8 @@ import pytest
 from conftest import STACK
 
 
+# This test tests endpoint normalization to ensure environment references and explicit
+# URLs agree.
 @pytest.mark.parametrize(
     ("url", "expected"),
     [
@@ -21,11 +23,15 @@ from conftest import STACK
         ("env.ENDPOINT", ("example.com", 443)),
     ],
 )
-def test_endpoint(policy: ModuleType, url: str, expected: tuple[str, int]) -> None:
+def test_endpoint_normalizes_hosts_and_resolves_environment(
+    policy: ModuleType, url: str, expected: tuple[str, int]
+) -> None:
     """Normalize explicit endpoints and resolve environment references."""
     assert policy.endpoint(url, {"ENDPOINT": "https://example.com"}) == expected
 
 
+# This test tests untrusted destinations to ensure malformed input cannot inject proxy
+# rules.
 @pytest.mark.parametrize(
     "url",
     [
@@ -59,7 +65,9 @@ def test_endpoint_rejects_untrusted_destinations(
         policy.endpoint(url, {})
 
 
-def test_repository_allowlist(policy: ModuleType) -> None:
+# This test tests the deployment allowlist to ensure only deployed destinations receive
+# access.
+def test_allowlist_matches_deployed_destinations(policy: ModuleType) -> None:
     """Derive only the destinations used by the checked-in deployment."""
     config = json.loads((STACK / "docker/bifrost/config.json").read_text())
     assert policy.allowed_destinations(config, {}) == {
@@ -73,7 +81,9 @@ def test_repository_allowlist(policy: ModuleType) -> None:
     }
 
 
-def test_enabled_keys_and_aliases(policy: ModuleType) -> None:
+# This test tests key and alias selection to ensure disabled routes cannot widen network
+# access.
+def test_allowlist_skips_disabled_routes(policy: ModuleType) -> None:
     """Include only enabled, routable providers, keys, aliases and MCP clients."""
     no_models: list[str] = []
     no_alias_settings: dict[str, str] = {}
@@ -125,6 +135,7 @@ def test_enabled_keys_and_aliases(policy: ModuleType) -> None:
     assert policy.allowed_destinations({}, {}) == set()
 
 
+# This test tests a missing provider URL to ensure unknown hosts fail closed.
 def test_provider_requires_explicit_url(policy: ModuleType) -> None:
     """Fail closed rather than silently guessing a provider's outbound host."""
     with pytest.raises(ValueError, match="explicit"):
@@ -133,6 +144,8 @@ def test_provider_requires_explicit_url(policy: ModuleType) -> None:
         )
 
 
+# This test tests default-deny policy rendering to ensure each destination is limited to
+# its own port.
 def test_render_default_deny(policy: ModuleType) -> None:
     """Pair hosts with their ports, deny other traffic, and redact sensitive logs."""
     rendered = policy.render_squid_config({("z.example", 443), ("a.example", 8443)})
@@ -151,14 +164,17 @@ def test_render_default_deny(policy: ModuleType) -> None:
     assert "configured_destination" not in policy.render_squid_config(set())
 
 
+# This test tests host validation during rendering to ensure noncanonical input cannot
+# bypass validation.
 def test_render_rejects_noncanonical_host(policy: ModuleType) -> None:
     """Do not allow noncanonical destinations to bypass endpoint validation."""
     with pytest.raises(ValueError, match="Noncanonical"):
         policy.render_squid_config({("EXAMPLE.com", 443)})
 
 
+# This test tests policy check mode to ensure checking policy never starts Squid.
 @pytest.mark.parametrize("check", [True, False])
-def test_policy_cli(
+def test_policy_cli_starts_squid_only_outside_check_mode(
     policy: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, check: bool
 ) -> None:
     """Write the policy in both modes and launch Squid only outside check mode."""
@@ -186,6 +202,8 @@ def test_policy_cli(
         execute.assert_called_once_with("squid", ["squid", "-N", "-f", str(output)])
 
 
+# This test tests policy CLI diagnostics to ensure endpoint credentials stay out of
+# diagnostics.
 @pytest.mark.parametrize("failure", [PermissionError, ValueError])
 def test_policy_cli_redacts_errors(
     monkeypatch: pytest.MonkeyPatch,

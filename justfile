@@ -63,11 +63,17 @@ check:
   nix flake check --no-build {{flake_dir}}
 
 # Run the Nix evaluation test suite for the current platform and architecture
-test:
+test suite="":
   #!/usr/bin/env bash
   set -euo pipefail
   system=$(nix eval --impure --raw --expr builtins.currentSystem)
-  nix run "{{flake_dir}}#nix-unit" -- --flake "{{flake_dir}}#tests.$system"
+  args=()
+  if [[ -n ${1:-} ]]; then args=(-A "$1"); fi
+  nix run "{{flake_dir}}#nix-unit" -- --flake "{{flake_dir}}#tests.$system" "${args[@]}"
+
+# Build Markdown and JSON references for this platform
+option-docs:
+  nix build --no-link --print-out-paths "{{flake_dir}}#option-docs"
 
 # Format all Nix files and fix issues
 format:
@@ -96,7 +102,7 @@ typecheck-python:
   uv run --locked pyrefly check
 
 test-installer:
-  bash tests/installer.sh
+  bash tests/installer/installer.sh
 
 # Run linting, formatting, and all test suites
 verify: check format-check lint test lint-python typecheck-python test-python test-installer

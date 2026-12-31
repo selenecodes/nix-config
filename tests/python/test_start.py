@@ -17,11 +17,12 @@ PUBLIC_CONFIG_MODE = 0o644
 DOCKER_READINESS_ATTEMPTS = 60
 
 
+# This test tests runtime identity to ensure bind mounts retain the right ownership.
 @pytest.mark.parametrize(
     ("operating_system", "expected"),
     [("NixOS", "1001:100"), ("Docker Desktop", "0:0")],
 )
-def test_runtime_user(
+def test_runtime_user_matches_linux_mount_owner(
     monkeypatch: pytest.MonkeyPatch, operating_system: str, expected: str
 ) -> None:
     """Use the host identity only when bind mounts preserve Linux ownership."""
@@ -78,6 +79,8 @@ def docker(monkeypatch: pytest.MonkeyPatch) -> Mock:
     return run
 
 
+# This test tests deployment serialization to ensure credentials stay out of public
+# JSON.
 def test_materializes_public_config_and_passes_secrets(
     launcher: ModuleType, host: Path, docker: Mock
 ) -> None:
@@ -94,6 +97,8 @@ def test_materializes_public_config_and_passes_secrets(
     assert not list(host.rglob(".env"))
 
 
+# This test tests unchanged public JSON to ensure a no-op deployment preserves running
+# containers.
 @pytest.mark.usefixtures("host")
 def test_unchanged_config_does_not_recreate(launcher: ModuleType, docker: Mock) -> None:
     """Keep existing containers when the deployed public JSON is unchanged."""
@@ -102,8 +107,10 @@ def test_unchanged_config_does_not_recreate(launcher: ModuleType, docker: Mock) 
     assert "--force-recreate" not in docker.call_args.args[0]
 
 
+# This test tests missing host inputs to ensure incomplete hosts cannot launch
+# containers.
 @pytest.mark.parametrize("missing", ["cert", "azure", "secret"])
-def test_missing_host_inputs(
+def test_missing_inputs_prevent_deployment(
     launcher: ModuleType, host: Path, docker: Mock, missing: str
 ) -> None:
     """Fail before deployment if a required host input is missing."""
@@ -118,6 +125,8 @@ def test_missing_host_inputs(
     docker.assert_not_called()
 
 
+# This test tests client PEM permissions to ensure other users cannot read the client
+# key.
 def test_rejects_publicly_readable_pem(
     launcher: ModuleType, host: Path, docker: Mock
 ) -> None:
@@ -128,6 +137,7 @@ def test_rejects_publicly_readable_pem(
     docker.assert_not_called()
 
 
+# This test tests an empty decrypted secret to ensure decryption failures stop startup.
 def test_rejects_empty_secret(launcher: ModuleType, host: Path, docker: Mock) -> None:
     """Do not launch with an empty decrypted credential."""
     (host / "GITLAB_PAT").write_text("\n")
@@ -136,6 +146,8 @@ def test_rejects_empty_secret(launcher: ModuleType, host: Path, docker: Mock) ->
     docker.assert_not_called()
 
 
+# This test tests credential argument counts to ensure the launcher and caller agree on
+# required inputs.
 def test_rejects_wrong_secret_count(
     launcher: ModuleType, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -145,6 +157,8 @@ def test_rejects_wrong_secret_count(
         launcher.main()
 
 
+# This test tests unsupported Docker engines to ensure the private network remains
+# isolated.
 @pytest.mark.parametrize("version", ["27.5.0", "not-a-version"])
 @pytest.mark.usefixtures("host")
 def test_rejects_unsupported_docker(
@@ -159,6 +173,8 @@ def test_rejects_unsupported_docker(
     assert docker.call_count == 1
 
 
+# This test tests the Docker readiness deadline to ensure startup cannot hang
+# indefinitely.
 @pytest.mark.usefixtures("host")
 def test_docker_readiness_timeout(launcher: ModuleType, docker: Mock) -> None:
     """Stop after the bounded daemon-readiness wait."""
@@ -168,6 +184,7 @@ def test_docker_readiness_timeout(launcher: ModuleType, docker: Mock) -> None:
     assert docker.call_count == DOCKER_READINESS_ATTEMPTS
 
 
+# This test tests daemon retries to ensure transient daemon failures recover.
 @pytest.mark.usefixtures("host")
 def test_docker_eventually_ready(launcher: ModuleType, docker: Mock) -> None:
     """Retry a transient daemon-readiness failure."""
@@ -181,6 +198,8 @@ def test_docker_eventually_ready(launcher: ModuleType, docker: Mock) -> None:
     assert docker.call_count == len(responses)
 
 
+# This test tests secret provisioning delays to ensure provisioning races do not cause
+# empty credentials.
 def test_secrets_eventually_ready(
     launcher: ModuleType, host: Path, docker: Mock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -194,6 +213,7 @@ def test_secrets_eventually_ready(
     assert docker.call_args.kwargs["env"]["GITLAB_PAT"] == "synthetic-token"
 
 
+# This test tests launcher diagnostics to ensure subprocess failures cannot leak tokens.
 @pytest.mark.usefixtures("host")
 def test_cli_redacts_failures(docker: Mock, capsys: pytest.CaptureFixture[str]) -> None:
     """Never expose credential-bearing subprocess errors to launcher logs."""
@@ -205,6 +225,7 @@ def test_cli_redacts_failures(docker: Mock, capsys: pytest.CaptureFixture[str]) 
     assert "synthetic-secret" not in error
 
 
+# This test tests failed deployment retries to ensure a failed replacement is retried.
 def test_failed_config_update_stays_pending(
     launcher: ModuleType, host: Path, docker: Mock
 ) -> None:
@@ -227,6 +248,8 @@ def test_failed_config_update_stays_pending(
     assert marker.read_bytes() != applied
 
 
+# This test tests missing deployment markers to ensure older installations reconcile
+# their state.
 def test_existing_config_without_marker_is_pending(
     launcher: ModuleType, host: Path, docker: Mock
 ) -> None:
@@ -238,6 +261,8 @@ def test_existing_config_without_marker_is_pending(
     assert "--force-recreate" in docker.call_args.args[0]
 
 
+# This test tests atomic write failures to ensure a failed write preserves the previous
+# marker.
 def test_atomic_write_failure_keeps_existing_state(
     launcher: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -252,6 +277,8 @@ def test_atomic_write_failure_keeps_existing_state(
     assert list(tmp_path.iterdir()) == [marker]
 
 
+# This test tests a modified bind mount to ensure local edits cannot silently override
+# deployment.
 def test_modified_mount_forces_recreation(
     launcher: ModuleType, host: Path, docker: Mock
 ) -> None:

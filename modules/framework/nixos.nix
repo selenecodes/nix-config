@@ -10,6 +10,8 @@
 in {
   options.nixos = {
     configurations = lib.mkOption {
+      description = "Named NixOS systems. Each key selects system and Home Manager features and must be unique across platforms.";
+      example = lib.literalExpression "{ gayming.module = import ./host.nix; }";
       type = lib.types.lazyAttrsOf (
         lib.types.submodule (
           {name, ...}: {

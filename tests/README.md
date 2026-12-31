@@ -1,73 +1,94 @@
-# Repository tests
+# Testing a configuration change
 
-The suite uses [nix-unit](https://nix-community.github.io/nix-unit/). Tests are
-Nix attribute sets with `expr` and `expected`, or `expectedError` for validation
-failures. Each test runs independently and reports its own result.
+Add a feature following the [targeting guide](../docs/refactors/feature-targeting.md).
+For each `modules/<path>.nix`, create `tests/<path>.nix`, including every
+`default.nix`. Mirror library files under `tests/lib/`. Add new files to Git
+before running flake commands so Nix can see them.
+
+| Directory under tests | Responsibility |
+| --- | --- |
+| config, fonts, framework, hosts, software | Mirrored module behavior and regressions |
+| lib | Mirrored library contracts, including generated validation cases |
+| repository | Layout, option validation and architectural invariants |
+| integration | Interactions such as gateway routing, boot ordering and trust across modules |
+| installer | Installer scenarios with disposable files and stubbed disk tools |
+| python | Python runtime tests and source conventions |
+| vm | Reserved for runtime checks needing a booted machine |
+
+There are no VM tests today. For a boot-dependent guarantee, put a
+`pkgs.testers.runNixOSTest` derivation in `tests/vm/`, register it as a Linux
+flake check and link it from its owning module suite. Keep evaluation coverage
+at the mirrored path. Avoid repeating assertions across categories.
+
+## Running checks
 
 ```sh
-just test                  # Run evaluation tests for the current OS/architecture
-just test-python           # Run gateway runtime tests with uv.lock
-just verify                # Flake evaluation, formatting, linting, and tests
-nix flake check            # Run the sandboxed test derivation for this platform
+just test                                      # Native and platform-independent suites
+just test software-git                         # All native Git cases
+just test software-git.gayming.testGitHonorsExplicitSshKeyAndSigner  # Linux
+just test framework-modules.testRejectsEmptyTargets
+just test-python
+just test-installer
+just verify                                    # Local pre-commit checks
+nix flake check                                # Build native checks, including the reference
+just option-docs                               # Print the reference directory
 ```
 
-Run one group directly:
+[Discovery](../scripts/tests.nix) lives outside the suite tree. Each Nix file
+except those in `vm/` returns a function producing [nix-unit](https://nix-community.github.io/nix-unit/)
+tests. Remove the final `.nix` and replace slashes and dots with hyphens for
+the suite ID. The full identifier includes the suite, optional groups such as
+host names, and the leaf. Discovery rejects collisions, dotted groups, malformed
+leaves and empty suites before filtering hosts. Only test leaves may start
+with `test`. List available choices with
 
 ```sh
-nix run .#nix-unit -- --flake ".#tests.$(nix eval --impure --raw --expr builtins.currentSystem).displaylink"
+nix eval --json ".#tests.$(nix eval --impure --raw --expr builtins.currentSystem)" --apply builtins.attrNames
 ```
 
-Alternatively, `nix develop` provides the `nix-unit` executable. Select the
-current platform's suite to include full native host evaluation:
+`just test` selects `tests.<system>`. Linux covers gayming and rwslaptop,
+and Apple Silicon covers studio. The unfiltered `tests.unit` includes both
+platforms. The sandboxed nix-unit check excludes full system derivations.
+Native `eval-nixos-*` and `eval-darwin-*` checks force them in the outer
+evaluator because theme generation can require native builds. `just check`
+only evaluates flake checks. CI also builds the reference and runs the native
+suite, installer, Python checks and linters on both platforms.
 
-```sh
-nix-unit --flake ".#tests.$(nix eval --impure --raw --expr builtins.currentSystem)"
-```
-
-## Test groups
-
-- `ai-model.nix`: model validation, optional fields, and defaults.
-- `ai-provider.nix`: provider validation and local/active-model rules.
-- `ai-catalog.nix`: local models and the authoritative Azure JSON configuration.
-- `basalt.nix`: model provisioning, serving settings, socket activation, and gateway routing.
-- `feature-targeting.nix`: target selection and invalid target declarations.
-- `configurations.nix`: output-name uniqueness, host evaluation, Docker, and Zsh.
-- `displaylink.nix`: the laptop's DisplayLink service and kernel-package pairing.
-- `security.nix`: kernel hardening and open ports.
-- `structure.nix`: repository layout and shared Caelestia targeting.
-
-Register new groups in `default.nix`. Name test attributes with a `test` prefix.
-Compare derivation paths or strings, not complete derivation attribute sets.
+## Writing a suite
 
 ```nix
-testEvdiModuleLoaded = {
-  expr = builtins.elem "evdi" config.boot.kernelModules;
-  expected = true;
-};
+{forHosts}:
+forHosts "all" ({home, ...}: {
+  # This test tests editor selection to ensure terminal tools open a console editor.
+  testNeovimRemainsDefaultEditor = {
+    expr = home.programs.neovim.defaultEditor;
+    expected = true;
+  };
+})
 ```
 
-## Flake and commit integration
+Use `forHosts` with `"all"`, `"linux"`, `"darwin"` or an explicit list of output
+names. The callback can request `name`, `host`, `config`, `pkgs`, `darwin`,
+`home` (the primary user), `hasPackage` and `hasCask`. For simple single-facet
+modules, `homeContribution` isolates the selected Home Manager settings from
+unrelated packages that require native builds. Test merging and overrides on
+the actual host with `host.extendModules`. Compare derivation paths instead of
+recursively comparing packages. For rejection cases supply `expectedError`
+with a diagnostic pattern or error type.
 
-`modules/framework/testing.nix` exposes `tests.unit`, adds the nix-unit runner
-and development shell, and creates `checks.<system>.nix-unit` through the
-upstream flake-parts module. Inputs are supplied explicitly to the sandbox;
-tests do not fetch dependencies during their execution.
+Use descriptive `testCamelCase` leaves and Python `test_snake_case` functions.
+Immediately precede each case, including shell scenarios and generators, with
+`# This test tests … to ensure …`. Place Python comments before decorators.
+Explain what a failure would break. Cite historical failures only with evidence.
+The [source checks](python/test_conventions.py) recognize common declarations
+and literal placeholders. Review generated names, purpose and behavioral
+coverage manually as well.
 
-`just test` selects `tests.<current-system>`, running all platform-independent
-tests and only host-specific tests matching the current OS and architecture,
-including full system evaluation. On x86_64-linux it tests `gayming` and
-`rwslaptop`; on aarch64-darwin it tests `studio` and skips the laptop's
-DisplayLink tests. The original unfiltered suite remains at `tests.unit`.
-The sandboxed suite excludes full host evaluation, which is also covered by
-native `eval-nixos-*` and `eval-darwin-*` flake checks. Those evaluate
-in the outer Nix evaluator because the host configurations import generated
-theme files. Such import-from-derivation cannot build in nix-unit's isolated
-evaluation store on macOS, or build Darwin theme generators on Linux. Native
-host evaluation checks also run with `nix flake check --no-build`.
-
-`just check` uses `nix flake check --no-build`, so it evaluates configuration
-and check derivations but does not run the tests. The pre-commit hook calls
-`just verify`, which runs the Ruff and Pyrefly checks and both test suites.
+Exercise defaults, activation, opt-out, package exclusion, overrides, merging,
+boundary values and invalid inputs where applicable. Check all supported
+platforms and exclusions on unintended hosts. Verify generated files, services,
+environment variables and security restrictions. Keep regressions with their
+owner. See [option standards and exceptions](../modules/framework/README.md).
 
 ## Gateway runtime tests
 

@@ -44,6 +44,9 @@ in
             ...
           }: {
             options.myConfig.ssh.identityAgent = lib.mkOption {
+              example = "~/.ssh/agent.sock";
+              description = "OpenSSH IdentityAgent value for local sessions. Quote paths containing spaces. Null leaves agent selection unchanged. Remote shells keep their forwarded agent.";
+              relatedPackages = ["openssh"];
               type = lib.types.nullOr lib.types.str;
               default = null;
             };

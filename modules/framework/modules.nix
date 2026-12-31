@@ -5,21 +5,32 @@
 }: let
   facet = lib.types.submodule {
     options = {
-      targets = lib.mkOption {type = lib.types.listOf lib.types.str;};
-      module = lib.mkOption {type = lib.types.deferredModule;};
+      targets = lib.mkOption {
+        type = lib.types.listOf lib.types.nonEmptyStr;
+        example = ["gayming" "rwslaptop"];
+        description = "Distinct output names on this platform. Use the singleton list [ \"*\" ] for all outputs. Empty lists and mixed wildcards are rejected.";
+      };
+      module = lib.mkOption {
+        type = lib.types.deferredModule;
+        description = "Module to merge into each selected system or Home Manager configuration.";
+        example = lib.literalExpression "import ./feature.nix";
+      };
     };
   };
   feature = lib.types.submodule {
     options = {
       nixos = lib.mkOption {
+        description = "Feature definitions for NixOS systems. Null skips this layer.";
         type = lib.types.nullOr facet;
         default = null;
       };
       darwin = lib.mkOption {
+        description = "Feature definitions for nix-darwin systems. Null skips this layer.";
         type = lib.types.nullOr facet;
         default = null;
       };
       homeManager = lib.mkOption {
+        description = "Feature definitions for Home Manager profiles on either platform. Null skips this layer.";
         type = lib.types.nullOr facet;
         default = null;
       };
@@ -57,9 +68,11 @@
     config.repository.features;
 in {
   options.repository.features = lib.mkOption {
+    description = "Feature records contributed by repository modules. Each optional facet selects the outputs that receive its module.";
     type = lib.types.listOf feature;
     default = [];
     internal = true;
+    visible = false;
   };
 
   config._module.args.featureIndex = target: {

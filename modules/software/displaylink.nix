@@ -9,7 +9,7 @@
           pkgs,
           ...
         }: {
-          options.myConfig.displaylink.enable = lib.mkEnableOption "DisplayLink";
+          options.myConfig.displaylink.enable = (lib.mkEnableOption "DisplayLink on the NixOS laptop, including the kernel-matched driver and boot service. Reboot after changing the kernel or driver") // {relatedPackages = ["displaylink"];};
 
           config = lib.mkIf config.myConfig.displaylink.enable {
             environment.systemPackages = [

@@ -4,8 +4,9 @@
 {inputs, ...}: let
   userOption = {lib, ...}: {
     options.myConfig.user.name = lib.mkOption {
-      type = lib.types.str;
-      description = "Primary user name for this host";
+      type = lib.types.nonEmptyStr;
+      example = "alex";
+      description = "Required login name of the account managed by Home Manager. It also determines secret ownership and the user running the gateway.";
     };
   };
   homeManager = {pkgsStable, ...}: {

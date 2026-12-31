@@ -1,0 +1,24 @@
+name: Configuration checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+      - name: Build the native option reference
+        run: nix build --no-link .#option-docs
+      - name: Check hosts and sandboxed suites
+        run: nix flake check --no-update-lock-file
+      - name: Check formatting, lint, native tests and installer
+        run: |
+          nix shell --inputs-from . nixpkgs#just nixpkgs#alejandra nixpkgs#statix nixpkgs#deadnix nixpkgs#uv \
+            -c just format-check lint test lint-python typecheck-python test-python test-installer

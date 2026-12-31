@@ -1,5 +1,6 @@
 {
   inputs,
+  options,
   lib,
   ...
 }: let
@@ -25,13 +26,13 @@ in {
   inherit systems;
   flake.tests =
     {
-      unit = import ../../tests {
+      unit = import ../../scripts/tests.nix {
         inherit lib;
         inherit (inputs) self;
       };
     }
     // lib.genAttrs systems (system:
-      import ../../tests {
+      import ../../scripts/tests.nix {
         inherit lib;
         inherit (inputs) self;
         evaluationSystem = system;
@@ -45,6 +46,22 @@ in {
     inherit (inputs) self;
     testPython = pkgs.python3.withPackages (python: with python; [pytest pytest-cov anyio mcp httpx2 truststore]);
     nativeHosts = lib.filterAttrs (_: host: host.pkgs.stdenv.hostPlatform.system == system);
+    documents = import ../../scripts/options.nix {
+      inherit lib pkgs;
+      framework = {inherit (options) nixos darwin repository;};
+      hosts = nativeHosts (self.nixosConfigurations // self.darwinConfigurations);
+    };
+    optionDocs = pkgs.linkFarm "repository-options" (lib.concatLists (lib.mapAttrsToList (name: docs: [
+        {
+          name = "${name}.md";
+          path = docs.optionsCommonMark;
+        }
+        {
+          name = "${name}.json";
+          path = "${docs.optionsJSON}/share/doc/nixos/options.json";
+        }
+      ])
+      documents));
     evaluationCheck = name: drvPath:
       assert builtins.isString drvPath;
         pkgs.runCommand name {} "touch $out";
@@ -52,7 +69,7 @@ in {
     nix-unit = {
       package = pkgs.nix-unit;
       enableSystemAgnostic = false;
-      tests = import ../../tests {
+      tests = import ../../scripts/tests.nix {
         inherit lib self;
         includeSystemEvaluation = false;
       };
@@ -74,6 +91,7 @@ in {
         ))
       (nativeHosts self.darwinConfigurations)
       // {
+        option-docs = optionDocs;
         python-runtime =
           pkgs.runCommand "python-runtime-check" {
             nativeBuildInputs = [testPython];
@@ -87,7 +105,10 @@ in {
             cp coverage.xml $out/
           '';
       };
-    packages.nix-unit = pkgs.nix-unit;
+    packages = {
+      inherit (pkgs) nix-unit;
+      option-docs = optionDocs;
+    };
     devShells.default = pkgs.mkShell {
       packages = [pkgs.nix-unit testPython pkgs.uv];
     };

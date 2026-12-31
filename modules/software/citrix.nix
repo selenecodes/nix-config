@@ -18,7 +18,7 @@ _: {
             };
           };
         in {
-          options.myConfig.citrix.enable = lib.mkEnableOption "Citrix Workspace";
+          options.myConfig.citrix.enable = (lib.mkEnableOption "Citrix Workspace on the NixOS laptop. Requires the vendor archive and permits end-of-life libsoup 2.74.3. The ICA launcher is configured separately") // {relatedPackages = ["citrix-workspace"];};
 
           config = lib.mkIf config.myConfig.citrix.enable {
             # The GCC 8 release depends on EOL libsoup 2.

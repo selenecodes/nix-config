@@ -34,6 +34,11 @@ Run `just` recipes from the repository root (`just --list` shows all of them):
 
 ## Testing
 
+Mirror each `modules/<path>.nix` in `tests/<path>.nix`. For example, run
+`just test software-git` to check Git on native hosts. Use `just option-docs`
+to generate the host and framework references. See the
+[contributor guide](tests/README.md) for test and option conventions.
+
 Run `just test` for the nix-unit evaluation suite, or `just verify` for all
 commit checks. Tests live in [`tests/`](tests/README.md) and also run through
 `nix flake check`. `just install-hooks` runs `just verify` and a secret scan

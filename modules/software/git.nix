@@ -30,10 +30,16 @@ in
           }: {
             options.myConfig.git.signing = {
               key = lib.mkOption {
+                example = "~/.ssh/id_ed25519.pub";
+                description = "SSH public key or key file for Git signing. Setting this enables automatic signing. Leave null to omit the signing configuration.";
+                relatedPackages = ["git"];
                 type = lib.types.nullOr lib.types.str;
                 default = null;
               };
               sshSignProgram = lib.mkOption {
+                example = "/usr/bin/ssh-keygen";
+                description = "SSH signing executable used when a signing key is set. Null leaves the signer to Git.";
+                relatedPackages = ["openssh"];
                 type = lib.types.nullOr lib.types.str;
                 default = null;
               };
