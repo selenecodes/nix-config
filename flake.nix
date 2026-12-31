@@ -70,6 +70,11 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Signs the boot files for Secure Boot. Only used when myConfig.security.secureBoot is on.
+    lanzaboote = {
+      url = "github:nix-community/lanzaboote/v1.2.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     # Only its NixOS module is used, so its own test inputs follow ours.
     impermanence = {
       url = "github:nix-community/impermanence";
