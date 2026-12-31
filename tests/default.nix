@@ -15,7 +15,7 @@ in
     "unit/lib/ai/lib" = import ./unit/lib/ai/lib.nix {inherit lib;};
     "unit/lib/ai/default" = import ./unit/lib/ai/default.nix {inherit lib;};
     "unit/docker/stacks/bifrost/docker/bifrost/config" = import ./unit/docker/stacks/bifrost/docker/bifrost/config.nix {inherit lib;};
-    "unit/modules/software/basalt" = import ./unit/modules/software/basalt.nix {inherit lib;};
+    "unit/modules/software/basalt" = import ./unit/modules/software/basalt.nix {inherit lib self nativeHosts;};
     "unit/modules/software/bifrost" = import ./unit/modules/software/bifrost.nix {inherit lib;};
     "integration/gateway" = import ./integration/gateway.nix {inherit lib;};
     "unit/modules/config/security/apparmor" = import ./unit/modules/config/security/apparmor.nix {inherit lib self nativeHosts;};
@@ -24,12 +24,15 @@ in
     "unit/modules/config/security/impermanence" = import ./unit/modules/config/security/impermanence.nix {inherit lib self nativeHosts;};
     "unit/lib/disks/ephemeral-root" = import ./unit/lib/disks/ephemeral-root.nix {inherit lib self nativeHosts;};
     "unit/lib/disks/ephemeral-root-mounts" = import ./unit/lib/disks/ephemeral-root-mounts.nix {inherit lib self nativeHosts;};
+    "unit/modules/config/security/nix-mineral" = import ./unit/modules/config/security/nix-mineral.nix {inherit lib self nativeHosts includeSystemEvaluation;};
+    "unit/modules/hosts/gayming/boot" = import ./unit/modules/hosts/gayming/boot.nix {inherit lib self nativeHosts;};
+    "unit/modules/software/openssh" = import ./unit/modules/software/openssh.nix {inherit lib self nativeHosts;};
+    "integration/open-ports" = import ./integration/open-ports.nix {inherit lib self nativeHosts;};
     structure = import ./repository/structure.nix {inherit lib;};
   }
   // lib.optionalAttrs (evaluationSystem == null || self.nixosConfigurations.rwslaptop.pkgs.stdenv.hostPlatform.system == evaluationSystem) {
     displaylink = import ./unit/modules/software/displaylink.nix {inherit self;};
   }
   // lib.optionalAttrs (evaluationSystem == null || self.nixosConfigurations.gayming.pkgs.stdenv.hostPlatform.system == evaluationSystem) {
-    security = import ./security.nix {inherit lib self includeSystemEvaluation;};
     securityNix = import ./unit/modules/config/security/nix.nix {inherit lib self;};
   }
