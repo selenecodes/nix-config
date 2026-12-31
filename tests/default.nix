@@ -6,7 +6,6 @@
 }:
 {
   aiCatalog = import ./ai-catalog.nix {inherit lib;};
-  aiProvider = import ./ai-provider.nix {inherit lib;};
   basalt = import ./basalt.nix {inherit lib;};
   featureTargeting = import ./unit/modules/framework/modules.nix {inherit lib;};
   configurations = import ./configurations.nix {inherit lib self includeSystemEvaluation evaluationSystem;};
