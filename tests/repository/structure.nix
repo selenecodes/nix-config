@@ -1,5 +1,5 @@
 {lib}: let
-  root = ../.;
+  root = ../../.;
   stack = root + "/modules/software/hyprland-caelestia";
   nixFiles = path: builtins.filter (file: lib.hasSuffix ".nix" (toString file)) (lib.filesystem.listFilesRecursive path);
   relative = path: lib.removePrefix "${toString root}/" (toString path);

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Exercise the report without root or changes to the host.
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../../.."
 # shellcheck source=scripts/security-report.sh
 source scripts/security-report.sh
 

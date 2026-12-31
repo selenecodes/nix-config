@@ -88,15 +88,15 @@ python-test:
 
 # Check Python formatting, lint and source security with the locked Ruff
 python-lint:
-  uv run --locked ruff check docker/stacks/bifrost tests/python
-  uv run --locked ruff format --check docker/stacks/bifrost tests/python
+  uv run --locked ruff check docker/stacks/bifrost tests/unit/docker/stacks/bifrost
+  uv run --locked ruff format --check docker/stacks/bifrost tests/unit/docker/stacks/bifrost
 
 # Type-check the Python scripts and tests
 python-typecheck:
   uv run --locked pyrefly check
 
 installer-test:
-  bash tests/installer.sh
+  bash tests/unit/install.sh
 
 # Boot small virtual machines to test security; add a name to run one test (needs x86_64 Linux with KVM)
 vm-test name="all":
