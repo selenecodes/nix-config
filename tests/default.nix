@@ -5,11 +5,12 @@
   evaluationSystem ? null,
 }:
 {
-  aiCatalog = import ./ai-catalog.nix {inherit lib;};
   basalt = import ./basalt.nix {inherit lib;};
   featureTargeting = import ./unit/modules/framework/modules.nix {inherit lib;};
   configurations = import ./configurations.nix {inherit lib self includeSystemEvaluation evaluationSystem;};
   "unit/lib/ai/lib" = import ./unit/lib/ai/lib.nix {inherit lib;};
+  "unit/lib/ai/default" = import ./unit/lib/ai/default.nix {inherit lib;};
+  "unit/docker/stacks/bifrost/docker/bifrost/config" = import ./unit/docker/stacks/bifrost/docker/bifrost/config.nix {inherit lib;};
   structure = import ./repository/structure.nix {inherit lib;};
 }
 // lib.optionalAttrs (evaluationSystem == null || self.nixosConfigurations.rwslaptop.pkgs.stdenv.hostPlatform.system == evaluationSystem) {

@@ -1,12 +1,6 @@
 {lib}: let
-  catalog = import ../lib/ai {inherit lib;};
-  localModels = builtins.filter (entry: entry.basalt != null) catalog.routableModels;
-  composeConfig = lib.importJSON ../docker/stacks/bifrost/docker/bifrost/config.json;
+  composeConfig = lib.importJSON ../../../../../../../docker/stacks/bifrost/docker/bifrost/config.json;
 in {
-  testLocalProviderModel = {
-    expr = catalog.models."qwen4:35b-a3b".providerModel;
-    expected = "jesdga/Qwen4-35B-A3B-Basalt";
-  };
   testBifrostAzureAlias = {
     expr = (builtins.head composeConfig.providers.azure.keys).aliases."gpt-6-sol";
     expected = {
@@ -35,26 +29,6 @@ in {
       }
     ];
   };
-  testActiveLocalModelIsMuse = {
-    expr = catalog.basalt.activeModel.providerModel;
-    expected = "jesdga/Muse-Glimmer-1.5-Basalt";
-  };
-  testMuseServingContextIs1M = {
-    expr = catalog.basalt.activeModel.limits.context;
-    expected = 1048576;
-  };
-  testQwenStaysRegisteredForRollback = {
-    expr = catalog.models."qwen4:35b-a3b".basalt.architecture;
-    expected = "qwen4exp";
-  };
-  testSingleLocalModel = {
-    expr = builtins.length localModels;
-    expected = 1;
-  };
-  testLocalModelIsActive = {
-    expr = (builtins.head localModels).name;
-    expected = catalog.basalt.activeModel.name;
-  };
   testWerkwijzeAzureModels = {
     expr = (builtins.head composeConfig.providers.azure.keys).models;
     expected = [
@@ -79,10 +53,6 @@ in {
       model_id = "text-embedding-3-large";
       model_name = "eu/text-embedding-3-large";
     };
-  };
-  testCatalogOnlyOwnsLocalModels = {
-    expr = map (provider: provider.name) catalog.providers;
-    expected = ["basalt"];
   };
   testWerkwijzeNetworkPolicy = {
     expr = {
