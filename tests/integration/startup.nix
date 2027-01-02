@@ -4,7 +4,10 @@
   nativeHosts,
 }:
 lib.mapAttrs (_: host: {
-  testDesktopDoesNotWaitForNetwork = let
+  # This test tests the order of Docker, Tailscale, Bifrost and Basalt during the boot of gayming to
+  # ensure the desktop appears without waiting for the network, while the background services still
+  # do.
+  testGaymingBootDoesNotWaitForNetworkServices = let
     inherit (host.config.systemd) services;
   in {
     expr = {

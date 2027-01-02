@@ -4,7 +4,9 @@
   nativeHosts,
 }:
 lib.mapAttrs (_: host: {
-  testCaelestiaUsesZedEditor = {
+  # This test tests the Caelestia editor settings and the Home Manager activation to ensure the shell
+  # opens Zed, does not change its theme and does not install its VS Code extension.
+  testCaelestiaLaunchesZedAndLeavesEditorThemesAlone = {
     expr = let
       home = host.config.home-manager.users.selene;
       caelestia = builtins.fromJSON home.xdg.configFile."caelestia/config.json".text;

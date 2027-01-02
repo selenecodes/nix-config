@@ -1,14 +1,18 @@
 {lib}: let
   composeConfig = lib.importJSON ../../../../../../../docker/stacks/bifrost/docker/bifrost/config.json;
 in {
-  testBifrostAzureAlias = {
+  # This test tests the Azure alias of gpt-6-sol to ensure requests go to the right deployment and use
+  # the European model name.
+  testAzureSolAliasMapsToDeploymentAndEuropeanModelName = {
     expr = (builtins.head composeConfig.providers.azure.keys).aliases."gpt-6-sol";
     expected = {
       model_id = "gpt-6-sol";
       model_name = "eu/gpt-6-sol";
     };
   };
-  testSubagentRoutePrefersBasaltWithLunaFallback = {
+  # This test tests the routing rules of the gateway to ensure subagents use the local model first and
+  # still work when it is not available.
+  testSubagentRoutePrefersBasaltAndFallsBackToLuna = {
     expr = composeConfig.governance.routing_rules;
     expected = [
       {
@@ -29,7 +33,9 @@ in {
       }
     ];
   };
-  testWerkwijzeAzureModels = {
+  # This test tests the models of the first Azure key to ensure the gateway offers every deployed
+  # model and no model that is not deployed.
+  testAzureKeyOffersExactlyTheWerkwijzeModels = {
     expr = (builtins.head composeConfig.providers.azure.keys).models;
     expected = [
       "gpt-6-astra"
@@ -43,18 +49,24 @@ in {
       "text-embedding-3-large"
     ];
   };
-  testWerkwijzeDecisionAlias = {
+  # This test tests the Azure alias of Microsoft-Decision-1 to ensure the gateway uses the deployment
+  # name, which differs from the model name.
+  testAzureDecisionModelAliasMapsToDeployment = {
     expr = (builtins.head composeConfig.providers.azure.keys).aliases."Microsoft-Decision-1";
     expected = "msft-decision-1";
   };
-  testEmbeddingDeploymentAndPricingAlias = {
+  # This test tests the Azure alias of text-embedding-3-large to ensure embeddings go to the right
+  # deployment and use the European model name.
+  testAzureEmbeddingAliasMapsToDeploymentAndEuropeanModelName = {
     expr = (builtins.head composeConfig.providers.azure.keys).aliases."text-embedding-3-large";
     expected = {
       model_id = "text-embedding-3-large";
       model_name = "eu/text-embedding-3-large";
     };
   };
-  testWerkwijzeNetworkPolicy = {
+  # This test tests the Azure proxy type and the Azure and GitLab addresses to ensure traffic to Azure
+  # follows the proxy from the environment and both services use their intended address.
+  testAzureAndGitlabUseExpectedProxyAndEndpoints = {
     expr = {
       proxy = composeConfig.providers.azure.proxy_config.type;
       endpoint = (builtins.head composeConfig.providers.azure.keys).azure_key_config.endpoint;

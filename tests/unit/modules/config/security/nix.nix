@@ -7,8 +7,9 @@
   settingsFor = names: lib.mapAttrs (_: host: lib.getAttrs names host.config.nix.settings);
 in
   lib.optionalAttrs (nativeHosts self.nixosConfigurations != {}) {
-    # Lists merge, so this also fails when a module adds "*" or a group.
-    testOnlyRootAndPrimaryUserReachTheDaemon = {
+    # This test tests the allowed and trusted users of every host to ensure the merged lists contain
+    # no other user, group or wildcard, because the daemon runs as root.
+    testOnlyRootAndPrimaryUserCanUseNixDaemon = {
       expr = settingsFor ["allowed-users" "trusted-users"] hosts;
       expected =
         lib.mapAttrs (_: host: {
@@ -17,7 +18,9 @@ in
         })
         hosts;
     };
-    testDownloadsAreCheckedAndFlakesCannotChangeSettings = {
+    # This test tests the signature and flake settings of every host to ensure unsigned packages are
+    # refused and a flake cannot silently add a cache.
+    testHostsRequireSignaturesAndIgnoreFlakeSettings = {
       expr = settingsFor ["accept-flake-config" "require-sigs"] hosts;
       expected =
         lib.mapAttrs (_: _: {
@@ -26,7 +29,9 @@ in
         })
         hosts;
     };
-    testNixosBuildsAreSandboxed = {
+    # This test tests the sandbox settings of the NixOS hosts to ensure a build cannot see the network
+    # or undeclared files and stops when the sandbox does not work.
+    testNixosBuildsAlwaysUseTheSandbox = {
       expr = settingsFor ["sandbox" "sandbox-fallback"] self.nixosConfigurations;
       expected =
         lib.mapAttrs (_: _: {

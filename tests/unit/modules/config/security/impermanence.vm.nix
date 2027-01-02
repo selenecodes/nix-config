@@ -93,6 +93,8 @@ testers.runNixOSTest {
     machine.wait_for_unit("multi-user.target")
     machine.wait_for_unit("sshd.service")
 
+    # This test tests the check before a switch without a password file to ensure nobody activates a
+    # configuration that nobody can log in to.
     with subtest("a switch without a password file is refused"):
         status, output = machine.execute(check)
         assert status != 0 and "nobody could log in" in output, output
@@ -115,6 +117,8 @@ testers.runNixOSTest {
         "echo data > /var/bound/not-lost",
     )
 
+    # This test tests the report with files in kept and in other places to ensure it warns about every
+    # file that a reboot removes and about nothing else.
     with subtest("the report names exactly what will be lost"):
         report = machine.succeed("bash /etc/test/report --root / --kept /etc/test/kept")
         print(report)
@@ -129,23 +133,33 @@ testers.runNixOSTest {
     machine.wait_for_unit("multi-user.target")
     machine.wait_for_unit("sshd.service")
 
+    # This test tests kept files and the identity of the machine after a reboot to ensure services,
+    # users and SSH clients see the same computer.
     with subtest("listed state stays"):
         for path in kept:
             assert machine.succeed(f"cat {path}") == "data\n", path
         assert machine.succeed(identity) == before
 
+    # This test tests files outside the kept paths after a reboot to ensure the root really starts
+    # empty.
     with subtest("everything else is gone"):
         for path in lost:
             machine.fail(f"test -e {path}")
 
+    # This test tests logins with the right and a wrong password after a reboot to ensure the password
+    # file on the persistent storage is used.
     with subtest("the password still works"):
         ssh = "ssh -o StrictHostKeyChecking=no -o PubkeyAuthentication=no alice@localhost whoami"
         assert machine.succeed(f"sshpass -p correct-password {ssh}").strip() == "alice"
         machine.fail(f"sshpass -p wrong-password {ssh}")
 
+    # This test tests a decrypted secret after a reboot to ensure the home directory with the key is
+    # available before sops needs it.
     with subtest("sops finds its key"):
         assert machine.succeed("sudo -u alice cat /run/secrets/test_key") == "test_value"
 
+    # This test tests the check before a switch when a kept path is not on the persistent storage yet
+    # to ensure existing state does not seem to be lost after the switch.
     with subtest("a switch that would hide existing state is refused"):
         machine.succeed(
             "umount /var/lib/example",

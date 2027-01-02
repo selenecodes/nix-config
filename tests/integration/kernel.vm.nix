@@ -71,9 +71,13 @@ in {
     machine.wait_for_console_text("Reached target Multi-User System")
     machine.wait_for_unit("multi-user.target")
 
+    # This test tests the version of the running kernel to ensure the other checks are about the
+    # kernel that the real host uses.
     with subtest("the host's kernel runs"):
         assert machine.succeed("uname -r").strip() == "${hostConfig.boot.kernelPackages.kernel.modDirVersion}"
 
+    # This test tests the state of the kernel for each hardening parameter to ensure the kernel did
+    # not ignore a parameter that is only present in the configuration.
     with subtest("kernel parameters have effect"):
         kernel_log = machine.succeed("dmesg")
         # init_on_alloc=1
@@ -90,6 +94,8 @@ in {
         # nohibernate, from protectKernelImage
         assert machine.succeed("cat /sys/power/disk").strip() == "[disabled]"
 
+    # This test tests the value of every configured sysctl after booting to ensure no service or
+    # default replaces a hardened value at startup.
     with subtest("sysctls are active"):
         wrong = []
         for name, value in sysctls.items():
@@ -103,6 +109,8 @@ in {
                 wrong.append(f"{name} is {actual}, not {expected}")
         assert not wrong, wrong
 
+    # This test tests the redirect settings of each interface, including one that is added later to
+    # ensure another computer cannot change the route of traffic.
     with subtest("no network interface accepts or sends redirects"):
         # `all` does not always overrule the value of an interface, so look at each one,
         # including one that appears later. Redirects never arrive over loopback.
@@ -114,11 +122,15 @@ in {
         wrong = [line for line in redirects if not line.endswith(":0") and "/lo/" not in line]
         assert not wrong, wrong
 
+    # This test tests BPF and io_uring as root and as the normal user to ensure programs of the user
+    # cannot reach these parts of the kernel, while system services can.
     with subtest("only root can load BPF and use io_uring"):
         for name in ["bpf", "io_uring"]:
             assert probe(name, "root") == "ok"
             assert probe(name) == "EPERM"
 
+    # This test tests modules that are blocked, by loading them directly and through a program that
+    # needs them to ensure the kernel would have them without the block and cannot load them with it.
     with subtest("blocked modules cannot be loaded"):
         # The upstream list also names modules that this kernel does not have or that are built in, so
         # these are the ones that must be there and must be blocked.
@@ -139,10 +151,14 @@ in {
         # The virtual machine loads its CD drive from the initrd, so only look at the modules above.
         assert not set(loaded) & set(important), loaded
 
+    # This test tests a kernel module that Bluetooth needs to ensure the block list does not block
+    # more than intended.
     with subtest("other modules still load"):
         # Bluetooth needs this one, and its service runs as root.
         assert probe("hash", "root") == "ok"
 
+    # This test tests a user namespace that the normal user creates to ensure browsers and containers
+    # can still build their own sandbox.
     with subtest("user namespaces still work"):
         assert machine.succeed("runuser -u ${username} -- unshare --user --map-root-user id -u").strip() == "0"
   '';

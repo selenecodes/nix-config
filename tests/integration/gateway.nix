@@ -2,7 +2,10 @@
   topology = import ../../lib/ai/topology.nix;
   inherit (import ../helpers/bifrost.nix {inherit lib;}) bifrostFor;
 in {
-  testEgressProxyResolvesGayming = let
+  # This test tests the address that the Bifrost start script passes to the compose file to ensure
+  # containers on gayming reach Basalt through the Docker host, and containers on the laptop through
+  # the address of gayming.
+  testGatewayResolvesGaymingLocallyAndRemotely = let
     startFor = host: (lib.last (bifrostFor host).config.contents).systemd.services.bifrost-compose.serviceConfig.ExecStart;
   in {
     expr = {

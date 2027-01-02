@@ -6,7 +6,9 @@
   inherit (import ../helpers/ephemeral-root.nix {inherit lib self;}) hosts onHosts enabled;
 in
   lib.optionalAttrs (nativeHosts self.nixosConfigurations != {}) {
-    testEphemeralRootKeepsCompiledProfiles = {
+    # This test tests AppArmor together with the ephemeral root of gayming to ensure the compiled
+    # profiles are kept after a reboot and the profiles also apply to files in the persistent storage.
+    testEphemeralRootKeepsCompiledAppArmorProfiles = {
       expr = let
         inherit (hosts.gayming.config) environment security;
         directories = lib.concatMap (storage: map (entry: entry.directory) storage.directories) (lib.attrValues environment.persistence);
@@ -19,8 +21,9 @@ in
         aliases = true;
       };
     };
-    # A slow or full SSD, or a root that fills all RAM, only shows up much later.
-    testLayoutUsesTrimAndLimitsTheRoot = {
+    # This test tests the disk and root options of each host with the ephemeral root to ensure the SSD
+    # does not slow down and the root cannot fill all RAM, which would both only show up much later.
+    testEphemeralRootLayoutAllowsTrimAndLimitsRootSize = {
       expr =
         lib.mapAttrs (_: config: {
           trim = config.boot.initrd.luks.devices.cryptroot.allowDiscards && config.services.fstrim.enable;
@@ -33,8 +36,9 @@ in
         root = ["mode=755" "size=8G"];
       });
     };
-    # Swap on a disk would write files from the root, and secrets in memory, to it.
-    testSwapStaysInMemory = {
+    # This test tests the swap settings of each host, with its own layout and with the ephemeral root
+    # to ensure files from the root and secrets in memory are never written to a disk through swap.
+    testSwapStaysInMemoryWithAndWithoutEphemeralRoot = {
       expr = let
         swap = config: {
           inherit (config.zramSwap) algorithm enable memoryPercent priority writebackDevice;
@@ -53,7 +57,9 @@ in
           disks = [];
         });
     };
-    testLayoutIsNotUsedByAHost = {
+    # This test tests whether the disko module is part of a host to ensure the layout that erases a
+    # disk is only used by the installer and never by a running system.
+    testHostsDoNotLoadDisko = {
       expr = onHosts (host: host.options ? disko);
       expected = onHosts (_: false);
     };

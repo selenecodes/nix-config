@@ -15,7 +15,9 @@
     name: lib.any (lib.hasPrefix "install ${name} ") lines;
 in
   lib.optionalAttrs (nativeHosts self.nixosConfigurations != {}) ({
-      testCisHardening = {
+      # This test tests the AppArmor, audit and shell settings of both NixOS hosts to ensure the
+      # chosen CIS protections stay on and the locked audit rules are not restarted during a switch.
+      testCisPresetEnablesAuditingAndShellLimits = {
         expr = onBoth (host: {
           apparmor = host.security.apparmor.enable;
           audit = host.security.audit.enable;
@@ -37,7 +39,9 @@ in
           umask = true;
         };
       };
-      testCisSshRestrictions = {
+      # This test tests the SSH server settings of gayming to ensure root cannot log in, guessing is
+      # limited and a login cannot be used to forward traffic.
+      testSshServerRestrictsLoginsAndForwarding = {
         expr = {
           inherit (config.services.openssh.settings) MaxAuthTries PermitRootLogin X11Forwarding;
           forwardingDisabled = lib.hasInfix "AllowTcpForwarding no" config.services.openssh.extraConfig;
@@ -49,18 +53,24 @@ in
           forwardingDisabled = true;
         };
       };
-      testGitChecksObjectsAndPreservesSymlinks = {
+      # This test tests the system-wide Git settings of both NixOS hosts to ensure damaged or
+      # malicious objects are refused while repositories with symlinks still work.
+      testGitChecksReceivedObjectsAndKeepsSymlinks = {
         expr =
           onBoth (host: let
             git = builtins.head host.programs.git.config;
           in [git.core.symlinks git.fetch.fsckobjects git.receive.fsckobjects git.transfer.fsckobjects]);
         expected = both [true true true true];
       };
-      testKsmbdSoftDependencyIsCleared = {
+      # This test tests the modprobe file for ksmbd on both NixOS hosts to ensure the list of modules
+      # to load before it stays empty.
+      testKsmbdHasNoSoftDependencies = {
         expr = onBoth (host: host.environment.etc."modprobe.d/ksmbd.conf".text);
         expected = both "softdep ksmbd pre:\n";
       };
-      testKernelSysctls = let
+      # This test tests the sysctls in the configuration of both NixOS hosts to ensure other modules
+      # do not weaken the chosen kernel and network protections.
+      testKernelSysctlsMatchHardeningPolicy = let
         policy = {
           "dev.tty.ldisc_autoload" = "0";
           "kernel.io_uring_disabled" = "1";
@@ -78,7 +88,9 @@ in
         expr = onBoth (host: lib.mapAttrs (name: _: toString host.boot.kernel.sysctl.${name}) policy);
         expected = both policy;
       };
-      testDesktopCompatibility = {
+      # This test tests the nix-mineral settings that differ from its defaults for a desktop to ensure
+      # containers, fast networking, 32-bit programs and the existing mounts keep working.
+      testHardeningKeepsDesktopFeaturesEnabled = {
         expr = onBoth (host: {
           inherit (host.nix-mineral.settings.network) ip-forwarding tcp-sack;
           inherit (host.nix-mineral.settings.system) multilib;
@@ -91,11 +103,15 @@ in
           mounts = false;
         };
       };
-      testTailscaleAllowsAsymmetricRoutes = {
+      # This test tests the nix-mineral reverse path filter of gayming to ensure Tailscale traffic
+      # that returns by another route is not dropped.
+      testGaymingTurnsOffReversePathFilter = {
         expr = config.nix-mineral.settings.network.rp-filter;
         expected = false;
       };
-      testBootMenuEditorIsOff = {
+      # This test tests the systemd-boot editor of both NixOS hosts to ensure nobody at the keyboard
+      # can change the kernel parameters to get around the login.
+      testBootMenuEditorIsDisabled = {
         expr = onBoth (host: host.boot.loader.systemd-boot.editor);
         expected = both false;
       };
@@ -103,11 +119,15 @@ in
     # Expanding module groups fetches the pinned secureblue list. Only the
     # outer evaluator has network access, just like the full host checks.
     // lib.optionalAttrs includeSystemEvaluation {
+      # This test tests the modprobe rules of both NixOS hosts for modules that they do not need to
+      # ensure the kernel cannot load this rarely used code when a program asks for it.
       testUnusedKernelModulesAreBlocked = {
         expr = onBoth (host: builtins.filter (name: !(isBlocked host name)) ["9p" "9pnet" "9pnet_virtio" "cifs" "algif_aead" "firewire_core" "joydev" "ksmbd" "minix" "n_gsm" "qnx4" "qnx6" "rds" "sctp" "tipc" "ufs"]);
         expected = both [];
       };
-      testDesktopModulesStayAvailable = {
+      # This test tests the modprobe rules of both NixOS hosts for modules that the desktop needs to
+      # ensure the block list does not disable Bluetooth, input devices or Thunderbolt.
+      testDesktopKernelModulesAreNotBlocked = {
         expr = onBoth (host: builtins.filter (isBlocked host) ["af_alg" "algif_hash" "algif_skcipher" "btusb" "atkbd" "psmouse" "usbhid" "hid_generic" "thunderbolt"]);
         expected = both [];
       };
