@@ -37,6 +37,7 @@ nix-unit --flake ".#tests.$(nix eval --impure --raw --expr builtins.currentSyste
 - `unit/modules/software/displaylink.nix`: the laptop's DisplayLink service and kernel-package pairing.
 - `security-apparmor.nix`: the apparmor.d module from security.nix, its modes and its cache.
 - `security.nix`: [nix-mineral](../docs/security/nix-mineral.md) module rules, kernel settings, desktop exceptions and open ports.
+- `security-devices.nix`: USBGuard, firmware updates, and opt-in Thunderbolt approval.
 - `security-impermanence.nix`: the ephemeral root option, its assertions and the kept state. `security-impermanence-vm.nix` and `security-impermanence-install-vm.nix` start virtual machines and are not part of `just test`; [the guide](../docs/security/impermanence.md#tests) has the commands.
 - `unit/modules/config/security/nix.nix`: who can use the Nix daemon, signatures and build sandboxing.
 - `repository/structure.nix`: repository layout and shared Caelestia targeting.

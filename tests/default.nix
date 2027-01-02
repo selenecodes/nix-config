@@ -19,6 +19,7 @@
 // lib.optionalAttrs (evaluationSystem == null || self.nixosConfigurations.gayming.pkgs.stdenv.hostPlatform.system == evaluationSystem) {
   securityApparmor = import ./security-apparmor.nix {inherit lib self;};
   security = import ./security.nix {inherit lib self includeSystemEvaluation;};
+  securityDevices = import ./security-devices.nix {inherit lib self;};
   securityImpermanence = import ./security-impermanence.nix {inherit lib self;};
   securityNix = import ./unit/modules/config/security/nix.nix {inherit lib self;};
 }
