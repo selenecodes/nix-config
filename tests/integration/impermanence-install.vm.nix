@@ -1,6 +1,7 @@
 # Installs a virtual machine on an empty disk like the guide does, and boots it from that disk.
 # The guide has the command: docs/security/impermanence.md.
 {
+  apparmorModule,
   disko,
   lib,
   module,
@@ -18,6 +19,8 @@
   computer = {
     nix.enable = true;
     virtualisation = {
+      # The installed system compiles about 1,600 AppArmor profiles at its first boot.
+      cores = 4;
       # cryptsetup only uses 2 GiB for the passphrase with at least twice that.
       memorySize = 5120;
       diskImage = "./computer.qcow2";
@@ -55,7 +58,7 @@ in
       };
 
       installed = {pkgs, ...}: {
-        imports = [computer module sopsModule ../../lib/disks/ephemeral-root-mounts.nix];
+        imports = [computer module apparmorModule sopsModule ../../lib/disks/ephemeral-root-mounts.nix];
         options.myConfig.user.name = lib.mkOption {type = lib.types.str;};
 
         config = {
