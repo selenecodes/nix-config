@@ -41,15 +41,21 @@ New files are found automatically, but must be added to Git first. The name of a
 such as `unit/modules/software/zed`. A file is a function that asks for what it needs: `lib`, `self`,
 `includeSystemEvaluation` or `nativeHosts`, which keeps only the hosts that this system can evaluate.
 
-Name test attributes with a `test` prefix. Compare derivation paths or strings, not
-complete derivation attribute sets.
+Start the name of a test with `test` and say what the expected outcome is. Put a comment directly
+above it that says what is tested and why that matters:
 
 ```nix
-testEvdiModuleLoaded = {
+# This test tests the kernel modules that the laptop loads at boot to ensure DisplayLink finds its
+# virtual screens without a manual step.
+testEvdiModuleIsLoadedAtBoot = {
   expr = builtins.elem "evdi" config.boot.kernelModules;
   expected = true;
 };
 ```
+
+Tests that are generated from a list share one comment above that list. Python tests use the
+docstring, and virtual machine tests have a comment above each `subtest`. Compare derivation paths
+or strings, not complete derivation attribute sets.
 
 ## Flake and commit integration
 

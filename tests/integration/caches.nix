@@ -3,8 +3,9 @@
   self,
   nativeHosts,
 }: {
-  # Any module, including one from a flake input, can add a cache. Fail when one does.
-  testNixosUsesOnlyKnownCaches = {
+  # This test tests the final caches, signing keys and trusted users of each NixOS host to ensure no
+  # module, including one from a flake input, adds a cache or a trusted user unnoticed.
+  testNixosHostsTrustOnlyKnownCaches = {
     expr =
       lib.mapAttrs (_: host: let
         inherit (host.config.nix) settings;
@@ -30,7 +31,9 @@
       signatures = true;
     }) (nativeHosts self.nixosConfigurations);
   };
-  testGaymingKeepsExtraSettings = {
+  # This test tests the Nix settings that gayming adds to the shared ones to ensure merging keeps its
+  # CUDA cache, the key of that cache and automatic store optimisation.
+  testGaymingKeepsCudaCacheAndStoreOptimisation = {
     expr = let
       settings = self.nixosConfigurations.gayming.config.nix.settings;
     in

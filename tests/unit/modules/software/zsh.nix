@@ -4,7 +4,9 @@
   nativeHosts,
 }: let
   shellTestsForHost = host: {
-    testZshLoadsPackagedCompletionsInOrder = {
+    # This test tests the order of the generated Zsh configuration and its key bindings to ensure
+    # packaged completions are found, and fzf-tab is loaded after the completion system and fzf.
+    testZshLoadsCompletionsAndPluginsInOrder = {
       expr = let
         inherit (host.config.home-manager.users.selene.programs.zsh) defaultKeymap initContent;
         parts = lib.splitString "source $ZSH/oh-my-zsh.sh" initContent;
@@ -26,7 +28,9 @@ in {
   nixos = lib.mapAttrs (_: shellTestsForHost) (nativeHosts self.nixosConfigurations);
   darwin = lib.mapAttrs (_: host:
     {
-      testZshEnabled = {
+      # This test tests the Zsh option of each nix-darwin host to ensure the system prepares the
+      # environment for the login shell.
+      testZshIsEnabledOnDarwinHosts = {
         expr = host.config.programs.zsh.enable;
         expected = true;
       };
