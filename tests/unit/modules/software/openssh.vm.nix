@@ -133,13 +133,18 @@ in {
 
     known_key = "-o BatchMode=yes -o IdentitiesOnly=yes -i /root/known"
 
+    # This test tests a login with the authorised key to ensure the checks below fail because of the
+    # SSH settings and not because SSH is broken.
     with subtest("the authorised key works"):
         status, output = ssh("${username}", known_key)
         assert status == 0 and output.splitlines()[-1] == "${username}", output
 
+    # This test tests a login with a key that is not authorised to ensure only known keys give access.
     with subtest("an unknown key is rejected"):
         assert_denied("${username}", "-o BatchMode=yes -o IdentitiesOnly=yes -i /root/unknown")
 
+    # This test tests a login with the correct password to ensure guessing or stealing the password is
+    # not enough to log in over SSH.
     with subtest("the correct password is rejected"):
         # Prove that the password itself is right, so only the SSH settings refuse it.
         server.succeed("grep -q '^${username}:[$]' /etc/shadow")
@@ -150,10 +155,14 @@ in {
                 "sshpass -p ${password}",
             )
 
+    # This test tests logins as root and as another user with an authorised key to ensure only the
+    # listed user can log in, even if another account has a key.
     with subtest("root and users who are not on the list are rejected"):
         assert_denied("root", known_key)
         assert_denied("someone-else", known_key)
 
+    # This test tests a connection that only offers an older key exchange to ensure recorded traffic
+    # cannot be decrypted later with a quantum computer.
     with subtest("key exchange without post-quantum protection is refused"):
         status, output = ssh("${username}", f"{known_key} -o KexAlgorithms=curve25519-sha256")
         assert status != 0 and "no matching key exchange method" in output, output
@@ -169,6 +178,8 @@ in {
         ("tailscale0", "ipv6"): True,
     }
     for (network, family), is_open in reachable.items():
+        # This test tests the SSH port from each network over IPv4 and IPv6 to ensure only the home
+        # network over IPv4 and Tailscale can reach it.
         with subtest(f"SSH from {network} over {family} is {'open' if is_open else 'closed'}"):
             address = networks[network][family]["host"]
             # The host itself answers, so only the firewall can close the port.

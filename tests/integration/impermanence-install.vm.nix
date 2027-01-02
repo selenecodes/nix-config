@@ -113,6 +113,8 @@ in
       installed.state_dir = installer.state_dir
       installer.wait_for_unit("multi-user.target")
 
+      # This test tests the formatting of an empty disk with the real layout to ensure the disk is
+      # encrypted with strong settings and the passphrase opens it.
       with subtest("the layout formats an empty disk and asks for the passphrase"):
           installer.succeed(
               f"printf '%s\\n%s\\n%s\\n' '{passphrase}' '{passphrase}' '{passphrase}' > /tmp/answers",
@@ -131,6 +133,8 @@ in
           "chown -R 1000:100 /mnt/home/alice",
       )
       for name, content in {"no": None, "an empty": "", "a cut off": "$y$j9T$", "a plain text": "correct-password"}.items():
+          # This test tests the installation with each password file that cannot work to ensure nobody
+          # installs a computer that nobody can log in to.
           with subtest(f"the installation stops with {name} password file"):
               if content is not None:
                   installer.succeed(f"printf '%s' '{content}' > {password_file}")
@@ -138,12 +142,16 @@ in
               assert status != 0 and "nobody could log in" in output, output
               installer.fail("find /mnt/boot -name '*.efi' | grep .")
 
+      # This test tests the installation with a valid password hash to ensure the check before it does
+      # not refuse a correct setup.
       with subtest("the installation works with a password hash"):
           installer.succeed(f"mkpasswd -m yescrypt first-password > {password_file}")
           installer.succeed(install, timeout=1800)
           installer.succeed("umount -R /mnt", "cryptsetup close cryptroot", "sync")
           installer.shutdown()
 
+      # This test tests the first start from the installed disk to ensure the passphrase, mounts,
+      # TRIM, scrub, login and secrets all work on the new system.
       with subtest("it starts from the disk"):
           unlock_and_boot()
           assert installed.succeed("findmnt -nro FSTYPE /").strip() == "tmpfs"
@@ -165,6 +173,8 @@ in
       installed.succeed("echo data > /home/alice/file", "echo data > /var/log/file", "echo data > /etc/file", "sync")
       installed.shutdown()
 
+      # This test tests files and identities after a second start to ensure listed state is kept and a
+      # file elsewhere on the root is gone.
       with subtest("a reboot keeps the listed state and nothing else"):
           unlock_and_boot()
           assert installed.succeed(identity) == before
@@ -173,6 +183,8 @@ in
           assert installed.succeed("sudo -u alice cat /run/secrets/test_key") == "test_value"
           installed.shutdown()
 
+      # This test tests a new password hash that is written from the installer to ensure someone who
+      # forgot the password can log in again, and the old password stops working.
       with subtest("a lost password can be replaced from the installer"):
           installer.start()
           installer.wait_for_unit("multi-user.target")

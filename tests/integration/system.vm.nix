@@ -21,6 +21,8 @@ in {
     machine.wait_for_unit("sshd.service")
     machine.wait_for_unit("tailscaled.service")
 
+    # This test tests every listening port and the program behind it to ensure a new service cannot
+    # start listening unnoticed.
     with subtest("only expected programs listen on the network"):
         expected = {
             ("tcp", "0.0.0.0:22", "sshd"),
@@ -37,6 +39,8 @@ in {
             listening.add((fields[0], fields[4], fields[6].split('"')[1]))
         assert listening == expected, output
 
+    # This test tests the owner and mode of files with accounts, keys and private data to ensure other
+    # users cannot read or change them.
     with subtest("sensitive files have the right owner and permissions"):
         expected_files = {
             "/etc/passwd": "644 root:root",
@@ -55,6 +59,8 @@ in {
                 wrong.append(f"{path} is {actual}, not {expected_mode}")
         assert not wrong, wrong
 
+    # This test tests what a program that runs as the normal user can do to ensure it cannot read
+    # password hashes or host keys, or use sudo without the password.
     with subtest("the user cannot read secrets or become root without a password"):
         for path in ["/etc/shadow", "/etc/sudoers", "/etc/ssh/ssh_host_ed25519_key"]:
             machine.succeed(f"test -s {path}")
@@ -62,6 +68,8 @@ in {
         machine.succeed("runuser -u ${username} -- id -nG | grep -qw wheel")
         machine.fail("runuser -u ${username} -- sudo -n true")
 
+    # This test tests the permissions of everything in /etc and /var to ensure no user can change
+    # files that the system or another user relies on.
     with subtest("nobody can write to files in /etc and /var except in shared folders"):
         writable = machine.succeed(
             "find /etc /var -xdev \\( -type f -o -type d ! -perm -1000 \\) -perm -0002"
