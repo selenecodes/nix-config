@@ -22,10 +22,10 @@ type TestTransport = tuple[
 
 
 @pytest.mark.anyio
-async def test_protocol_handshake(
+async def test_bridge_adds_protocol_version_only_after_initialization(
     gitlab: ModuleType, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Forward initialize transparently and stamp only subsequent client frames."""
+    """Test a handshake to ensure only later client frames get the protocol version."""
     local_send, local_read = anyio.create_memory_object_stream[
         SessionMessage | Exception
     ](0)
@@ -113,10 +113,10 @@ async def test_protocol_handshake(
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("direction", ["upstream", "downstream", "remote-close"])
-async def test_transport_failure_or_close(
+async def test_bridge_stops_when_a_transport_fails_or_closes(
     gitlab: ModuleType, monkeypatch: pytest.MonkeyPatch, direction: str
 ) -> None:
-    """Cancel both tasks when a transport ends or reports an error frame."""
+    """Test each way a transport can end to ensure the bridge never keeps hanging."""
     local_send, local_read = anyio.create_memory_object_stream[
         SessionMessage | Exception
     ](1)
@@ -153,8 +153,10 @@ async def test_transport_failure_or_close(
             await gitlab.bridge(object(), "https://gitlab.example/mcp")
 
 
-def test_tls_context(gitlab: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Load the client PEM into a truststore-backed TLS client context."""
+def test_tls_context_loads_client_certificate_into_truststore(
+    gitlab: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Test the TLS setup to ensure it uses system trust and the client certificate."""
     context = Mock()
     constructor = Mock(return_value=context)
     monkeypatch.setattr(gitlab.truststore, "SSLContext", constructor)
@@ -165,10 +167,10 @@ def test_tls_context(gitlab: ModuleType, monkeypatch: pytest.MonkeyPatch) -> Non
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("missing", ["token", "cert"])
-async def test_required_credentials(
+async def test_missing_credentials_are_rejected_and_token_is_removed(
     gitlab: ModuleType, monkeypatch: pytest.MonkeyPatch, missing: str
 ) -> None:
-    """Reject missing credentials and remove the PAT from the process environment."""
+    """Test missing credentials to ensure startup fails and the token is not kept."""
     monkeypatch.setenv("GITLAB_PAT", "" if missing == "token" else "synthetic-token")
     monkeypatch.setenv("GITLAB_CLIENT_CERT", "")
     with pytest.raises(ValueError, match=r"GITLAB_PAT|GITLAB_CLIENT_CERT"):
@@ -177,10 +179,10 @@ async def test_required_credentials(
 
 
 @pytest.mark.anyio
-async def test_authenticated_client(
+async def test_client_uses_certificate_and_bearer_token(
     gitlab: ModuleType, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Pass mTLS and the bearer token only to the HTTP client."""
+    """Test a complete start to ensure the client gets both credentials and the URL."""
     monkeypatch.setenv("GITLAB_PAT", "synthetic-token")
     monkeypatch.setenv("GITLAB_CLIENT_CERT", "synthetic.pem")
     tls = Mock(return_value=object())
@@ -201,10 +203,10 @@ async def test_authenticated_client(
     assert "GITLAB_PAT" not in os.environ
 
 
-def test_bridge_cli_redacts_errors(
+def test_bridge_cli_hides_secrets_in_errors(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Suppress tokens and remote bodies from process-boundary error messages."""
+    """Test a failing bridge to ensure tokens do not reach the error output."""
     run = Mock(side_effect=RuntimeError("synthetic-secret"))
     monkeypatch.setattr(anyio, "run", run)
     monkeypatch.setattr(logging, "basicConfig", Mock())

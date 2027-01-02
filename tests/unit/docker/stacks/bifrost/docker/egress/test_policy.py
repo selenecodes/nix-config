@@ -21,8 +21,10 @@ from conftest import STACK
         ("env.ENDPOINT", ("example.com", 443)),
     ],
 )
-def test_endpoint(policy: ModuleType, url: str, expected: tuple[str, int]) -> None:
-    """Normalize explicit endpoints and resolve environment references."""
+def test_endpoint_normalizes_host_port_and_environment_reference(
+    policy: ModuleType, url: str, expected: tuple[str, int]
+) -> None:
+    """Test valid endpoints to ensure each becomes one normalized host and port."""
     assert policy.endpoint(url, {"ENDPOINT": "https://example.com"}) == expected
 
 
@@ -54,13 +56,15 @@ def test_endpoint(policy: ModuleType, url: str, expected: tuple[str, int]) -> No
 def test_endpoint_rejects_untrusted_destinations(
     policy: ModuleType, url: object
 ) -> None:
-    """Reject malformed URLs, injected directives and internal destinations."""
+    """Test malformed and internal URLs to ensure none of them reaches the allowlist."""
     with pytest.raises(ValueError, match=r"[Ee]ndpoint|[Pp]ort|Internal hosts"):
         policy.endpoint(url, {})
 
 
-def test_repository_allowlist(policy: ModuleType) -> None:
-    """Derive only the destinations used by the checked-in deployment."""
+def test_repository_config_allows_only_expected_destinations(
+    policy: ModuleType,
+) -> None:
+    """Test the real configuration to ensure it opens only the expected destinations."""
     config = json.loads((STACK / "docker/bifrost/config.json").read_text())
     assert policy.allowed_destinations(config, {}) == {
         ("api.anthropic.com", 443),
@@ -73,8 +77,10 @@ def test_repository_allowlist(policy: ModuleType) -> None:
     }
 
 
-def test_enabled_keys_and_aliases(policy: ModuleType) -> None:
-    """Include only enabled, routable providers, keys, aliases and MCP clients."""
+def test_allowlist_includes_only_enabled_and_routable_entries(
+    policy: ModuleType,
+) -> None:
+    """Test a mixed configuration to ensure unused entries open no destination."""
     no_models: list[str] = []
     no_alias_settings: dict[str, str] = {}
     config = {
@@ -125,16 +131,18 @@ def test_enabled_keys_and_aliases(policy: ModuleType) -> None:
     assert policy.allowed_destinations({}, {}) == set()
 
 
-def test_provider_requires_explicit_url(policy: ModuleType) -> None:
-    """Fail closed rather than silently guessing a provider's outbound host."""
+def test_provider_without_explicit_url_is_rejected(policy: ModuleType) -> None:
+    """Test a provider without a URL to ensure the policy never guesses a host."""
     with pytest.raises(ValueError, match="explicit"):
         policy.allowed_destinations(
             {"providers": {"custom": {"keys": [{"models": ["x"]}]}}}, {}
         )
 
 
-def test_render_default_deny(policy: ModuleType) -> None:
-    """Pair hosts with their ports, deny other traffic, and redact sensitive logs."""
+def test_rendered_policy_denies_by_default_and_hides_sensitive_logs(
+    policy: ModuleType,
+) -> None:
+    """Test the Squid policy to ensure it denies other traffic and logs no secrets."""
     rendered = policy.render_squid_config({("z.example", 443), ("a.example", 8443)})
     assert "acl host_0 dstdomain -n a.example" in rendered
     assert "acl port_0 port 8443" in rendered
@@ -152,16 +160,16 @@ def test_render_default_deny(policy: ModuleType) -> None:
 
 
 def test_render_rejects_noncanonical_host(policy: ModuleType) -> None:
-    """Do not allow noncanonical destinations to bypass endpoint validation."""
+    """Test a host in capitals to ensure rendering cannot bypass endpoint validation."""
     with pytest.raises(ValueError, match="Noncanonical"):
         policy.render_squid_config({("EXAMPLE.com", 443)})
 
 
 @pytest.mark.parametrize("check", [True, False])
-def test_policy_cli(
+def test_policy_cli_starts_squid_only_outside_check_mode(
     policy: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, check: bool
 ) -> None:
-    """Write the policy in both modes and launch Squid only outside check mode."""
+    """Test both CLI modes to ensure a check writes the policy but starts nothing."""
     config = tmp_path / "config.json"
     config.write_text("{}")
     output = tmp_path / "output/squid.conf"
@@ -187,12 +195,12 @@ def test_policy_cli(
 
 
 @pytest.mark.parametrize("failure", [PermissionError, ValueError])
-def test_policy_cli_redacts_errors(
+def test_policy_cli_hides_secrets_in_errors(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     failure: type[Exception],
 ) -> None:
-    """Report operator guidance without exposing endpoint credentials."""
+    """Test failing reads to ensure credentials do not appear in the error output."""
     monkeypatch.setattr(sys, "argv", ["policy.py", "--check"])
 
     def fail(_: Path) -> str:

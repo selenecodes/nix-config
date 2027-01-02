@@ -21,10 +21,10 @@ DOCKER_READINESS_ATTEMPTS = 60
     ("operating_system", "expected"),
     [("NixOS", "1001:100"), ("Docker Desktop", "0:0")],
 )
-def test_runtime_user(
+def test_runtime_user_matches_host_only_on_native_linux(
     monkeypatch: pytest.MonkeyPatch, operating_system: str, expected: str
 ) -> None:
-    """Use the host identity only when bind mounts preserve Linux ownership."""
+    """Test both Docker platforms to ensure files in bind mounts get a usable owner."""
     monkeypatch.setattr(os, "getuid", lambda: 1001)
     monkeypatch.setattr(os, "getgid", lambda: 100)
     launcher = runpy.run_path(str(STACK / "start.py"))
@@ -78,10 +78,10 @@ def docker(monkeypatch: pytest.MonkeyPatch) -> Mock:
     return run
 
 
-def test_materializes_public_config_and_passes_secrets(
+def test_launcher_writes_public_config_and_passes_secrets_by_environment(
     launcher: ModuleType, host: Path, docker: Mock
 ) -> None:
-    """Write only public JSON and pass credentials through the child environment."""
+    """Test a normal start to ensure no command argument or .env file holds secrets."""
     launcher.main()
     mounted = host / ".local/share/bifrost-compose/config.json"
     assert mounted.read_bytes() == (host / "source.json").read_bytes()
@@ -95,18 +95,20 @@ def test_materializes_public_config_and_passes_secrets(
 
 
 @pytest.mark.usefixtures("host")
-def test_unchanged_config_does_not_recreate(launcher: ModuleType, docker: Mock) -> None:
-    """Keep existing containers when the deployed public JSON is unchanged."""
+def test_unchanged_config_keeps_existing_containers(
+    launcher: ModuleType, docker: Mock
+) -> None:
+    """Test a second start to ensure the gateway is not interrupted without a change."""
     launcher.main()
     launcher.main()
     assert "--force-recreate" not in docker.call_args.args[0]
 
 
 @pytest.mark.parametrize("missing", ["cert", "azure", "secret"])
-def test_missing_host_inputs(
+def test_missing_host_input_stops_before_docker_runs(
     launcher: ModuleType, host: Path, docker: Mock, missing: str
 ) -> None:
-    """Fail before deployment if a required host input is missing."""
+    """Test each missing input to ensure the launcher fails before it runs Docker."""
     if missing == "cert":
         (host / "certs/gitlab-at-rws-nl/git-rws-nl-mtls.pem").unlink()
     elif missing == "azure":
@@ -118,28 +120,30 @@ def test_missing_host_inputs(
     docker.assert_not_called()
 
 
-def test_rejects_publicly_readable_pem(
+def test_publicly_readable_certificate_is_rejected(
     launcher: ModuleType, host: Path, docker: Mock
 ) -> None:
-    """Reject a PEM that exposes its private key to other users."""
+    """Test a readable PEM to ensure a key that others can read is never used."""
     (host / "certs/gitlab-at-rws-nl/git-rws-nl-mtls.pem").chmod(0o644)
     with pytest.raises(PermissionError):
         launcher.main()
     docker.assert_not_called()
 
 
-def test_rejects_empty_secret(launcher: ModuleType, host: Path, docker: Mock) -> None:
-    """Do not launch with an empty decrypted credential."""
+def test_empty_secret_is_rejected(
+    launcher: ModuleType, host: Path, docker: Mock
+) -> None:
+    """Test an empty secret to ensure the gateway never gets a blank credential."""
     (host / "GITLAB_PAT").write_text("\n")
     with pytest.raises(ValueError, match="empty"):
         launcher.main()
     docker.assert_not_called()
 
 
-def test_rejects_wrong_secret_count(
+def test_wrong_number_of_secret_paths_is_rejected(
     launcher: ModuleType, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Validate the shared credential argument contract."""
+    """Test missing arguments to ensure secrets never get the wrong names."""
     monkeypatch.setattr(sys, "argv", ["start.py", "compose", "config", "4000"])
     with pytest.raises(ValueError, match="secret paths"):
         launcher.main()
@@ -147,10 +151,10 @@ def test_rejects_wrong_secret_count(
 
 @pytest.mark.parametrize("version", ["27.5.0", "not-a-version"])
 @pytest.mark.usefixtures("host")
-def test_rejects_unsupported_docker(
+def test_unsupported_docker_version_is_rejected(
     launcher: ModuleType, docker: Mock, version: str
 ) -> None:
-    """Reject engines that cannot provide the isolated bridge network."""
+    """Test old and unreadable versions to ensure the isolated network is available."""
     docker.return_value.stdout = json.dumps(
         {"ServerVersion": version, "OperatingSystem": "NixOS"}
     )
@@ -160,8 +164,10 @@ def test_rejects_unsupported_docker(
 
 
 @pytest.mark.usefixtures("host")
-def test_docker_readiness_timeout(launcher: ModuleType, docker: Mock) -> None:
-    """Stop after the bounded daemon-readiness wait."""
+def test_launcher_stops_waiting_when_docker_never_starts(
+    launcher: ModuleType, docker: Mock
+) -> None:
+    """Test a Docker that stays down to ensure the launcher gives up at some point."""
     docker.return_value.returncode = 1
     with pytest.raises(RuntimeError, match="ready"):
         launcher.main()
@@ -169,8 +175,10 @@ def test_docker_readiness_timeout(launcher: ModuleType, docker: Mock) -> None:
 
 
 @pytest.mark.usefixtures("host")
-def test_docker_eventually_ready(launcher: ModuleType, docker: Mock) -> None:
-    """Retry a transient daemon-readiness failure."""
+def test_launcher_retries_until_docker_is_ready(
+    launcher: ModuleType, docker: Mock
+) -> None:
+    """Test a Docker that starts late to ensure one failed check is not fatal."""
     responses = [
         subprocess.CompletedProcess([], 1),
         docker.return_value,
@@ -181,10 +189,10 @@ def test_docker_eventually_ready(launcher: ModuleType, docker: Mock) -> None:
     assert docker.call_count == len(responses)
 
 
-def test_secrets_eventually_ready(
+def test_launcher_waits_for_secrets_to_appear(
     launcher: ModuleType, host: Path, docker: Mock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Wait for sops provisioning rather than deploying with missing secrets."""
+    """Test a late secret to ensure the launcher waits for sops instead of failing."""
     secret = host / "GITLAB_PAT"
     secret.unlink()
     monkeypatch.setattr(
@@ -195,8 +203,10 @@ def test_secrets_eventually_ready(
 
 
 @pytest.mark.usefixtures("host")
-def test_cli_redacts_failures(docker: Mock, capsys: pytest.CaptureFixture[str]) -> None:
-    """Never expose credential-bearing subprocess errors to launcher logs."""
+def test_launcher_cli_hides_secrets_in_errors(
+    docker: Mock, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Test a failing Docker call to ensure the log names the error but not its text."""
     docker.side_effect = OSError("synthetic-secret-must-not-appear")
     with pytest.raises(SystemExit, match="1"):
         runpy.run_path(str(STACK / "start.py"), run_name="__main__")
@@ -205,10 +215,10 @@ def test_cli_redacts_failures(docker: Mock, capsys: pytest.CaptureFixture[str]) 
     assert "synthetic-secret" not in error
 
 
-def test_failed_config_update_stays_pending(
+def test_failed_config_update_is_retried_on_next_start(
     launcher: ModuleType, host: Path, docker: Mock
 ) -> None:
-    """Force recreation on retry even after the host JSON was already replaced."""
+    """Test a failed update to ensure the next start still recreates the containers."""
     launcher.main()
     config_dir = host / ".local/share/bifrost-compose"
     marker = config_dir / "applied-config.sha256"
@@ -227,10 +237,10 @@ def test_failed_config_update_stays_pending(
     assert marker.read_bytes() != applied
 
 
-def test_existing_config_without_marker_is_pending(
+def test_existing_config_without_marker_recreates_containers(
     launcher: ModuleType, host: Path, docker: Mock
 ) -> None:
-    """Reconcile an old installation rather than assuming it was deployed."""
+    """Test an old installation to ensure it is not assumed to be up to date."""
     config_dir = host / ".local/share/bifrost-compose"
     config_dir.mkdir(parents=True)
     (config_dir / "config.json").write_bytes((host / "source.json").read_bytes())
@@ -238,10 +248,10 @@ def test_existing_config_without_marker_is_pending(
     assert "--force-recreate" in docker.call_args.args[0]
 
 
-def test_atomic_write_failure_keeps_existing_state(
+def test_failed_atomic_write_keeps_old_file_and_cleans_up(
     launcher: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Leave the old marker intact and remove temporary files on write failure."""
+    """Test a failed write to ensure the old file survives and nothing is left over."""
     marker = tmp_path / "applied-config.sha256"
     marker.write_bytes(b"previous")
     monkeypatch.setattr(os, "replace", Mock(side_effect=OSError("disk failure")))
@@ -252,10 +262,10 @@ def test_atomic_write_failure_keeps_existing_state(
     assert list(tmp_path.iterdir()) == [marker]
 
 
-def test_modified_mount_forces_recreation(
+def test_modified_mounted_config_recreates_containers(
     launcher: ModuleType, host: Path, docker: Mock
 ) -> None:
-    """Repair modified host JSON even when the applied digest matches the source."""
+    """Test an edited mounted config to ensure the deployed version is restored."""
     launcher.main()
     (host / ".local/share/bifrost-compose/config.json").write_text("modified")
     launcher.main()
