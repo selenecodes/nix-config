@@ -233,8 +233,8 @@ in {
         sopsModule = inputs.sops-nix.nixosModules.sops;
         sopsTestAssets = "${inputs.sops-nix}/pkgs/sops-install-secrets/test-assets";
       }) {
-      vm-test-impermanence = ../../../tests/security-impermanence-vm.nix;
-      vm-test-impermanence-install = ../../../tests/security-impermanence-install-vm.nix;
+      vm-test-impermanence = ../../../tests/unit/modules/config/security/impermanence.vm.nix;
+      vm-test-impermanence-install = ../../../tests/integration/impermanence-install.vm.nix;
     });
   };
 }

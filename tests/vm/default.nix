@@ -1,5 +1,5 @@
 # Security tests that boot a small virtual machine with the real modules of a host.
-# Every other .nix file in this directory is one test, named after the file.
+# Every .vm.nix file is one test, named after its path.
 # Run them with `just vm-test [name]`. See ../README.md for how to add one.
 {
   lib,
@@ -74,19 +74,21 @@
     system.stateVersion = hostConfig.system.stateVersion;
   };
 
-  tests = lib.mapAttrs' (file: _: let
-    name = lib.removeSuffix ".nix" file;
-  in
-    lib.nameValuePair name (pkgs.testers.runNixOSTest {
-      imports = [(import (./. + "/${file}") {inherit lib pkgs hostConfig feature host;})];
-      name = "vm-${name}";
-      # Without KVM, finding the devices can take longer than the 5 minutes that Nixpkgs allows.
-      defaults = {
-        boot.initrd.systemd.settings.Manager.DefaultDeviceTimeoutSec = lib.mkForce "15min";
-        systemd.settings.Manager.DefaultDeviceTimeoutSec = lib.mkForce "15min";
-      };
-    })) (
-    lib.filterAttrs (file: _: file != "default.nix" && lib.hasSuffix ".nix" file) (builtins.readDir ./.)
-  );
+  tests =
+    lib.mapAttrs (name: file:
+      pkgs.testers.runNixOSTest {
+        imports = [(import file {inherit lib pkgs hostConfig feature host;})];
+        name = "vm-${lib.replaceStrings ["/"] ["-"] name}";
+        # Without KVM, finding the devices can take longer than the 5 minutes that Nixpkgs allows.
+        defaults = {
+          boot.initrd.systemd.settings.Manager.DefaultDeviceTimeoutSec = lib.mkForce "15min";
+          systemd.settings.Manager.DefaultDeviceTimeoutSec = lib.mkForce "15min";
+        };
+      })
+    # modules/config/security/impermanence.nix registers these two, with other arguments.
+    (builtins.removeAttrs (import ../helpers/discover.nix {inherit lib;}).vm [
+      "integration/impermanence-install"
+      "unit/modules/config/security/impermanence"
+    ]);
 in
   tests // {all = pkgs.linkFarm "vm-tests" tests;}

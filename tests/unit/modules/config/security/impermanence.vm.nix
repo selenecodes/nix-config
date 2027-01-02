@@ -1,5 +1,5 @@
-# Reboots a virtual machine to prove what stays and what goes. security-impermanence-install-vm.nix
-# tests the installation. The guide has the commands: docs/security/impermanence.md.
+# Reboots a virtual machine to prove what stays and what goes.
+# tests/integration/impermanence-install.vm.nix tests the installation. The guide has the commands: docs/security/impermanence.md.
 {
   module,
   # sops-nix, with the public test key and secrets from its own repository.
@@ -71,7 +71,7 @@ testers.runNixOSTest {
       environment.etc = {
         "test/check".source = config.system.preSwitchChecksScript;
         "test/kept".text = lib.concatLines config.myConfig.security.impermanence.keptPaths;
-        "test/report".source = ../scripts/impermanence-report.sh;
+        "test/report".source = ../../../../../scripts/impermanence-report.sh;
       };
     };
   };

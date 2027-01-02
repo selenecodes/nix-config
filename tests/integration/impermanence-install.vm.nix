@@ -12,7 +12,7 @@
   # The disko package contains the same Nix code as its flake, so no extra flake input is needed.
   diskoLib = import disko.src {inherit lib;};
   # The real layout, without changes: disko asks for the passphrase.
-  layout = import ../lib/disks/ephemeral-root.nix {device = "/dev/vda";};
+  layout = import ../../lib/disks/ephemeral-root.nix {device = "/dev/vda";};
 
   # Both machines are the same computer: first started from an installer, then from its disk.
   computer = {
@@ -55,7 +55,7 @@ in
       };
 
       installed = {pkgs, ...}: {
-        imports = [computer module sopsModule ../lib/disks/ephemeral-root-mounts.nix];
+        imports = [computer module sopsModule ../../lib/disks/ephemeral-root-mounts.nix];
         options.myConfig.user.name = lib.mkOption {type = lib.types.str;};
 
         config = {

@@ -3,22 +3,16 @@
   self,
   includeSystemEvaluation ? true,
   evaluationSystem ? null,
-}:
-{
-  aiCatalog = import ./ai-catalog.nix {inherit lib;};
-  aiModel = import ./ai-model.nix {inherit lib;};
-  aiProvider = import ./ai-provider.nix {inherit lib;};
-  basalt = import ./basalt.nix {inherit lib;};
-  featureTargeting = import ./unit/modules/framework/modules.nix {inherit lib;};
-  configurations = import ./configurations.nix {inherit lib self includeSystemEvaluation evaluationSystem;};
-  structure = import ./repository/structure.nix {inherit lib;};
-}
-// lib.optionalAttrs (evaluationSystem == null || self.nixosConfigurations.rwslaptop.pkgs.stdenv.hostPlatform.system == evaluationSystem) {
-  displaylink = import ./unit/modules/software/displaylink.nix {inherit self;};
-}
-// lib.optionalAttrs (evaluationSystem == null || self.nixosConfigurations.gayming.pkgs.stdenv.hostPlatform.system == evaluationSystem) {
-  securityApparmor = import ./security-apparmor.nix {inherit lib self;};
-  security = import ./security.nix {inherit lib self includeSystemEvaluation;};
-  securityImpermanence = import ./security-impermanence.nix {inherit lib self;};
-  securityNix = import ./unit/modules/config/security/nix.nix {inherit lib self;};
-}
+}: let
+  # Hosts that the current system can evaluate.
+  nativeHosts =
+    lib.filterAttrs (_: host:
+      evaluationSystem == null || host.pkgs.stdenv.hostPlatform.system == evaluationSystem);
+  args = {inherit lib self nativeHosts includeSystemEvaluation;};
+in
+  # Every suite gets the arguments that it asks for.
+  lib.mapAttrs (_: file: let
+    suite = import file;
+  in
+    suite (builtins.intersectAttrs (builtins.functionArgs suite) args))
+  (import ./helpers/discover.nix {inherit lib;}).evaluation

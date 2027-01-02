@@ -6,7 +6,7 @@
   host,
   ...
 }: let
-  topology = import ../../lib/ai/topology.nix;
+  topology = import ../../../../lib/ai/topology.nix;
   username = hostConfig.myConfig.user.name;
   password = "correct-password";
   # Public test keys from Nixpkgs. They open nothing outside these tests.
