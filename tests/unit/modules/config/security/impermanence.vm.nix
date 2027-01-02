@@ -1,6 +1,7 @@
 # Reboots a virtual machine to prove what stays and what goes.
 # tests/integration/impermanence-install.vm.nix tests the installation. The guide has the commands: docs/security/impermanence.md.
 {
+  apparmorModule,
   module,
   # sops-nix, with the public test key and secrets from its own repository.
   sopsModule,
@@ -16,7 +17,7 @@ testers.runNixOSTest {
     pkgs,
     ...
   }: {
-    imports = [module sopsModule];
+    imports = [module apparmorModule sopsModule];
     options.myConfig.user.name = lib.mkOption {type = lib.types.str;};
 
     config = {
@@ -49,10 +50,12 @@ testers.runNixOSTest {
       };
 
       virtualisation = {
-        memorySize = 1536;
+        # Compiles about 1,600 AppArmor profiles at the first boot, which then take 300 MB on /persist.
+        cores = 4;
+        memorySize = 3072;
         # Without a disk image, the root is a tmpfs.
         diskImage = null;
-        emptyDiskImages = [512 512 512];
+        emptyDiskImages = [512 1024 512];
         fileSystems = lib.genAttrs ["/nix" "/persist" "/home"] (path: {
           device =
             {
@@ -89,7 +92,12 @@ testers.runNixOSTest {
     lost = ["/etc/file", "/root/file", "/var/lib/forgotten/file"]
     identity = "cat /etc/machine-id /etc/ssh/ssh_host_*_key.pub /var/lib/nixos/uid-map; id alice; stat -c '%a %U' / /var/tmp /var/lib/private"
 
+    # A profile that is compiled again is a new file, with a new change time.
+    compiled_profiles = "find /var/cache/apparmor-d -type f -printf '%P %C@\\n' | sort"
+
     machine.start(allow_reboot=True)
+    # Compiling the profiles can take longer than the 5 minutes that the other commands wait for a shell.
+    machine.wait_for_console_text("Reached target Multi-User System", timeout=7200)
     machine.wait_for_unit("multi-user.target")
     machine.wait_for_unit("sshd.service")
 
@@ -125,6 +133,9 @@ testers.runNixOSTest {
 
     before = machine.succeed(identity)
     assert "755 root\n1777 root\n700 root" in before, before
+    machine.wait_for_unit("apparmor.service")
+    profiles_before = machine.succeed(compiled_profiles)
+    assert profiles_before, "no AppArmor profile was compiled"
     machine.reboot()
     machine.wait_for_unit("multi-user.target")
     machine.wait_for_unit("sshd.service")
@@ -133,6 +144,12 @@ testers.runNixOSTest {
         for path in kept:
             assert machine.succeed(f"cat {path}") == "data\n", path
         assert machine.succeed(identity) == before
+
+    # This test tests the compiled AppArmor profiles after a reboot to ensure the next boot does not
+    # spend minutes on compiling them again.
+    with subtest("AppArmor profiles are not compiled again"):
+        machine.wait_for_unit("apparmor.service")
+        assert machine.succeed(compiled_profiles) == profiles_before
 
     with subtest("everything else is gone"):
         for path in lost:

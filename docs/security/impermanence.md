@@ -237,7 +237,8 @@ remote machine.
 
 `tests/unit/modules/config/security/impermanence.nix` checks the assertions and the list.
 `tests/integration/ephemeral-root.nix` checks TRIM and the swap. Both run with
-`just test`. Two more tests start virtual machines and need KVM to be quick:
+`just test`. Two more tests start virtual machines and need KVM to be quick. Both
+compile all AppArmor profiles, which takes a few minutes:
 
 ```bash
 # Reboots a machine and checks what stays, what goes and what the report says.

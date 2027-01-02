@@ -230,6 +230,8 @@ in {
     legacyPackages = lib.optionalAttrs (system == "x86_64-linux") (lib.mapAttrs (_: file:
       pkgs.callPackage file {
         inherit module;
+        # The hosts have it too, and the kept state depends on it.
+        apparmorModule = (lib.head (import ./apparmor.nix {inherit inputs;}).repository.features).nixos.module;
         sopsModule = inputs.sops-nix.nixosModules.sops;
         sopsTestAssets = "${inputs.sops-nix}/pkgs/sops-install-secrets/test-assets";
       }) {
